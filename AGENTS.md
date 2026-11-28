@@ -250,3 +250,5 @@ it assertable from a `uiautomator` dump with no screenshot. It now includes
 resolves to. Prefer extending this sheet over any screenshot comparison: a
 duplicated resolution path in the report is exactly the bug above, so it reads
 the same functions the theme renders through.
+
+17. **RTL reports go to Discussions, not Issues.** Anything about right-to-left layout, fonts or languages is moved, issue → discussion (one-way), into the **RTL & languages** category: https://github.com/an1ndra/Messages/discussions/categories/rtl-languages. Convert it instead of closing it, and keep answering there.
