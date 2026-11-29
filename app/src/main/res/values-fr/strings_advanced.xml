@@ -15,7 +15,7 @@
     <string name="settings_advanced_emoji_button">Bouton emoji</string>
     <string name="settings_advanced_emoji_button_desc">Afficher le bouton emoji dans le champ de message</string>
     <string name="settings_mms_enabled">MMS</string>
-    <string name="settings_mms_enabled_summary">Les photos, messages vocaux et contacts sont envoyés par MMS</string>
+    <string name="settings_mms_enabled_summary">Les images, les notes vocales et les contacts sont envoyés par MMS</string>
     <string name="settings_choose_font">Choisir la police</string>
     <string name="font_dm_sans">DM Sans</string>
     <string name="font_inter">Inter</string>
@@ -45,7 +45,7 @@
     <string name="mms_check_verdict_unknown">Impossible de vérifier</string>
     <string name="mms_check_number_hidden">Numéro non communiqué par l\'opérateur</string>
     <string name="mms_check_country">%1$s · %2$s</string>
-    <string name="mms_check_footer">Cette vérification ne confirme pas que votre carte SIM prend en charge les MMS. Cette application hors ligne lit ce que déclare chaque opérateur, mais ne peut pas tester le réseau ni les paramètres APN : la prise en charge des MMS n’est donc jamais garantie.</string>
+    <string name="mms_check_footer">Chaque carte SIM est vérifiée par rapport aux paramètres MMS publiés par son propre opérateur, car les paramètres peuvent varier d\'un opérateur à l\'autre au sein d\'un même pays. Cette vérification rend compte des informations fournies par l\'opérateur et ne constitue pas un test du service MMS : pour effectuer ce dernier, il faudrait accéder aux paramètres APN du système, que seule une application disposant de droits privilégiés peut lire. Le code pays provient du numéro de la carte SIM lorsque l\'opérateur le communique, et du réseau de la carte SIM dans le cas contraire.</string>
     <string name="mms_check_no_sims">Aucune carte SIM active trouvée</string>
     <string name="transfer_log_title">Journal des importations et exportations</string>
     <string name="transfer_log_subtitle">Importations et exportations récentes et ce qu\'elles ont ignoré</string>
