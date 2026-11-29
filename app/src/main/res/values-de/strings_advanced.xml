@@ -45,7 +45,7 @@
     <string name="mms_check_verdict_unknown">Konnte nicht geprüft werden</string>
     <string name="mms_check_number_hidden">Nummer wird vom Anbieter nicht herausgegeben</string>
     <string name="mms_check_country">%1$s · %2$s</string>
-    <string name="mms_check_footer">Diese Prüfung bestätigt nicht, dass deine SIM MMS unterstützt. Diese Offline-App liest, was der Anbieter angibt, kann aber das Netz oder die APN-Einstellungen nicht testen – MMS-Unterstützung ist daher nie garantiert.</string>
+    <string name="mms_check_footer">Jede SIM wird mit der MMS-Einstellung ihres Anbieters abgeglichen. Dies meldet die Angabe des Anbieters, keinen getesteten MMS-Dienst: dessen Prüfung erfordert die System-APN-Einstellungen, die nur privilegierte Apps lesen können.</string>
     <string name="mms_check_no_sims">Keine aktive SIM-Karte gefunden</string>
     <string name="transfer_log_title">Import- und Exportprotokoll</string>
     <string name="transfer_log_subtitle">Letzte Importe und Exporte samt übersprungener Nachrichten</string>
