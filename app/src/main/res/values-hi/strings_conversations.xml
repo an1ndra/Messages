@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">स्पैम</string>
     <string name="settings_inbox_rules_title">श्रेणियाँ और नियम</string>
     <string name="settings_inbox_rules_subtitle">किसी शब्द या प्रेषक को टैब में भेजें</string>
+    <string name="settings_inbox_rules_footer">नियम ऐप के अपने अनुमानों से पहले जाँचे जाते हैं। नियम सहेजने या हटाने से मेल खाने वाली बातचीत तुरंत दुबारा व्यवस्थित हो जाती है।</string>
     <string name="inbox_rules_add">नियम जोड़ें</string>
     <string name="inbox_rules_kind_keyword">कीवर्ड</string>
     <string name="inbox_rules_kind_sender">प्रेषक</string>

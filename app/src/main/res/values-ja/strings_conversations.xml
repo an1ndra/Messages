@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">迷惑メッセージ</string>
     <string name="settings_inbox_rules_title">カテゴリとルール</string>
     <string name="settings_inbox_rules_subtitle">キーワードまたは送信者をタブに振り分けます</string>
+    <string name="settings_inbox_rules_footer">ルールはアプリの自動判別より先に確認されます。ルールを保存または削除すると、一致する会話がすぐに並べ替えられます。</string>
     <string name="inbox_rules_add">ルールを追加</string>
     <string name="inbox_rules_kind_keyword">キーワード</string>
     <string name="inbox_rules_kind_sender">送信者</string>

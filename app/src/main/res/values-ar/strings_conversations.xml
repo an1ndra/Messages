@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">مزعج</string>
     <string name="settings_inbox_rules_title">الفئات والقواعد</string>
     <string name="settings_inbox_rules_subtitle">أرسل كلمة أو مُرسِلًا إلى تبويب</string>
+    <string name="settings_inbox_rules_footer">تُفحص القواعد قبل تخمينات التطبيق. إضافة قاعدة أو حذفها يُعيد تصنيف المحادثات المطابقة فورًا.</string>
     <string name="inbox_rules_add">إضافة قاعدة</string>
     <string name="inbox_rules_kind_keyword">كلمة</string>
     <string name="inbox_rules_kind_sender">المرسل</string>

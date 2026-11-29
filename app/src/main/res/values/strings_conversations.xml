@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Categories &amp; rules</string>
     <string name="settings_inbox_rules_subtitle">Send a word or a sender to a tab</string>
+    <string name="settings_inbox_rules_footer">Rules run before automatic sorting. Saving or deleting a rule re-files the chats it matches right away.</string>
     <string name="inbox_rules_add">Add rule</string>
     <string name="inbox_rules_kind_keyword">Keyword</string>
     <string name="inbox_rules_kind_sender">Sender</string>

@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Categorias e regras</string>
     <string name="settings_inbox_rules_subtitle">Envie uma palavra ou um remetente para uma aba</string>
+    <string name="settings_inbox_rules_footer">As regras são verificadas antes dos palpites do app. Salvar ou excluir uma regra reclassifica na hora as conversas correspondentes.</string>
     <string name="inbox_rules_add">Adicionar regra</string>
     <string name="inbox_rules_kind_keyword">Palavra-chave</string>
     <string name="inbox_rules_kind_sender">Remetente</string>

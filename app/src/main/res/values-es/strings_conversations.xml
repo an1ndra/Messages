@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Categorías y reglas</string>
     <string name="settings_inbox_rules_subtitle">Envía una palabra o un remitente a una pestaña</string>
+    <string name="settings_inbox_rules_footer">Las reglas se comprueban antes de los pronósticos de la app. Guardar o borrar una regla reclasifica al instante los chats coincidentes.</string>
     <string name="inbox_rules_add">Añadir regla</string>
     <string name="inbox_rules_kind_keyword">Palabra clave</string>
     <string name="inbox_rules_kind_sender">Remitente</string>

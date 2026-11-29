@@ -56,6 +56,7 @@
     <string name="inbox_category_spam">垃圾信息</string>
     <string name="settings_inbox_rules_title">分类与规则</string>
     <string name="settings_inbox_rules_subtitle">将关键词或发件人归入标签页</string>
+    <string name="settings_inbox_rules_footer">规则先于应用自身的判断生效。保存或删除规则会立即重新归类符合条件的对话。</string>
     <string name="inbox_rules_add">添加规则</string>
     <string name="inbox_rules_kind_keyword">关键词</string>
     <string name="inbox_rules_kind_sender">发件人</string>

@@ -55,6 +55,7 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Kategorien &amp; Regeln</string>
     <string name="settings_inbox_rules_subtitle">Sende ein Wort oder einen Absender an einen Tab</string>
+    <string name="settings_inbox_rules_footer">Regeln werden vor den eigenen Vermutungen der App geprüft. Speichern oder Löschen einer Regel ordnet passende Chats sofort neu zu.</string>
     <string name="inbox_rules_add">Regel hinzufügen</string>
     <string name="inbox_rules_kind_keyword">Suchbegriff</string>
     <string name="inbox_rules_kind_sender">Absender</string>

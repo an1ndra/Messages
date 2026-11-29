@@ -448,7 +448,7 @@ internal fun InboxCategoryRulesScreen(
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            SettingsFooter(stringResource(R.string.settings_inbox_rules_subtitle))
+            SettingsFooter(stringResource(R.string.settings_inbox_rules_footer))
         }
     }
 

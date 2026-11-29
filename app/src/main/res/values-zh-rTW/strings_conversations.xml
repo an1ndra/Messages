@@ -56,6 +56,7 @@
     <string name="inbox_category_spam">垃圾訊息</string>
     <string name="settings_inbox_rules_title">分類與規則</string>
     <string name="settings_inbox_rules_subtitle">將關鍵字或寄件者歸入分頁</string>
+    <string name="settings_inbox_rules_footer">規則先於應用程式本身的判斷生效。儲存或刪除規則會立即重新歸類符合條件的對話。</string>
     <string name="inbox_rules_add">新增規則</string>
     <string name="inbox_rules_kind_keyword">關鍵字</string>
     <string name="inbox_rules_kind_sender">寄件者</string>

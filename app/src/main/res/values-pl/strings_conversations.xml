@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Kategorie i reguły</string>
     <string name="settings_inbox_rules_subtitle">Kieruj słowo lub nadawcę do zakładki</string>
+    <string name="settings_inbox_rules_footer">Reguły są sprawdzane przed domysłami aplikacji. Zapisanie lub usunięcie reguły od razu przenosi pasujące rozmowy.</string>
     <string name="inbox_rules_add">Dodaj regułę</string>
     <string name="inbox_rules_kind_keyword">Słowo kluczowe</string>
     <string name="inbox_rules_kind_sender">Nadawca</string>

@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">هرزنامه</string>
     <string name="settings_inbox_rules_title">دسته‌بندی‌ها و قواعد</string>
     <string name="settings_inbox_rules_subtitle">یک واژه یا فرستنده را به یک تب بفرست</string>
+    <string name="settings_inbox_rules_footer">قواعد پیش از حدس‌های برنامه بررسی می‌شوند. ذخیره یا حذف یک قاعده، گفتگوهای مطابق را فوراً دوباره دسته میکند.</string>
     <string name="inbox_rules_add">افزودن قاعده</string>
     <string name="inbox_rules_kind_keyword">واژه</string>
     <string name="inbox_rules_kind_sender">فرستنده</string>

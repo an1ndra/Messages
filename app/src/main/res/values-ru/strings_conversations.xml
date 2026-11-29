@@ -57,6 +57,7 @@
     <string name="inbox_category_spam">Спам</string>
     <string name="settings_inbox_rules_title">Категории и правила</string>
     <string name="settings_inbox_rules_subtitle">Отправляйте слово или отправителя на вкладку</string>
+    <string name="settings_inbox_rules_footer">Правила проверяются раньше догадок приложения. Сохранение или удаление правила сразу же перераспределяет подходящие беседы.</string>
     <string name="inbox_rules_add">Добавить правило</string>
     <string name="inbox_rules_kind_keyword">Ключевое слово</string>
     <string name="inbox_rules_kind_sender">Отправитель</string>
