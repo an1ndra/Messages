@@ -455,10 +455,7 @@ fun MmsSupportScreen(
             }
         }
 
-        SettingsFooter(
-            stringResource(R.string.mms_check_footer),
-            horizontalPadding = SettingsLayout.ROW_CONTENT_PADDING
-        )
+        SettingsFooter(stringResource(R.string.mms_check_footer))
     }
 }
 

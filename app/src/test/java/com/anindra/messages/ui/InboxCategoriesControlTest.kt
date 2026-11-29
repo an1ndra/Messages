@@ -31,10 +31,19 @@ class InboxCategoriesControlTest {
     @Test
     fun turningTheSwitchOffAlsoDropsAnyActiveFilter() {
         val inbox = src("java/com/anindra/messages/ui/InboxSettingsScreen.kt")
-        assertTrue("no switch row", inbox.contains("R.string.settings_inbox_categories_title"))
+        val rules = inbox.substringAfter("internal fun InboxCategoryRulesScreen(")
+        val beforeRules = inbox.substringBefore("internal fun InboxCategoryRulesScreen(")
+        assertTrue(
+            "the switch is still crowding Inbox settings",
+            !beforeRules.contains("R.string.settings_inbox_categories_title")
+        )
+        assertTrue(
+            "the switch is missing from Categories & rules",
+            rules.contains("R.string.settings_inbox_categories_title")
+        )
         assertTrue(
             "an invisible filter would keep narrowing the list",
-            inbox.contains("if (!on) vm.inboxCategory = null")
+            rules.contains("if (!on) vm.inboxCategory = null")
         )
     }
 

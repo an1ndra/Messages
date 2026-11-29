@@ -113,7 +113,6 @@ fun InboxSettingsScreen(
     var showSwipeActions by remember { mutableStateOf(false) }
     var deliveryReports by remember(revision) { mutableStateOf(vm.settings.deliveryReportsEnabled) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
-    var categories by remember(revision) { mutableStateOf(vm.settings.inboxCategoriesEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
     var delayed by remember(revision) { mutableStateOf(vm.settings.delayedSendingEnabled) }
     var delaySeconds by remember(revision) { mutableIntStateOf(vm.settings.delaySeconds) }
@@ -173,17 +172,6 @@ fun InboxSettingsScreen(
                     title = stringResource(R.string.settings_inbox_rules_title),
                     subtitle = stringResource(R.string.settings_inbox_rules_subtitle),
                     onClick = onOpenRules
-                )
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.settings_inbox_categories_title),
-                    subtitle = stringResource(R.string.settings_inbox_categories_subtitle),
-                    checked = categories,
-                    onChecked = { on ->
-                        categories = on
-                        vm.settings.inboxCategoriesEnabled = on
-                        if (!on) vm.inboxCategory = null
-                    }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
@@ -400,7 +388,9 @@ internal fun InboxCategoryRulesScreen(
     scrollState: ScrollState = rememberScrollState()
 ) {
     BackHandler(onBack = onBack)
+    val revision by vm.settings.revision.collectAsState()
     val rules by vm.categoryRules.collectAsState()
+    var categories by remember(revision) { mutableStateOf(vm.settings.inboxCategoriesEnabled) }
     var adding by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -433,6 +423,20 @@ internal fun InboxCategoryRulesScreen(
                 .padding(horizontal = SettingsLayout.SCREEN_PADDING)
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
+            SearchableSettingsCard(0) {
+                SettingsRow(
+                    position = RowPosition.SINGLE,
+                    title = stringResource(R.string.settings_inbox_categories_title),
+                    subtitle = stringResource(R.string.settings_inbox_categories_subtitle),
+                    checked = categories,
+                    onChecked = { on ->
+                        categories = on
+                        vm.settings.inboxCategoriesEnabled = on
+                        if (!on) vm.inboxCategory = null
+                    }
+                )
+            }
+            Spacer(Modifier.height(SettingsLayout.GROUP_GAP))
             // Nothing is drawn until the table has been read once: an empty
             // "no rules yet" under every tab was mistaken for rules going missing.
             val byCategory = remember(rules) { rules?.let { InboxCategoryRules.group(it) } }

@@ -22,6 +22,7 @@ class SettingsSearchNewUiTest {
         val expected = setOf(
             SettingsSearch.Route.SETTINGS,
             SettingsSearch.Route.INBOX,
+            SettingsSearch.Route.INBOX_RULES,
             SettingsSearch.Route.ADVANCED,
             SettingsSearch.Route.NOTIFICATIONS,
             SettingsSearch.Route.AUTO_DELETE,
@@ -31,6 +32,18 @@ class SettingsSearchNewUiTest {
             SettingsSearch.Route.ABOUT
         )
         assertEquals("a settings screen has no searchable rows", expected, routes)
+    }
+
+    @Test
+    fun theCategoriesSwitchIsFoundOnItsNewPage() {
+        val option = SettingsSearch.NEW_OPTIONS.single {
+            it.rowRes == com.anindra.messages.R.string.settings_inbox_categories_title
+        }
+        assertEquals(SettingsSearch.Route.INBOX_RULES, option.route)
+        assertEquals(
+            com.anindra.messages.R.string.settings_inbox_rules_title,
+            option.screenRes
+        )
     }
 
     @Test

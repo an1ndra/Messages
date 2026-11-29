@@ -48,6 +48,7 @@ internal fun SwipeActionsScreen(
                 preview = { SwipeActionPreview(SwipeDirection.RIGHT, rightAction) }
             )
         }
+        SettingsFooter(stringResource(R.string.settings_inbox_footer))
     }
 
     pickingDirection?.let { direction ->

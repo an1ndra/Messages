@@ -127,11 +127,15 @@ class MmsDisabledComposerTest {
     }
 
     @Test
-    fun theFooterSaysTheCheckIsNotAGuaranteeAndAlignsWithTheRows() {
+    fun theFooterSaysTheCheckIsNotAGuaranteeAtTheCardEdge() {
         val screen = source("ui/AdvancedSubScreens.kt")
         assertFalse("the count summary is gone", screen.contains("mms_check_summary"))
         assertTrue(
-            "the note starts where the carrier text starts",
+            "the note uses the standard footer alignment",
+            screen.contains("SettingsFooter(stringResource(R.string.mms_check_footer))")
+        )
+        assertFalse(
+            "the note is no longer indented to the row text",
             screen.contains("horizontalPadding = SettingsLayout.ROW_CONTENT_PADDING")
         )
         val app = generateSequence(File("").absoluteFile) { it.parentFile }
