@@ -76,6 +76,26 @@ class ContactCardWiringTest {
     }
 
     @Test
+    fun theCardActionsReadCancelSaveAddLeftToRight() {
+        val dialog = source("ui/ContactCardDialog.kt")
+        assertTrue(
+            "the three actions must share a row, not a stack",
+            dialog.contains("Row(")
+        )
+        val cancel = dialog.indexOf("R.string.common_cancel")
+        val save = dialog.indexOf("R.string.chat_save_contact")
+        val add = dialog.indexOf("R.string.chat_add_to_contacts")
+        assertTrue(
+            "all three actions must be present",
+            cancel >= 0 && save >= 0 && add >= 0
+        )
+        assertTrue(
+            "left to right: Cancel, Save contact, Add to contacts",
+            cancel < save && save < add
+        )
+    }
+
+    @Test
     fun theCardBubbleShowsTheNameAndNumber() {
         val bubble = source("ui/ContactBubble.kt")
         assertTrue("the name", bubble.contains("name"))
