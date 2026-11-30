@@ -85,7 +85,6 @@ onOpenAccessibility: () -> Unit = {},
     var hideLinks by remember(revision) { mutableStateOf(vm.settings.hideLinks) }
     var highlightLinks by remember(revision) { mutableStateOf(vm.settings.highlightLinks) }
     var linkWarning by remember(revision) { mutableStateOf(vm.settings.linkOpenWarningEnabled) }
-    var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var sendSound by remember(revision) { mutableStateOf(vm.settings.sendSoundEnabled) }
     var receiveSound by remember(revision) { mutableStateOf(vm.settings.receiveSoundEnabled) }
     var retentionDaysDialog by remember { mutableStateOf(false) }
@@ -258,12 +257,6 @@ onOpenAccessibility: () -> Unit = {},
                 )
                 SettingsRow(
                 position = RowPosition.MIDDLE,
-                title = stringResource(R.string.settings_advanced_emoji_button),
-                checked = emojiButton,
-                onChecked = { emojiButton = it; vm.settings.emojiButtonEnabled = it }
-                )
-                SettingsRow(
-                position = RowPosition.MIDDLE,
                 title = stringResource(R.string.settings_accessibility_title),
                 checked = vm.a11y.enabled,
                 onChecked = { vm.a11yEnabled = it }
@@ -284,7 +277,6 @@ onOpenAccessibility: () -> Unit = {},
                 SettingsRow(
                 position = RowPosition.MIDDLE,
                 title = stringResource(R.string.mms_check_title),
-                subtitle = stringResource(R.string.mms_check_subtitle),
                 onClick = onOpenMmsCheck
                 )
                 SettingsRow(

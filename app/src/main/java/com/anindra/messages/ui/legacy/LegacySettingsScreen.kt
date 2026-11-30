@@ -148,6 +148,7 @@ fun SettingsScreen(
     val privacyMode by remember(revision) { mutableStateOf(vm.settings.privacyModeEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
+    var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var scheduledMessages by remember(revision) { mutableStateOf(vm.settings.scheduledMessagesEnabled) }
     var delayedSending by remember(revision) { mutableStateOf(vm.settings.delayedSendingEnabled) }
     var delaySeconds by remember(revision) { mutableIntStateOf(vm.settings.delaySeconds) }
@@ -477,6 +478,12 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_unread_top_subtitle),
                     checked = unreadAtTop,
                     onChecked = { unreadAtTop = it; vm.settings.unreadAtTopEnabled = it }
+                )
+                SettingsRow(
+                    title = stringResource(R.string.settings_advanced_emoji_button),
+                    subtitle = stringResource(R.string.settings_advanced_emoji_button_desc),
+                    checked = emojiButton,
+                    onChecked = { emojiButton = it; vm.settings.emojiButtonEnabled = it }
                 )
             }
 
