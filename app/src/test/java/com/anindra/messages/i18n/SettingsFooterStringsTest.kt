@@ -45,6 +45,10 @@ class SettingsFooterStringsTest {
             "settings_forwarding_title", "settings_blocking_title",
             "settings_scheduled_title", "settings_delayed_title",
         ),
+        "settings_inbox_rules_footer" to listOf(
+            "settings_inbox_rules_subtitle", "settings_inbox_categories_title",
+            "settings_inbox_categories_subtitle",
+        ),
     )
 
     @Test
@@ -88,6 +92,19 @@ class SettingsFooterStringsTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun theRulesFooterExplainsTheOrderWithoutRunningLong() {
+        val text = base["settings_inbox_rules_footer"]!!
+        assertTrue(
+            "the rules page needs more than its one-line row subtitle",
+            text.length > 80
+        )
+        assertTrue(
+            "a longer note would wrap past three lines on a phone",
+            text.length <= 140
+        )
     }
 
     @Test

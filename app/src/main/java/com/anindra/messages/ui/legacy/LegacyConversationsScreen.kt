@@ -102,6 +102,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
@@ -139,6 +141,7 @@ import com.anindra.messages.ui.LocalScheduledPreview
 import com.anindra.messages.ui.formatListTime
 import com.anindra.messages.ui.WorkProfileBadge
 import com.anindra.messages.ui.UnreadBadge
+import com.anindra.messages.ui.SearchFocusRelease
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -146,7 +149,10 @@ fun ConversationsScreen(
     vm: AppViewModel,
     onOpenConversation: (Long, String) -> Unit,
     onNewChat: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    /** See the redesigned list: composed behind the chat, so it must not
+     *  swallow a bubble's Back when the chat leaves it to the platform. */
+    backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
     val conversations by remember(vm) { vm.conversations }.collectAsState(initial = emptyList())
@@ -178,6 +184,11 @@ fun ConversationsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val openConversationFromSearch = remember(focusManager, keyboardController, onOpenConversation) {
+        SearchFocusRelease(focusManager, keyboardController, onOpenConversation)
+    }
     var lastBackExitAt by remember { mutableLongStateOf(0L) }
     val syncDone by vm.initialSyncDone.collectAsState()
     val syncProgress by vm.initialSyncProgress.collectAsState()
@@ -218,7 +229,16 @@ fun ConversationsScreen(
         mutableStateOf(vm.hasLoadedOnce || vm.settings.firstImportDone)
     }
     // skeleton stays while importing; denied SMS access ends it (panel takes over)
-    val loaded = minSkeletonShown && (syncDone || !readSmsAllowed)
+    // "First import done" is persisted, so an update that re-imports (or a
+    // migration that rewrites threads) still starts with it true: trusting the
+    // flag alone skipped the skeleton and left a blank list on screen while the
+    // work ran. A sync in flight keeps the skeleton and its progress bar.
+    // The list shows the moment there is anything to show. The skeleton is for
+    // an inbox that is still being filled for the first time — not for the
+    // background re-sync every launch runs, which used to hold a full inbox
+    // behind a skeleton for as long as the import took.
+    val loaded = minSkeletonShown &&
+        (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     // #340: long-press starts a multi-conversation selection so several threads
     // can be deleted in one go. The redesigned list carries the same bar.
@@ -262,17 +282,17 @@ fun ConversationsScreen(
             if (scrolling) userScrolledAway = !(index == 0 && offset == 0)
         }
     }
-    BackHandler(enabled = selectionActive) {
+    BackHandler(enabled = backHandled && selectionActive) {
         selectedIds = emptySet()
     }
-    BackHandler(enabled = !selectionActive && searching) {
+    BackHandler(enabled = backHandled && !selectionActive && searching) {
         searching = false
         query = ""
     }
-    BackHandler(enabled = !selectionActive && !searching && showArchived) {
+    BackHandler(enabled = backHandled && !selectionActive && !searching && showArchived) {
         showArchived = false
     }
-    BackHandler(enabled = !selectionActive && !searching && !showArchived) {
+    BackHandler(enabled = backHandled && !selectionActive && !searching && !showArchived) {
         val now = System.currentTimeMillis()
         if (now - lastBackExitAt < 2000) {
             (context as? Activity)?.finish()
@@ -317,10 +337,14 @@ fun ConversationsScreen(
     val showArchiving = vm.settings.archivingEnabled
     val unreadAtTop = vm.settings.unreadAtTopEnabled
 
-    val messageMatchIds = com.anindra.messages.ui.rememberMessageMatchIds(vm, query)
+    val resolved = com.anindra.messages.ui.rememberSearchQueryFilters(
+        query, vm.settings.calendarSystem
+    )
+
+    val messageMatchIds = com.anindra.messages.ui.rememberMessageMatchIds(vm, resolved)
 
     val displayed = com.anindra.messages.ui.rememberSearchResults(
-        conversations, showArchived, query, unreadAtTop, rowSettings.hideLinks, messageMatchIds
+        conversations, showArchived, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds
     )
 
     // Reveal a new unread only while the user is still at the top.
@@ -475,6 +499,12 @@ fun ConversationsScreen(
             }
             }
 
+            if (searching) {
+                com.anindra.messages.ui.SearchFilterChips(resolved) { kind ->
+                    query = resolved.parsed.without(kind)
+                }
+            }
+
             syncProgress?.let { progress ->
                 LinearProgressIndicator(
                     progress = { progress },
@@ -571,7 +601,7 @@ fun ConversationsScreen(
                                     if (selectionActive) {
                                         toggleSelection(convo)
                                     } else {
-                                        onOpenConversation(
+                                        openConversationFromSearch(
                                             convo.id,
                                             if (searching) ConversationList.handoffQuery(convo, query) else ""
                                         )

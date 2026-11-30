@@ -9,8 +9,14 @@
     <uses-permission android:name="android.permission.RECEIVE_MMS" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Attaching a location sends a maps link to where the phone is. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Recording a voice note. Requested at the first press of the mic, not at
+         launch: an app that only records when asked should not hold the
+         microphone at any other time. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -33,15 +39,26 @@
         tools:node="remove" />
 
     <!-- SMS/MMS/phone-state permissions imply telephony; this app degrades to a
-         simulated SIM on devices without a radio (ChromeOS, tablets). -->
+         simulated SIM on devices without a radio (ChromeOS, tablets). A device
+         with no microphone simply cannot record a voice note, which is why the
+         feature is optional rather than a hard requirement. -->
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
 
+    <!-- Predictive back. Opting out kept Back on the legacy path, which a
+         bubble's embedded window does not reliably get: on Android 16 the
+         system reads the Back gesture through OnBackInvokedDispatcher, and an
+         opted-out app has no callback to receive it (#441). Every back exit in
+         the app is a Compose BackHandler, so the dispatcher path covers them
+         all. -->
     <application
         android:name=".MessagesApplication"
         android:allowBackup="false"
-        android:enableOnBackInvokedCallback="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -244,6 +261,30 @@
             <intent-filter>
                 <action android:name="com.anindra.messages.MMS_DOWNLOAD_COMPLETE" />
             </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".widget.MessagesListWidgetReceiver"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_messages_list_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.UnreadWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_unread_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unread_info" />
         </receiver>
 
         <provider

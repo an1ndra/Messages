@@ -16,14 +16,52 @@
     <string name="chat_schedule">スケジュール</string>
     <string name="chat_select_date">日付を選択</string>
     <string name="chat_select_time">時間を選択</string>
+    <string name="chat_media_location">位置情報</string>
+    <string name="location_use_mine">現在地を使う</string>
+    <string name="location_hint">位置情報のリンクを貼るか場所を入力</string>
+    <string name="mms_download_title">メッセージをダウンロード中</string>
+    <string name="mms_download_text">通信事業者が取得しています</string>
+    <string name="chat_media_contact">連絡先</string>
+    <string name="chat_media_audio">音声</string>
     <string name="chat_media_camera">カメラ</string>
     <string name="chat_media_gallery">ギャラリー</string>
+    <string name="chat_location_title">位置情報を共有</string>
+    <string name="chat_location_body">現在地への Google マップのリンクがこのチャットに送信されます。</string>
+    <string name="chat_location_send">送信</string>
+    <string name="chat_location_unavailable">位置情報を取得できませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="chat_location_permission">位置情報を共有するには位置情報の許可が必要です。</string>
+    <string name="chat_contact_unavailable">この連絡先には送信できる電話番号がありません。</string>
+    <string name="chat_camera_unavailable">この端末には写真を撮るカメラアプリがありません。</string>
+    <string name="db_newer_title">このビルドはメッセージより古いです</string>
+    <string name="db_newer_body">メッセージはより新しいバージョンの Messages で最後に開かれました（データ v%2$d、このビルド v%1$d）。このビルドでは読めないため、%3$s として脇に退避し、Messages は空の状態で開始します。元に戻すには新しいビルドをインストールしてください。</string>
+    <string name="db_newer_ok">了解</string>
+    <string name="chat_gallery_unavailable">この端末には写真を選べるアプリがありません。</string>
     <string name="chat_select_all">すべて選択</string>
     <string name="chat_select_text">テキストを選択</string>
     <string name="chat_save_image">画像を保存</string>
     <string name="chat_save_images">画像を保存</string>
+    <string name="chat_save_voice">ボイスメッセージを保存</string>
     <string name="chat_image_saved">画像を Pictures/Messages に保存しました</string>
     <string name="chat_image_save_failed">画像を保存できませんでした</string>
+    <string name="chat_save_video">動画を保存</string>
+    <string name="chat_video_saved">動画を Movies/Messages に保存しました</string>
+    <string name="chat_video_save_failed">動画を保存できませんでした</string>
+
+    <string name="chat_voice_saved">ボイスメッセージを Music/Messages に保存しました</string>
+    <string name="chat_voice_save_failed">ボイスメッセージを保存できませんでした</string>
+    <string name="chat_save_contact">連絡先を保存</string>
+    <string name="chat_add_to_contacts">連絡先に追加</string>
+    <string name="chat_contact_saved">連絡先を Downloads/Messages に保存しました</string>
+    <string name="chat_contact_save_failed">連絡先を保存できませんでした</string>
+    <string name="chat_mms_disabled">MMS はオフです — 写真や音声メッセージは送信できません</string>
+
+    <string name="chat_voice_slide_cancel">スライドしてキャンセル</string>
+    <string name="chat_voice_release_cancel">離してキャンセル</string>
+    <string name="chat_voice_permission_denied">ボイス メッセージを録音するにはマイクへのアクセスが必要です</string>
+    <string name="chat_voice_start_failed">録音を開始できませんでした</string>
+    <string name="chat_voice_too_short">録音が短すぎます。マイクを長押しして録音してください。</string>
+    <string name="chat_voice_max_reached">MMS のサイズ上限に達したため、ボイス メッセージを停止しました</string>
+    <string name="chat_voice_cancel_recording">録音をキャンセル</string>
 
     <!-- Status messages -->
     <string name="chat_cant_send">メッセージを送信できません</string>
@@ -34,7 +72,6 @@
     <string name="chat_blocked_send">この番号はブロックされています。送信するにはブロックを解除しますか？</string>
     <string name="chat_number_blocked">番号をブロックしました</string>
     <string name="chat_number_unblocked">番号のブロックを解除しました</string>
-    <string name="chat_loading_earlier">以前のメッセージを読み込み</string>
     <string name="chat_retry">再試行</string>
     <string name="chat_retry_sim">SIMで再試行</string>
     <string name="chat_sending_via">%s 経由で送信中</string>

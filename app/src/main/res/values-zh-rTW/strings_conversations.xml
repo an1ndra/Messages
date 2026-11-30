@@ -13,6 +13,7 @@
     <string name="text_placeholder">輸入訊息</string>
     <string name="conversations_archived">已封存</string>
     <string name="conversations_spam_blocked">垃圾郵件與已封鎖</string>
+    <string name="conversations_back_to_top">回到頂端</string>
     <string name="conversations_spam_blocked_empty">沒有垃圾郵件或已封鎖的對話</string>
     <string name="spam_tab_conversations">對話</string>
     <string name="spam_tab_messages">訊息</string>
@@ -44,4 +45,23 @@
     <string name="search_scope_contacts">聯絡人</string>
     <string name="search_scope_messages">訊息</string>
     <string name="search_scope_no_results">沒有相符項目</string>
+    <string name="search_filter_from">來自 %s</string>
+    <string name="search_filter_attachments">含附件</string>
+    <string name="search_filter_before">%s 之前</string>
+    <string name="search_filter_after">%s 之後</string>
+    <string name="inbox_category_all">全部</string>
+    <string name="inbox_category_personal">個人</string>
+    <string name="inbox_category_transactions">交易</string>
+    <string name="inbox_category_otp">驗證碼</string>
+    <string name="inbox_category_spam">垃圾訊息</string>
+    <string name="settings_inbox_rules_title">分類與規則</string>
+    <string name="settings_inbox_rules_subtitle">將關鍵字或寄件者歸入分頁</string>
+    <string name="settings_inbox_rules_footer">規則先於應用程式本身的判斷生效。儲存或刪除規則會立即重新歸類符合條件的對話。</string>
+    <string name="inbox_rules_add">新增規則</string>
+    <string name="inbox_rules_kind_keyword">關鍵字</string>
+    <string name="inbox_rules_kind_sender">寄件者</string>
+    <string name="inbox_rules_empty">尚無規則</string>
+    <string name="inbox_rules_pattern_hint">關鍵字或寄件者</string>
+    <string name="settings_inbox_categories_title">顯示分類</string>
+    <string name="settings_inbox_categories_subtitle">主畫面上的分類標籤</string>
 </resources>

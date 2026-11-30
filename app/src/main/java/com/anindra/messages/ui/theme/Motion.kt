@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.dp
 
 /** Material 3 motion tokens. */
 object Motion {
@@ -35,6 +36,29 @@ object Motion {
         )
 
     fun animates(reduceMotion: Boolean): Boolean = !reduceMotion
+
+    /** Tween whose alpha the transition clocks on. Exposed by the transition
+     *  state so a screen can sequence its own parts behind the container. */
+    const val TRANSITION_FADE = "fade"
+
+    /** Tween that carries the container's move: the offset {@code slide} and
+     *  the shape {@code corners}. */
+    const val TRANSITION_MOVE = "move"
+
+    /** The radius the open conversation's message sheet starts from. It is the
+     *  radius the inbox card sits at, so the sheet appears to unroll out of the
+     *  card instead of arriving from somewhere else. */
+    val SHEET_RADIUS = 28.dp
+
+    /** How far the chat's message list travels up before it settles. */
+    val TRANSFORM_RISE = 24.dp
+
+    /** Gap between consecutive rows of a list arriving under a container. */
+    const val TRANSFORM_STAGGER_MS = 40
+
+    /** Rows after which the stagger stops adding up, so a long list does not
+     *  take a second to appear. */
+    const val TRANSFORM_STAGGER_LIMIT = 6
 
     fun emphasized(reduceMotion: Boolean = false): Easing =
         easing(reduceMotion, EMPHASIZED_POINTS)

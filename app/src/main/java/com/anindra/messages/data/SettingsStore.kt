@@ -53,6 +53,8 @@ class SettingsStore(context: Context) {
         const val KEY_SIM_SUBSCRIPTION_ID = "sim_subscription_id"
         const val KEY_PINNED_ENABLED = "pinned_enabled"
         const val KEY_ARCHIVING_ENABLED = "archiving_enabled"
+        const val KEY_ARCHIVE_INBOUND_CHOICE_ASKED = "archive_inbound_choice_asked"
+        const val KEY_KEEP_ARCHIVED_ON_INBOUND = "keep_archived_on_inbound"
         const val KEY_SWIPE_ACTIONS_ENABLED = "swipe_actions_enabled"
         const val KEY_BLOCKING_ENABLED = "blocking_enabled"
         const val KEY_RETENTION_TRASH_DAYS = "retention_trash_days"
@@ -63,6 +65,7 @@ class SettingsStore(context: Context) {
         const val KEY_RETENTION_BLOCKED = "retention_blocked_senders"
         const val KEY_FORWARDING_ENABLED = "forwarding_enabled"
         const val KEY_UNREAD_AT_TOP_ENABLED = "unread_at_top_enabled"
+        const val KEY_INBOX_CATEGORIES_ENABLED = "inbox_categories_enabled"
         const val KEY_SCHEDULED_MESSAGES_ENABLED = "scheduled_messages_enabled"
         const val KEY_PINCH_ZOOM = "pinch_zoom_enabled"
         const val KEY_NOTIF_CLEARED_PREFIX = "notif_cleared_"
@@ -76,15 +79,22 @@ class SettingsStore(context: Context) {
         const val KEY_FIRST_IMPORT_DONE = "first_import_done"
         const val KEY_PARTICIPANTS_MIGRATED = "participants_migrated"
         const val KEY_ALPHANUMERIC_REPAIR_DONE = "alphanumeric_repair_done"
+        const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
+        const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
         const val KEY_NOTIF_ACTION_REPLY = "notif_action_reply"
         const val KEY_NOTIF_ACTION_MARK_READ = "notif_action_mark_read"
         const val KEY_NOTIF_ACTION_DELETE = "notif_action_delete"
+        const val KEY_REPLY_NUDGE = "reply_nudge_enabled"
+        const val KEY_REPLY_NUDGE_HOURS = "reply_nudge_hours"
+        const val KEY_REPLY_NUDGE_AT_PREFIX = "reply_nudge_at_"
         const val KEY_BUBBLE_BACK_CLOSES = "bubble_back_closes"
+        const val KEY_SUGGESTED_REPLIES = "suggested_replies_enabled"
         const val KEY_SHOW_SIM_INDICATOR = "show_sim_indicator"
         const val KEY_EMOJI_BUTTON = "emoji_button_enabled"
+        const val KEY_MMS_ENABLED = "mms_enabled"
         const val KEY_PERMANENT_DELETE = "permanent_delete_enabled"
         const val KEY_PERMANENT_DELETE_WARN = "permanent_delete_warn"
         const val KEY_REVERSE_SWIPE = "reverse_swipe_enabled"
@@ -197,6 +207,18 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_ALPHANUMERIC_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_ALPHANUMERIC_REPAIR_DONE, v).apply() }
 
+    var fabricatedAddressRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_FABRICATED_ADDRESS_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_FABRICATED_ADDRESS_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: MMS imported before #448 are filed by sender, so a group's
+     * messages sit in each member's private chat until they are re-filed.
+     */
+    var groupThreadRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_GROUP_THREAD_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_GROUP_THREAD_REPAIR_DONE, v).apply() }
+
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
         set(v) { prefs.edit().putString(KEY_PHONE_REGION, v).apply() }
@@ -290,6 +312,11 @@ class SettingsStore(context: Context) {
     var unreadAtTopEnabled: Boolean
         get() = prefs.getBoolean(KEY_UNREAD_AT_TOP_ENABLED, DEFAULTS_UNREAD_AT_TOP)
         set(v) { prefs.edit().putBoolean(KEY_UNREAD_AT_TOP_ENABLED, v).apply(); _revision.value++ }
+
+    /** Whether the main screen may offer its category tabs at all. */
+    var inboxCategoriesEnabled: Boolean
+        get() = prefs.getBoolean(KEY_INBOX_CATEGORIES_ENABLED, true)
+        set(v) { prefs.edit().putBoolean(KEY_INBOX_CATEGORIES_ENABLED, v).apply(); _revision.value++ }
 
     /**
      * Whether pinching a chat scales its text (#348). On by default, and
@@ -388,6 +415,27 @@ class SettingsStore(context: Context) {
         set(v) { prefs.edit().putBoolean(KEY_NOTIF_ACTION_DELETE, v).apply(); _revision.value++ }
 
     /**
+     * Whether an unanswered thread is nudged after a while (#484). Off by
+     * default: a reminder the user did not ask for is just another notification.
+     */
+    var replyNudgeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_REPLY_NUDGE, false)
+        set(v) { prefs.edit().putBoolean(KEY_REPLY_NUDGE, v).apply(); _revision.value++ }
+
+    /** How long the message sits unanswered before the nudge. */
+    var replyNudgeHours: Int
+        get() = prefs.getInt(KEY_REPLY_NUDGE_HOURS, ReplyNudgePolicy.DEFAULT_INTERVAL_HOURS)
+        set(v) { prefs.edit().putInt(KEY_REPLY_NUDGE_HOURS, v).apply(); _revision.value++ }
+
+    /** When this conversation was last nudged, so one thread is not re-nudged all day. */
+    fun replyNudgedAt(conversationId: Long): Long =
+        prefs.getLong(KEY_REPLY_NUDGE_AT_PREFIX + conversationId, 0L)
+
+    fun markReplyNudged(conversationId: Long, at: Long) {
+        prefs.edit().putLong(KEY_REPLY_NUDGE_AT_PREFIX + conversationId, at).apply()
+    }
+
+    /**
      * Whether Back closes a conversation bubble (#354 follow-up). Off by
      * default: Back inside a bubble returns to the conversation list and leaves
      * the bubble on screen, because closing the chat is what the bubble exists
@@ -397,6 +445,15 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_BUBBLE_BACK_CLOSES, false)
         set(v) { prefs.edit().putBoolean(KEY_BUBBLE_BACK_CLOSES, v).apply(); _revision.value++ }
 
+    /**
+     * One-tap replies above the composer and on the notification (#483). Off by
+     * default: a wrong suggestion is worse than none, so the chips are opt-in
+     * from Notifications settings, and off removes both places at once.
+     */
+    var suggestedRepliesEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SUGGESTED_REPLIES, false)
+        set(v) { prefs.edit().putBoolean(KEY_SUGGESTED_REPLIES, v).apply(); _revision.value++ }
+
     var showSimIndicator: Boolean
         get() = prefs.getBoolean(KEY_SHOW_SIM_INDICATOR, true)
         set(v) { prefs.edit().putBoolean(KEY_SHOW_SIM_INDICATOR, v).apply(); _revision.value++ }
@@ -405,6 +462,20 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_EMOJI_BUTTON, DEFAULTS_EMOJI_BUTTON)
         set(v) { prefs.edit().putBoolean(KEY_EMOJI_BUTTON, v).apply(); _revision.value++ }
 
+    /**
+     * Whether the app will send MMS at all.
+     *
+     * Turning it off leaves text messaging untouched: the composer loses its
+     * attach button, its tray and the microphone (a voice note is an MMS
+     * attachment). Turning it off turns the emoji setting on so the button
+     * fills the empty slot; the user can switch the emoji button off again and
+     * the composer will keep it off. Incoming MMS is still received — a
+     * picture someone sends is not something the setting should throw away.
+     */
+    var mmsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MMS_ENABLED, true)
+        set(v) { prefs.edit().putBoolean(KEY_MMS_ENABLED, v).apply(); _revision.value++ }
+
     var permanentDeleteEnabled: Boolean
         get() = prefs.getBoolean(KEY_PERMANENT_DELETE, false)
         set(v) { prefs.edit().putBoolean(KEY_PERMANENT_DELETE, v).apply(); _revision.value++ }
@@ -412,6 +483,20 @@ class SettingsStore(context: Context) {
     var permanentDeleteWarn: Boolean
         get() = prefs.getBoolean(KEY_PERMANENT_DELETE_WARN, true)
         set(v) { prefs.edit().putBoolean(KEY_PERMANENT_DELETE_WARN, v).apply(); _revision.value++ }
+
+    val archiveInboundChoiceAsked: Boolean
+        get() = prefs.getBoolean(KEY_ARCHIVE_INBOUND_CHOICE_ASKED, false)
+
+    val keepArchivedOnInbound: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ARCHIVED_ON_INBOUND, false)
+
+    fun saveArchiveInboundChoice(keepArchived: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_ARCHIVE_INBOUND_CHOICE_ASKED, true)
+            .putBoolean(KEY_KEEP_ARCHIVED_ON_INBOUND, keepArchived)
+            .apply()
+        _revision.value++
+    }
 
     /**
      * Left/right swipe actions. The first read on an install that predates these

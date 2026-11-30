@@ -16,14 +16,52 @@
     <string name="chat_schedule">جدولة</string>
     <string name="chat_select_date">اختر التاريخ</string>
     <string name="chat_select_time">اختر الوقت</string>
+    <string name="chat_media_location">الموقع</string>
+    <string name="location_use_mine">استخدم موقعي</string>
+    <string name="location_hint">الصق رابط موقع أو اكتب مكانًا</string>
+    <string name="mms_download_title">تنزيل رسالة</string>
+    <string name="mms_download_text">جارٍ إحضارها من مشغّلك</string>
+    <string name="chat_media_contact">جهة اتصال</string>
+    <string name="chat_media_audio">صوت</string>
     <string name="chat_media_camera">الكاميرا</string>
     <string name="chat_media_gallery">المعرض</string>
+    <string name="chat_location_title">مشاركة موقعك</string>
+    <string name="chat_location_body">سيتم إرسال رابط خرائط Google لموقعك الحالي إلى هذه المحادثة.</string>
+    <string name="chat_location_send">إرسال</string>
+    <string name="chat_location_unavailable">تعذّر الحصول على موقعك. حاول مرة أخرى بعد قليل.</string>
+    <string name="chat_location_permission">يلزم إذن الموقع لمشاركة مكانك.</string>
+    <string name="chat_contact_unavailable">لا يوجد رقم في جهة الاتصال هذه لإرساله.</string>
+    <string name="chat_camera_unavailable">لا يوجد تطبيق كاميرا على هذا الجهاز لالتقاط صورة.</string>
+    <string name="db_newer_title">هذا الإصدار أقدم من رسائلك</string>
+    <string name="db_newer_body">آخر من فتح رسائلك إصدار أحدث من Messages (بيانات v%2$d، وهذا الإصدار v%1$d). لا يستطيع هذا الإصدار قراءتها، لذا نُقلت جانباً باسم %3$s ويبدأ Messages فارغاً. ثبّت الإصدار الأحدث لاستعادتها.</string>
+    <string name="db_newer_ok">حسناً</string>
+    <string name="chat_gallery_unavailable">لا يوجد تطبيق على هذا الجهاز لاختيار صورة.</string>
     <string name="chat_select_all">تحديد الكل</string>
     <string name="chat_select_text">تحديد النص</string>
     <string name="chat_save_image">حفظ الصورة</string>
     <string name="chat_save_images">حفظ الصور</string>
+    <string name="chat_save_voice">حفظ الرسالة الصوتية</string>
     <string name="chat_image_saved">تم حفظ الصورة في Pictures/Messages</string>
     <string name="chat_image_save_failed">تعذر حفظ الصورة</string>
+    <string name="chat_save_video">حفظ الفيديو</string>
+    <string name="chat_video_saved">تم حفظ الفيديو في Movies/Messages</string>
+    <string name="chat_video_save_failed">تعذر حفظ الفيديو</string>
+
+    <string name="chat_voice_saved">تم حفظ الرسالة الصوتية في Music/Messages</string>
+    <string name="chat_voice_save_failed">تعذر حفظ الرسالة الصوتية</string>
+    <string name="chat_save_contact">حفظ جهة الاتصال</string>
+    <string name="chat_add_to_contacts">إضافة إلى جهات الاتصال</string>
+    <string name="chat_contact_saved">تم حفظ جهة الاتصال في Downloads/Messages</string>
+    <string name="chat_contact_save_failed">تعذّر حفظ جهة الاتصال</string>
+    <string name="chat_mms_disabled">MMS متوقف — لا يمكن إرسال الصور أو الرسائل الصوتية</string>
+
+    <string name="chat_voice_slide_cancel">اسحب للإلغاء</string>
+    <string name="chat_voice_release_cancel">اترك للإلغاء</string>
+    <string name="chat_voice_permission_denied">يلزم الوصول إلى الميكروفون لتسجيل رسالة صوتية</string>
+    <string name="chat_voice_start_failed">تعذّر بدء التسجيل</string>
+    <string name="chat_voice_too_short">التسجيل قصير جدًا. اضغط مع الاستمرار على الميكروفون للتسجيل.</string>
+    <string name="chat_voice_max_reached">أوقفت الرسالة الصوتية عند حد حجم MMS</string>
+    <string name="chat_voice_cancel_recording">إلغاء التسجيل</string>
 
     <!-- Status messages -->
     <string name="chat_cant_send">لا يمكن إرسال الرسالة</string>
@@ -34,7 +72,6 @@
     <string name="chat_blocked_send">هذا الرقم محظور. هل تريد إلغاء الحظر للإرسال؟</string>
     <string name="chat_number_blocked">تم حظر الرقم</string>
     <string name="chat_number_unblocked">تم إلغاء حظر الرقم</string>
-    <string name="chat_loading_earlier">تحميل الرسائل السابقة</string>
     <string name="chat_retry">إعادة المحاولة</string>
     <string name="chat_retry_sim">إعادة المحاولة باستخدام شريحة SIM</string>
     <string name="chat_sending_via">جارٍ الإرسال عبر %s</string>

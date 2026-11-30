@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.telephony.SubscriptionManager
 import android.widget.Toast
+import android.widget.VideoView
 import android.text.SpannableStringBuilder
 import android.text.style.URLSpan
 import android.text.util.Linkify
@@ -16,11 +17,19 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -32,21 +41,22 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,8 +69,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,20 +95,26 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,7 +124,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -117,6 +134,8 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -124,7 +143,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -146,19 +164,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
@@ -167,7 +197,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
@@ -180,15 +213,22 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.anindra.messages.AppViewModel
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.Message
 import com.anindra.messages.data.MessageSearch
+import com.anindra.messages.data.ReplySuggestion
+import com.anindra.messages.data.MmsSupport
 import com.anindra.messages.data.SettingsStore
 import com.anindra.messages.data.SimCard
 import com.anindra.messages.data.SimCards
 import com.anindra.messages.data.SimSwitcher
+import com.anindra.messages.data.SuggestedReplies
+import com.anindra.messages.voice.VoiceNotePolicy
+import com.anindra.messages.voice.VoicePlayback
+import com.anindra.messages.voice.VoiceRecorder
 import com.anindra.messages.data.MessageLockCrypto
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -206,6 +246,8 @@ import com.anindra.messages.ui.theme.chatBar
 import com.anindra.messages.ui.theme.ChatMetaWeight
 import com.anindra.messages.ui.theme.incomingBubble
 import com.anindra.messages.ui.theme.inputPill
+import com.anindra.messages.ui.theme.onRecordActive
+import com.anindra.messages.ui.theme.recordActive
 import com.anindra.messages.ui.theme.onSelectedBubble
 import com.anindra.messages.ui.theme.outgoingBubble
 import com.anindra.messages.ui.theme.selectedBubble
@@ -214,32 +256,18 @@ import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 import androidx.compose.runtime.mutableStateListOf
 
 
 private val EMOJIS = MessageReactions.EMOJI
-
-private const val INITIAL_CHUNK = 40
-internal const val AUTO_CHUNK = 40
-/**
- * Whether older history should be loaded now.
- *
- * Only when the reader has actually reached the top of the loaded window — a few
- * rows of slack so the placeholder under the first message counts. Loading while
- * parked at the bottom prepends rows nobody asked for: the visible ones shift for
- * a frame before the follow-bottom snap pulls them back, which on a long thread
- * is one visible flash per chunk.
- */
-internal fun shouldLoadEarlier(totalItems: Int, firstVisibleIndex: Int): Boolean =
-    totalItems > 0 && firstVisibleIndex <= EARLIER_EDGE_ROWS
 
 /**
  * What the list needs to know about its own bottom: whether the *last* row is on
@@ -282,40 +310,6 @@ internal fun restoredDraft(saved: String?, alreadyLoaded: Boolean): String? =
         else -> saved
     }
 
-/** Rows of slack above the first loaded message that count as "at the top". */
-private const val EARLIER_EDGE_ROWS = 3
-
-/**
- * Rows of older history a search jump loads around its hit. Older history is no
- * longer capped at 400 rows (issue #406): scrolling up keeps paging until the
- * thread's beginning.
- */
-internal const val SEARCH_CONTEXT_ROWS = 60
-
-/** The page size after one more scroll-up load: monotonic, never above [total]. */
-internal fun grownPageLimit(current: Int, total: Int, step: Int = AUTO_CHUNK): Int =
-    (current + step).coerceAtMost(maxOf(total, current))
-
-/**
- * The page size that reaches a hit [newerCount] rows from the newest message,
- * plus context. A search jump asks for this once instead of walking the thread
- * in fixed steps, which made a hit thousands of rows back take seconds.
- */
-internal fun searchPageLimit(newerCount: Int, total: Int): Int =
-    (newerCount + SEARCH_CONTEXT_ROWS).coerceIn(0, total)
-
-/** Whether the loaded window still excludes part of the thread. */
-internal fun hasEarlierMessages(totalCount: Int, pageLimit: Int): Boolean =
-    totalCount > pageLimit
-
-/** The first visible chat row at the moment the pager grows, restored once the
- *  older rows land. LazyColumn re-anchors by key itself, but only within a
- *  bounded window around the previous index, so a large prepend pushes that key
- *  out of the window and the view drifts up the thread. */
-/** What to restore once a requested page lands. [key] is null for a search
- *  jump, which has no row to hold. */
-private class PendingLoad(val key: Any?, val offset: Int, val rowsBefore: Int)
-
 /** The visible rows in the shape [ChatZoom.anchorAt] takes. */
 private fun LazyListState.zoomItems(): List<ChatZoom.Item> =
     layoutInfo.visibleItemsInfo.map { ChatZoom.Item(it.index, it.offset, it.size) }
@@ -354,17 +348,21 @@ internal fun ChatBubble(
      * single bubble a multi-picture MMS gets (#398); one or none keeps the
      * ordinary [ImageBubble].
      */
-    albumUris: List<String> = emptyList(),
+    albumMessages: List<Message> = emptyList(),
     showTime: Boolean,
     senderName: String? = null,
     onTap: () -> Unit,
-    onImageTap: (String) -> Unit = {},
+    onImageTap: (Message) -> Unit = {},
+    onVideoTap: (Message) -> Unit = {},
+    onContactTap: (Message) -> Unit = {},
     deliveryReports: Boolean,
     highlightLinks: Boolean,
     linkWarningEnabled: Boolean,
     hideLinks: Boolean,
     isUnlocked: Boolean,
     showSimIndicator: Boolean,
+    /** The SIM the message went out on, when it can still be resolved. */
+    simCard: SimCard? = null,
     isSelected: Boolean = false,
     animateIn: Boolean = false,
     position: BubblePosition = BubblePosition.SINGLE,
@@ -490,20 +488,27 @@ internal fun ChatBubble(
             Layout(
                 content = {
             Box {
-                if (msg.mediaType == "image" && msg.mediaUri.isNotBlank()) {
+                if (msg.mediaType == "video" && msg.mediaUri.isNotBlank()) {
+                    VideoBubble(
+                        uri = msg.mediaUri,
+                        isMe = msg.isMe,
+                        onClick = { onVideoTap(msg) },
+                        onLongPress = onLongPress
+                    )
+                } else if (msg.mediaType == "image" && msg.mediaUri.isNotBlank()) {
                     Column(
                         horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
                         modifier = Modifier.combinedClickable(
                             // A tap on an image opens the full-screen preview;
                             // `onTap` alone only toggled link reveal, which an
                             // image has none of, so the tap did nothing visible.
-                            onClick = { onImageTap(msg.mediaUri) },
+                            onClick = { onImageTap(msg) },
                             onLongClick = { onLongPress() }
                         )
                     ) {
-                        if (albumUris.size > 1) {
+                        if (albumMessages.size > 1) {
                             AlbumGrid(
-                                uris = albumUris,
+                                messages = albumMessages,
                                 isMe = msg.isMe,
                                 onImageTap = onImageTap,
                                 onLongPress = onLongPress
@@ -535,6 +540,23 @@ internal fun ChatBubble(
                             }
                         }
                     }
+                } else if (msg.mediaType == MmsSupport.KIND_CONTACT && msg.mediaUri.isNotBlank()) {
+                    ContactBubble(
+                        uri = msg.mediaUri,
+                        isMe = msg.isMe,
+                        isSelected = isSelected,
+                        onLongPress = onLongPress,
+                        onClick = { onContactTap(msg) }
+                    )
+                } else if (msg.mediaType == "audio" && msg.mediaUri.isNotBlank()) {
+                    VoiceBubble(
+                        uri = msg.mediaUri,
+                        isMe = msg.isMe,
+                        isSelected = isSelected,
+                        body = bodyText,
+                        bodyStyle = bodyStyle,
+                        onLongPress = { onLongPress() }
+                    )
                 } else {
                     Surface(
                         color = if (isSelected) cs.selectedBubble else if (msg.isMe) cs.outgoingBubble else cs.incomingBubble,
@@ -629,18 +651,16 @@ internal fun ChatBubble(
             } else if (showTime) {
                 // Google shows the type only on your own messages.
                 val statusText = if (msg.isMe) {
-                    when {
-                        deliveryReports && msg.status == "delivered" -> stringResource(R.string.status_delivered)
-                        msg.status == "sending" -> "Sending…"
-                        else -> com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
+                    when (MessageDetails.meta(msg.status, deliveryReports)) {
+                        MessageDetails.Meta.DELIVERED -> stringResource(R.string.status_delivered)
+                        MessageDetails.Meta.SENDING -> stringResource(R.string.message_status_sending)
+                        MessageDetails.Meta.KIND ->
+                            com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
                     }
                 } else ""
-                val simLabel = if (showSimIndicator && msg.subId > 0) {
-                    try {
-                        val slotIndex = SubscriptionManager.getSlotIndex(msg.subId)
-                        if (slotIndex >= 0) String.format(context.getString(R.string.sim_slot_suffix), slotIndex + 1) else ""
-                    } catch (_: Exception) { "" }
-                } else ""
+                val simLabel = remember(msg.subId, showSimIndicator, simCard) {
+                    simMessageSuffix(context, simCard, msg.subId, showSimIndicator)
+                }
                 val time = formatTimeOnly(msg.timestamp, is24HourFormat(context))
                 val label = if (msg.isMe) {
                     "$time \u2022 $statusText$simLabel"
@@ -805,6 +825,17 @@ fun ChatScreen(
     initialMedia: List<android.net.Uri> = emptyList(),
     initialStagedMedia: List<android.net.Uri> = emptyList(),
     onBack: () -> Unit,
+    /**
+     * Whether Back leaves the chat. A bubble whose "Close bubble with Back"
+     * setting is off leaves Back to the platform, which collapses the expanded
+     * bubble instead of the app swallowing the gesture (#441).
+     */
+    backHandled: Boolean = true,
+    /**
+     * Where the toolbar arrow goes in a bubble whose Back is left to the
+     * platform. Null keeps the arrow on [onBack].
+     */
+    onOpenConversationList: (() -> Unit)? = null,
     onOpenDetails: () -> Unit = {},
     onAddPeople: () -> Unit = {},
     onInitialDraftConsumed: () -> Unit = {},
@@ -914,14 +945,14 @@ fun ChatScreen(
     DisposableEffect(conversationId) {
         onDispose { vm.settings.setChatZoomFor(conversationId, ChatZoom.fontScale(zoom)) }
     }
-    // Progressive loading: latest chunk first, shimmer while older messages queue
-    var pageLimit by remember(conversationId) { mutableIntStateOf(INITIAL_CHUNK) }
+    // The whole thread loads up front. Chunking history made scrolling stop at
+    // every page while opening a chat fired a burst of prepends that flickered
+    // the list (#406, and the open-flicker report before it).
     var messagesLoaded by remember(conversationId) { mutableStateOf(false) }
-    val messagesFlow = remember(conversationId, pageLimit) { vm.messages(conversationId, limit = pageLimit) }
+    val messagesFlow = remember(conversationId) { vm.messages(conversationId) }
     val messages by messagesFlow
         .onEach { messagesLoaded = true }
         .collectAsState(initial = emptyList())
-    val totalCount by remember(conversationId) { vm.messageCountFlow(conversationId) }.collectAsState(initial = 0)
 
     // Scheduled rows live in their own table, so they are merged into the list
     // by send time rather than read back as messages. A message that has not
@@ -942,10 +973,8 @@ fun ChatScreen(
     val activeSearch = remember(searchQuery, searchOpen, chatQuery) {
         (if (searchOpen) chatQuery else searchQuery)?.trim()?.takeIf { it.isNotEmpty() }
     }
-    // The matches come from the whole thread, not just the loaded window: the
-    // home list surfaces a thread on a hit buried deep in its history, so the
-    // chat has to be able to reach it too (the pager grows on demand while a hit
-    // is older than what it holds).
+    // The matches come from the whole thread, which the chat loads in full, so a
+    // hit buried deep in its history is reachable from the home list too.
     val hideLinks = vm.settings.hideLinks
     val searchMatches by remember(conversationId, activeSearch, hideLinks) {
         if (activeSearch == null) flowOf(emptyList())
@@ -953,14 +982,13 @@ fun ChatScreen(
     }.collectAsState(initial = emptyList())
     // Which match is in focus: the newest one by default, moved by the
     // previous/next buttons. Stored as an id override rather than an index,
-    // because an index into the loaded window moves every time the pager
-    // prepends another chunk of older messages, and the old index-keyed effect
-    // snapped the view back to the hit on each one (issue #284).
+    // because an index shifts whenever the thread changes and the old
+    // index-keyed effect snapped the view back to the hit (issue #284).
     var focusedOverrideId by remember(activeSearch) { mutableStateOf<Long?>(null) }
     val focusedSearchId = focusedOverrideId ?: searchMatches.lastOrNull()
     val focusedMatchIndex = focusedSearchId?.let { searchMatches.indexOf(it) } ?: -1
-    // A hit older than the loaded window is not a row yet; the scroll and flash
-    // effects below re-run when the pager grows it into one.
+    // A search hit is always a row already: the whole thread is loaded, so the
+    // scroll and flash effects below never wait for older history to arrive.
     val focusedRowLoaded = focusedSearchId != null &&
         chatRows.any { focusedSearchId in it.messageIds() }
     fun navigateMatch(delta: Int) {
@@ -978,29 +1006,112 @@ fun ChatScreen(
             entranceBaseline = messages.maxOfOrNull { it.id } ?: 0L
         }
     }
-    // Until the whole thread is loaded. There used to be an AUTO_CAP of 400
-    // here, so a long conversation simply stopped loading older history
-    // (issue #406). The open-stability rules — no load until the reader has
-    // reached the top themselves — are what keep the extra pages from firing
-    // on open, so the cap is not what was preventing the flicker.
-    val pendingEarlier = messagesLoaded && hasEarlierMessages(totalCount, pageLimit)
-    // A search hit older than the loaded window: jump straight to it rather
-    // than walking the history in fixed steps.
-    // Follows the *focused* hit, not the oldest match: keying on the oldest made
-    // one ancient hit anywhere in the thread walk the whole history while the
-    // view sat on a hit that was already loaded (issue #284).
-    val oldestLoadedId = messages.minOfOrNull { it.id }
-    val searchWantsOlder = activeSearch != null && focusedSearchId != null &&
-        oldestLoadedId != null && focusedSearchId < oldestLoadedId
-    val deliveryReports = remember { vm.deliveryReportsEnabled() }
+    // Read through the settings revision, not remembered once: a switch flipped
+    // in Settings has to reach a chat that is already composed, or the chat
+    // keeps saying "SMS" for messages that really were delivered.
+    val settingsRevision by vm.settings.revision.collectAsState()
+    val deliveryReports = remember(settingsRevision) { vm.deliveryReportsEnabled() }
     var draft by remember { mutableStateOf("") }
     var draftLoaded by remember { mutableStateOf(false) }
     var showEmoji by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var attachSheet by remember { mutableStateOf(false) }
+    // The attachment tray takes the keyboard's place rather than covering the
+    // chat, so opening it dismisses the IME and closing it gives the field back.
+    var attachOpen by remember { mutableStateOf(false) }
+    var showLocationDialog by remember { mutableStateOf(false) }
+    // The contact card the user tapped, if any: it offers "add to contacts".
+    var contactCard by remember { mutableStateOf<Message?>(null) }
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    // The keyboard's height while it is up. The tray takes this slot over, so
+    // the composer keeps its place across the swap instead of being pushed by
+    // both for a frame. The height comes from ImeGuard, not the raw report: an
+    // OEM that overstates the inset would otherwise hand the tray a slot the
+    // size of the window.
+    val imeBottom = imeBottomDp()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The keyboard's inset already covers the navigation bar's strip, and the
+    // bar's own column pads that separately: without taking one out, the
+    // composer floats a navigation bar above the keyboard.
+    val keyboardInset = (imeBottom - navBottom).coerceAtLeast(0.dp)
+    // Remember how tall this device's keyboard is. The tray replaces that slot,
+    // so it is built to the same height and follows a resized keyboard (a taller
+    // one in landscape, a different IME, the user's own height setting).
+    var keyboardSlot by rememberSaveable { mutableFloatStateOf(0f) }
+    // The IME's inset arrives in animation frames — the first ones describe a
+    // half-open keyboard — so the height is read again once it has settled.
+    // Every open re-reads it, which is what makes the tray follow a resized
+    // keyboard instead of remembering the first one it ever saw.
+    var imeSeen by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(imeBottom) { imeSeen = imeBottom.value }
+    LaunchedEffect(imeBottom > 0.dp) {
+        if (imeBottom <= 0.dp) return@LaunchedEffect
+        delay(450)
+        val settled = imeSeen - navBottom.value
+        if (settled > 120f) keyboardSlot = settled
+    }
     // Picked media waits here until the user sends it, so a picture can be
     // explained or dropped before it leaves — it is no longer sent on pick.
     val pendingMedia = remember { mutableStateListOf<Uri>() }
+
+    // A voice note is recorded while the finger holds the mic, so the recorder
+    // and the microphone grant have to outlive every recomposition of the row.
+    val recorder = remember { VoiceRecorder(context) }
+    val hasMicrophone = remember {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)
+    }
+    var recordPermission by remember {
+        mutableStateOf(
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val recordPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        recordPermission = granted
+        if (!granted) {
+            Toast.makeText(
+                context, context.getString(R.string.chat_voice_permission_denied), Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    fun startVoiceNote(): Boolean {
+        if (!recordPermission) {
+            recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return false
+        }
+        val started = recorder.start() != null
+        if (!started) {
+            Toast.makeText(
+                context, context.getString(R.string.chat_voice_start_failed), Toast.LENGTH_SHORT
+            ).show()
+        }
+        return started
+    }
+    var recordingNow by remember { mutableStateOf(false) }
+    var voiceLevel by remember { mutableStateOf(0f) }
+    LaunchedEffect(recordingNow) {
+        if (!recordingNow) {
+            voiceLevel = 0f
+            return@LaunchedEffect
+        }
+        // The disc breathes with what the microphone hears; ~12 Hz is enough for
+        // a meter and cheap enough to run while a note is being spoken.
+        while (true) {
+            voiceLevel = recorder.level()
+            delay(80)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            // Leaving the chat must not leave a microphone open or a voice note
+            // playing behind the inbox.
+            recorder.cancel()
+            VoicePlayback.release()
+        }
+    }
 
     val selectedMessageIds = remember { mutableStateListOf<Long>() }
     var textCopyMessage by remember { mutableStateOf<Message?>(null) }
@@ -1010,6 +1121,9 @@ fun ChatScreen(
 
     var currentSimId by remember { mutableIntStateOf(vm.settings.simSubscriptionId) }
     var sims by remember { mutableStateOf(emptyList<SimCard>()) }
+    // The cap belongs to the line, not to the chat: switching SIM has to
+    // re-read the profile instead of keeping the first line's length.
+    val voiceMaxSeconds = remember(currentSimId) { vm.voiceNoteMaxSeconds() }
 
     var numberIsBlocked by remember { mutableStateOf(false) }
     var showBlockedDialog by remember { mutableStateOf(false) }
@@ -1027,7 +1141,11 @@ fun ChatScreen(
     var showForwardPicker by remember { mutableStateOf(false) }
 
     var detailsMessage by remember { mutableStateOf<Message?>(null) }
-    var previewImageUri by remember { mutableStateOf<String?>(null) }
+    // The row the viewer is showing, not just its URI: Save writes the
+    // picture through the same message-id path the selection toolbar uses, and
+    // each album picture is a row of its own (#398).
+    var previewImage by remember { mutableStateOf<Message?>(null) }
+    var playingVideo by remember { mutableStateOf<Message?>(null) }
 
     var pendingSendText by remember { mutableStateOf("") }
     var sendCountdown by remember { mutableIntStateOf(0) }
@@ -1087,8 +1205,8 @@ fun ChatScreen(
         val next = SimSwitcher.next(currentSimId, sims) ?: return
         currentSimId = next.subscriptionId
         vm.settings.simSubscriptionId = next.subscriptionId
-        val carrier = next.carrierName?.ifBlank { null }
-        val label = if (carrier != null) String.format("%s · SIM %s", carrier, next.slotIndex + 1) else String.format(context.getString(R.string.settings_sim_label), next.slotIndex + 1)
+        val name = simName(next)
+        val label = if (name != null) String.format("%s · SIM %s", name, next.slotIndex + 1) else String.format(context.getString(R.string.settings_sim_label), next.slotIndex + 1)
         Toast.makeText(context, context.getString(R.string.chat_sending_via, label), Toast.LENGTH_SHORT).show()
     }
 
@@ -1119,9 +1237,60 @@ fun ChatScreen(
         uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
     }
 
+    // Audio files are picked through the document picker: the photo picker only
+    // offers images and video, and this has to reach music and recordings.
+    val audioLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+    }
+
+    // A contact leaves as a vCard attachment, so the receiving phone shows a
+    // contact it can save. The picker only has to hand back a contact id.
+    val contactLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickContact()
+    ) { uri ->
+        if (uri != null) {
+            val picked = ContactShare.read(context, uri)
+            val card = picked?.takeIf { ContactShare.isSendable(it.second) }
+                ?.let { (name, number) -> ContactShare.writeCard(context, name, number) }
+            if (card != null) {
+                vm.sendMediaMessage(conversationId, card, "", MmsSupport.KIND_CONTACT)
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.chat_contact_unavailable),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    // A device without a camera app, a photo picker, a document picker or a
+    // contact picker throws instead of opening anything: an unhandled
+    // ActivityNotFoundException crashed the chat the moment that tile was
+    // tapped, which is how an AVD with the camera package removed behaved.
+    fun launchOrExplain(messageRes: Int, launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun leaveChat() {
         vm.saveDraftAndMaybeTrash(conversationId, draft.trim())
         onBack()
+    }
+
+    /**
+     * A bubble that leaves Back to the platform has no system route to the
+     * conversation list, so its toolbar arrow opens the list in place (#441).
+     */
+    fun openConversationList() {
+        vm.saveDraftAndMaybeTrash(conversationId, draft.trim())
+        val toList = onOpenConversationList
+        if (toList != null) toList() else onBack()
     }
 
     /** Sends the pictures waiting in the composer. The draft rides along as
@@ -1344,8 +1513,11 @@ fun ChatScreen(
 
     // Registered last so it is the innermost handler: while the preview is up,
     // back closes it instead of leaving the chat.
-    BackHandler(enabled = previewImageUri != null) { previewImageUri = null }
-    BackHandler(onBack = ::leaveChat)
+    BackHandler(enabled = previewImage != null) { previewImage = null }
+    BackHandler(enabled = backHandled, onBack = ::leaveChat)
+    // Registered after leave-chat so it wins: the last enabled handler is the
+    // one Compose calls, and the tray is a keyboard replacement, not a screen.
+    BackHandler(enabled = attachOpen) { attachOpen = false }
     BackHandler(enabled = selectionActive) { clearSelection() }
     BackHandler(enabled = searchOpen) {
         searchOpen = false
@@ -1358,12 +1530,9 @@ fun ChatScreen(
     var hasScrolledToBottom by remember(conversationId) { mutableStateOf(false) }
     var scrolledToFocusedId by remember(conversationId) { mutableStateOf<Long?>(null) }
     val newestId = messages.lastOrNull()?.id
-    // Keyed on the message id, not its row index: prepended chunks shift the
-    // index but not the id, so this fires once when a hit takes focus and is
-    // never re-triggered by the pager loading more history underneath it — the
-    // marker is the id it last scrolled to, so chunk loads cannot snap the view
-    // back. A hit older than the loaded window first has to be paged in, so the
-    // effect also re-runs when that happens, and only then.
+    // Keyed on the message id, not its row index: new arrivals shift the index
+    // but not the id, so this fires once when a hit takes focus instead of
+    // snapping the view back on every later change.
     LaunchedEffect(focusedSearchId, focusedRowLoaded) {
         val id = focusedSearchId ?: return@LaunchedEffect
         if (scrolledToFocusedId == id) return@LaunchedEffect
@@ -1460,103 +1629,6 @@ fun ChatScreen(
         delay(if (reduceMotion) 3500L else 1900L)
         searchFlashOn = false
     }
-    // Older history is loaded when the reader reaches the top of the loaded
-    // window, never while the list is parked at the bottom. Prepending there
-    // shifts every visible row for a frame and the follow-bottom snap pulls it
-    // back, so a 300-message chat flashed seven times in 2.5s on open — the
-    // "chat flickers every time I open it" report.
-    var earlierRequest by remember(conversationId) { mutableIntStateOf(0) }
-    // The tick is what the load effect waits for; pageLimit changing below must
-    // not count as a new request, or every load would ask for the next one and
-    // the chat would page in its whole history on open again.
-    var handledRequest by remember(conversationId) { mutableIntStateOf(0) }
-    // Drives the spinner at the top of the list. It is part of the list, so the
-    // prepend anchor below has to count it as a row while it is showing.
-    var loadingEarlier by remember(conversationId) { mutableStateOf(false) }
-    // Row to hold and window size to wait for; survives the effect restart that
-    // the pageLimit write causes.
-    var pendingLoad by remember(conversationId) { mutableStateOf<PendingLoad?>(null) }
-    LaunchedEffect(conversationId) {
-        snapshotFlow {
-            val info = listState.layoutInfo
-            info.totalItemsCount to (info.visibleItemsInfo.firstOrNull()?.index ?: Int.MAX_VALUE)
-        }.collect { (total, first) ->
-            // Not before the open has landed on the newest message: until then
-            // the list still sits at the top of the rows that just loaded, which
-            // is exactly the state that used to trigger a preload. The spinner
-            // is row 0 while it shows, so it must not count as reaching the top.
-            if (hasScrolledToBottom && !loadingEarlier && shouldLoadEarlier(total, first)) {
-                earlierRequest++
-            }
-        }
-    }
-    LaunchedEffect(searchWantsOlder, earlierRequest, focusedSearchId) {
-        if (searchWantsOlder) {
-            // One query and one page, wherever the hit is: a hit thousands of
-            // rows back used to be reached in fixed 200-row steps, each behind
-            // the same settling delay.
-            val id = focusedSearchId ?: return@LaunchedEffect
-            val newer = vm.messageCountNewerThan(conversationId, id)
-            val wanted = searchPageLimit(newer, totalCount)
-            if (wanted <= pageLimit) return@LaunchedEffect
-            loadingEarlier = true
-            pendingLoad = PendingLoad(key = null, offset = 0, rowsBefore = chatRows.size)
-            android.util.Log.d("ChatPaging", "search jump newer=$newer limit=$wanted")
-            pageLimit = wanted
-            return@LaunchedEffect
-        }
-        if (earlierRequest == handledRequest || !pendingEarlier) return@LaunchedEffect
-        delay(240)
-        // Marked only after the settling delay: the effect is restarted whenever
-        // its keys change, and a request that arrived while the previous one was
-        // waiting used to be marked handled by a run that then got cancelled —
-        // leaving the request unserved and the pager parked at its old limit.
-        if (earlierRequest == handledRequest) return@LaunchedEffect
-        handledRequest = earlierRequest
-        // Hold the first visible row across the prepend. LazyColumn re-anchors by
-        // key, but only within a bounded window around the previous index, so a
-        // large prepend pushes that key out of the window and the view silently
-        // drifts up the thread (issue #284).
-        val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
-        val rowsBefore = chatRows.size
-        // Permanent report: older history must not load while a chat is merely
-        // being opened. scripts/test-chat-open-stability.sh asserts this stays
-        // silent for a conversation opened at the bottom.
-        android.util.Log.d("ChatPreload", "scroll-up load rowsBefore=$rowsBefore")
-        val next = grownPageLimit(pageLimit, totalCount)
-        android.util.Log.d("ChatPaging", "scroll-up load limit=$next of $totalCount")
-        loadingEarlier = true
-        // The restore runs in its own effect: changing pageLimit restarts this
-        // one (it is read through composition), and the old inline wait was
-        // cancelled before it could put the view back or clear the spinner —
-        // which left the spinner up and blocked every later scroll-up load.
-        pendingLoad = PendingLoad(first?.key, first?.offset ?: 0, rowsBefore)
-        pageLimit = next
-    }
-    // Finishes a page load once its rows are in: restores the row the reader was
-    // looking at and takes the spinner down.
-    LaunchedEffect(chatRows.size, pendingLoad) {
-        val load = pendingLoad ?: return@LaunchedEffect
-        if (chatRows.size <= load.rowsBefore) return@LaunchedEffect
-        pendingLoad = null
-        val key = load.key
-        if (key != null) {
-            val idx = chatRows.indexOfFirst { it.key == key }
-            // The spinner occupies index 0 for as long as loadingEarlier is set.
-            if (idx >= 0) listState.scrollToItem(idx + 1, load.offset)
-        }
-        loadingEarlier = false
-    }
-    // A page that never grew the window (the rows were all already loaded)
-    // must not leave the spinner up and the pager blocked forever.
-    LaunchedEffect(pendingLoad) {
-        if (pendingLoad == null) return@LaunchedEffect
-        delay(2500)
-        if (pendingLoad != null) {
-            pendingLoad = null
-            loadingEarlier = false
-        }
-    }
     LaunchedEffect(conversationId) {
         vm.markRead(conversationId)
         vm.setViewedConversation(conversationId)
@@ -1606,6 +1678,41 @@ fun ChatScreen(
         }
     }
 
+    // The tray is drawn (or still fading out) and therefore owns the keyboard's
+    // slot right now. Read off the animation itself, so the composer keeps
+    // clearing nothing until the tray has actually left.
+    val tray = remember { MutableTransitionState(false) }
+    tray.targetState = attachOpen && !selectionActive
+    val trayOnScreen = tray.currentState || tray.targetState
+    // The tray just closed to give the field back, and the keyboard is on its
+    // way up. Until it arrives the composer holds the slot the tray vacated —
+    // without this it drops to the bottom of the window for a frame and climbs
+    // back with the keyboard, which is the flicker this is here to stop.
+    var keyboardSwap by remember { mutableStateOf(false) }
+    LaunchedEffect(imeBottom) {
+        if (imeBottom > 0.dp) keyboardSwap = false
+    }
+    LaunchedEffect(keyboardSwap) {
+        if (!keyboardSwap) return@LaunchedEffect
+        // Focus was asked for but no keyboard ever came: stop holding the slot.
+        delay(1200)
+        keyboardSwap = false
+    }
+    // What the composer clears: nothing while the tray holds the slot, the
+    // keyboard's own height while it returns, the guarded inset otherwise.
+    val composerInset = when {
+        trayOnScreen -> 0.dp
+        keyboardSwap -> maxOf(keyboardInset, keyboardSlot.dp)
+        else -> keyboardInset
+    }
+    LaunchedEffect(imeBottom, navBottom, keyboardSlot, attachOpen, keyboardSwap) {
+        android.util.Log.d(
+            "AttachTrayHeight",
+            "ime=${imeBottom.value} nav=${navBottom.value} inset=${keyboardInset.value} " +
+                "slot=$keyboardSlot composer=${composerInset.value} " +
+                "open=$attachOpen swap=$keyboardSwap"
+        )
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1634,6 +1741,8 @@ fun ChatScreen(
             when (mode) {
             "select" -> {
                 val saveTargets = SelectionToolbar.saveTargets(messages, selectedMessageIds)
+                val saveTarget = saveTargets.firstOrNull()
+                    ?.let { SelectionToolbar.saveTargetFor(it.mediaType) }
                 MessageSelectionToolbar(
                     count = selectedMessageIds.size,
                     allLocked = messages.filter { it.id in selectedMessageIds }.all { it.locked },
@@ -1643,9 +1752,9 @@ fun ChatScreen(
                     onSelectText = messages.firstOrNull { it.id in selectedMessageIds }
                         ?.takeIf { it.body.isNotBlank() }
                         ?.let { m -> { startTextSelection(m.id) } },
+                    saveTarget = saveTarget,
                     saveCount = saveTargets.size,
-                    onSaveImage = saveTargets.takeIf { it.isNotEmpty() }
-                        ?.let { targets -> { saveMessageImages(targets.map { it.id }) } },
+                    onSaveMedia = { saveMessageImages(saveTargets.map { it.id }) },
                     onClose = { clearSelection() },
                     onCopy = { copySelection() },
                     onForward = { forwardSelection() },
@@ -1685,7 +1794,7 @@ fun ChatScreen(
                 numberIsBlocked = numberIsBlocked,
                 blockingEnabled = vm.settings.blockingEnabled,
                 sendCountdown = sendCountdown,
-                onBack = ::leaveChat,
+                onBack = ::openConversationList,
                 onOpenDetails = onOpenDetails,
                 onMenuToggle = { menuOpen = true },
                 onMenuDismiss = { menuOpen = false },
@@ -1695,7 +1804,7 @@ fun ChatScreen(
                     Toast.makeText(context, context.getString(R.string.chat_sending_via, label), Toast.LENGTH_SHORT).show()
                 },
                 onArchive = {
-                    vm.setArchived(conversationId, true)
+                    vm.archiveConversation(conversationId)
                     Toast.makeText(context, context.getString(R.string.chat_archived), Toast.LENGTH_SHORT).show()
                     onBack()
                 },
@@ -1858,17 +1967,175 @@ fun ChatScreen(
                                 showSchedulePicker = true
                             }
                         },
-                        onEmojiToggle = { showEmoji = !showEmoji },
-                        onAttach = { attachSheet = true },
-                        showEmojiButton = vm.settings.emojiButtonEnabled
+                        onEmojiToggle = {
+                            attachOpen = false
+                            showEmoji = !showEmoji
+                        },
+                        onAttach = {
+                            if (attachOpen) {
+                                attachOpen = false
+                                // The keyboard is coming back, so hold its slot
+                                // from the moment the tray starts leaving.
+                                keyboardSwap = true
+                                fieldFocus.requestFocus()
+                            } else {
+                                attachOpen = true
+                                keyboardSwap = false
+                                showEmoji = false
+                                // Clearing the whole focus owner, not just this
+                                // requester: that is what drops the IME, and the
+                                // tray then grows into the space it left.
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                            }
+                        },
+                        attachOpen = attachOpen,
+                        fieldFocusRequester = fieldFocus,
+                        onFieldFocus = {
+                            // Tapping the field while the tray is open is the
+                            // other way back to typing: close the tray into the
+                            // keyboard rather than past it.
+                            if (attachOpen) {
+                                attachOpen = false
+                                keyboardSwap = true
+                            }
+                        },
+                        // While the tray holds the keyboard's slot the composer
+                        // must not reserve an inset as well, or the tray lands on
+                        // top of it.
+                        composerBottomInset = composerInset,
+                        // With MMS off the plus has nothing to open, so the
+                        // emoji button uses its slot when the setting is on.
+                        // The microphone goes with the tray because a voice
+                        // note is an MMS attachment.
+                        showEmojiButton = vm.settings.emojiButtonEnabled,
+                        attachEnabled = vm.settings.mmsEnabled,
+                        voiceEnabled = hasMicrophone && vm.settings.mmsEnabled,
+                        voiceMaxSeconds = voiceMaxSeconds,
+                        onVoiceStart = { startVoiceNote() },
+                        onVoiceFinish = {
+                            when (val finished = recorder.finish()) {
+                                is VoiceRecorder.FinishResult.Recorded -> {
+                                    val note = finished.note
+                                    vm.sendMediaMessage(conversationId, note.uri, "", "audio")
+                                    android.util.Log.d(
+                                        "VoiceNote",
+                                        "sent bytes=${note.bytes} durationMs=${note.durationMs} mime=${VoiceNotePolicy.MIME}"
+                                    )
+                                }
+                                VoiceRecorder.FinishResult.TooShort -> {
+                                    android.util.Log.d("VoiceNote", "finish tooShort")
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.chat_voice_too_short),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                VoiceRecorder.FinishResult.Failed -> {
+                                    android.util.Log.d("VoiceNote", "finish failed")
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.chat_voice_start_failed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        onVoiceCancel = { recorder.cancel() },
+                        voiceLevel = voiceLevel,
+                        onRecordingChanged = { recordingNow = it },
+                        // Chips only while the field is empty and the thread is
+                        // waiting on us: a suggestion must never replace a
+                        // draft that is already being typed.
+                        suggestions = if (draft.isBlank()) {
+                            SuggestedReplies.forThread(messages, vm.settings.suggestedRepliesEnabled)
+                        } else {
+                            emptyList()
+                        },
+                        onSuggestion = { draft = context.getString(it.label) }
                     )
                 } else {
                     AlphanumericNotice(address = chatAddress)
                 }
+                AnimatedVisibility(
+                    visibleState = tray,
+                    // No growth animation: the tray takes the keyboard's height
+                    // in the same frame the keyboard's inset is released, so the
+                    // composer does not ride up and back down while they swap.
+                    // It leaves quickly, before the returning keyboard reaches
+                    // it, instead of hanging over the keys for a few frames.
+                    enter = if (reduceMotion) fadeIn(tween(0))
+                    else fadeIn(motionTween(false, Motion.DURATION_SHORT4)),
+                    exit = if (reduceMotion) fadeOut(tween(0))
+                    else fadeOut(tween(90))
+                ) {
+                    AttachTray(
+                        cameraLabel = stringResource(R.string.chat_media_camera),
+                        cameraIcon = Icons.Rounded.CameraAlt,
+                        onCamera = {
+                            attachOpen = false
+                            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                            val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+                            cameraFileUri = FileProvider.getUriForFile(
+                                context, "${context.packageName}.fileprovider", file
+                            )
+                            launchOrExplain(R.string.chat_camera_unavailable) {
+                                cameraLauncher.launch(cameraFileUri!!)
+                            }
+                        },
+                        keyboardHeight = keyboardSlot.takeIf { it > 0f }?.dp,
+                        actions = listOf(
+                            AttachAction(
+                                label = stringResource(R.string.chat_media_gallery),
+                                icon = Icons.Rounded.Image
+                            ) {
+                                attachOpen = false
+                                launchOrExplain(R.string.chat_gallery_unavailable) {
+                                    galleryLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            },
+                            AttachAction(
+                                label = stringResource(R.string.chat_media_audio),
+                                icon = Icons.Rounded.Audiotrack
+                            ) {
+                                attachOpen = false
+                                launchOrExplain(R.string.chat_gallery_unavailable) {
+                                    audioLauncher.launch(arrayOf("audio/*"))
+                                }
+                            },
+                            AttachAction(
+                                label = stringResource(R.string.chat_media_location),
+                                icon = Icons.Rounded.LocationOn
+                            ) {
+                                attachOpen = false
+                                showLocationDialog = true
+                            },
+                            AttachAction(
+                                label = stringResource(R.string.chat_media_contact),
+                                icon = Icons.Rounded.Person
+                            ) {
+                                attachOpen = false
+                                launchOrExplain(R.string.chat_contact_unavailable) {
+                                    contactLauncher.launch(null)
+                                }
+                            }
+                        )
+                    )
+                }
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        val sheetReduceMotion = LocalReduceMotion.current
+        val sheetRadius = containerRadius(reduceMotion = sheetReduceMotion)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .clip(RoundedCornerShape(sheetRadius))
+                .containerRise()
+        ) {
             val revealed = remember { mutableStateListOf<Long>() }
             CompositionLocalProvider(LocalDensity provides zoomedDensity) {
             LazyColumn(
@@ -1890,35 +2157,15 @@ fun ChatScreen(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                // The spinner is the first row while an older page is being
-                // fetched (issue #406). It is placed before the messages so the
-                // top of the list does not appear to end.
-                if (loadingEarlier) {
-                    item(key = "loading_earlier") {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .semantics {
-                                        contentDescription =
-                                            context.getString(R.string.chat_loading_earlier)
-                                    },
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    }
-                }
                 itemsIndexed(chatRows, key = { _, row -> row.key }) { idx, row ->
                     if (row is ChatRow.Pending) {
                         ScheduledBubble(
                             scheduled = row.scheduled,
                             onCancel = { vm.cancelScheduledMessage(row.scheduled.id) },
-                            showSimIndicator = vm.settings.showSimIndicator
+                            showSimIndicator = vm.settings.showSimIndicator,
+                            simCard = sims.firstOrNull {
+                                it.subscriptionId == row.scheduled.subId
+                            }
                         )
                         return@itemsIndexed
                     }
@@ -1926,15 +2173,15 @@ fun ChatScreen(
                     val rowIds = row.messageIds()
                     // A multi-picture MMS is one message stored as a row per
                     // picture; the bubble draws them together (#398).
-                    val albumUris = (row as? ChatRow.Album)?.messages?.map { it.mediaUri }.orEmpty()
+                    val albumMessages = (row as? ChatRow.Album)?.messages.orEmpty()
                     val prevRow = chatRows.getOrNull(idx - 1)
                     val prev = prevRow?.firstMessage()
                     val groupStart = prev == null || startsNewGroup(prev, msg)
                     val isLastMessage = idx == lastSentRow
                     val isRevealed = rowIds.any { it in revealed }
 
-                    // Bubbles glide into place on send/receive and when an older
-                    // page is prepended, instead of the list jumping a row.
+                    // Bubbles glide into place on send/receive instead of the
+                    // list jumping a row.
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -1963,7 +2210,7 @@ fun ChatScreen(
                         }
                         ChatBubble(
                             msg = msg,
-                            albumUris = albumUris,
+                            albumMessages = albumMessages,
                             showTime = isLastMessage || isRevealed,
                             // Only a group needs a sender: in a 1:1 chat there is
                             // only one other person and the header names them.
@@ -1981,9 +2228,17 @@ fun ChatScreen(
                             // Selection still wins over the preview, otherwise a
                             // tap while selecting would open a full-screen view
                             // instead of marking the message.
-                            onImageTap = { uri ->
+                            onImageTap = { picture ->
                                 if (selectionActive) toggleRowSelection(rowIds)
-                                else previewImageUri = uri
+                                else previewImage = picture
+                            },
+                            onVideoTap = { clip ->
+                                if (selectionActive) toggleRowSelection(rowIds)
+                                else playingVideo = clip
+                            },
+                            onContactTap = { card ->
+                                if (selectionActive) toggleRowSelection(rowIds)
+                                else contactCard = card
                             },
                             deliveryReports = deliveryReports,
                             highlightLinks = vm.settings.highlightLinks,
@@ -1991,6 +2246,7 @@ fun ChatScreen(
                             hideLinks = vm.settings.hideLinks,
                             isUnlocked = rowIds.any { it in unlockedIds },
                             showSimIndicator = vm.settings.showSimIndicator,
+                            simCard = sims.firstOrNull { it.subscriptionId == msg.subId },
                             isSelected = rowIds.all { it in selectedMessageIds },
                             searchQuery = if (msg.id == focusedSearchId) activeSearch else null,
                             isSearchFocus = msg.id == focusedSearchId,
@@ -2102,22 +2358,43 @@ fun ChatScreen(
         }
     }
 
-    if (attachSheet) {
-        AttachSheet(
-            onGallery = {
-                attachSheet = false
-                galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onCamera = {
-                attachSheet = false
-                val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-                val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
-                cameraFileUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                cameraLauncher.launch(cameraFileUri!!)
-            },
-            onDismiss = { attachSheet = false }
+    if (showLocationDialog) {
+        LocationDialog(
+            onDismiss = { showLocationDialog = false },
+            onSend = { link -> vm.send(conversationId, link, currentSimId) }
         )
     }
+
+    contactCard?.let { card ->
+        ContactCardDialog(
+            uri = card.mediaUri,
+            onAddToContacts = { name, number ->
+                contactCard = null
+                val intent = ContactActions.addIntent(name, number)
+                if (intent != null) {
+                    launchOrExplain(R.string.chat_contact_save_failed) {
+                        context.startActivity(intent)
+                    }
+                } else {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.chat_contact_unavailable),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onSaveFile = {
+                contactCard = null
+                vm.saveMessageImage(card.id)
+            },
+            onDismiss = { contactCard = null }
+        )
+    }
+
+    // A device without a camera app, a photo picker, a document picker or a
+    // contact picker throws instead of opening anything: an unhandled
+    // ActivityNotFoundException crashed the chat the moment that tile was
+    // tapped, which is how an AVD with the camera package removed behaved.
 
     if (showRetrySimPicker && retryingMessageId > 0) {
         SimPickerDialog(
@@ -2175,8 +2452,20 @@ fun ChatScreen(
         )
     }
 
-    previewImageUri?.let { uri ->
-        ImagePreview(uri = uri, onDismiss = { previewImageUri = null })
+    previewImage?.let { picture ->
+        ImagePreview(
+            uri = picture.mediaUri,
+            onSave = { vm.saveMessageImage(picture.id) },
+            onDismiss = { previewImage = null }
+        )
+    }
+
+    playingVideo?.let { clip ->
+        VideoPlayerDialog(
+            uri = clip.mediaUri,
+            onSave = { vm.saveMessageImage(clip.id) },
+            onDismiss = { playingVideo = null }
+        )
     }
 
     if (showForwardPicker) {
@@ -2261,8 +2550,10 @@ internal fun MessageSelectionToolbar(
     allStarred: Boolean,
     onSelectAll: () -> Unit,
     onSelectText: (() -> Unit)?,
-    onSaveImage: (() -> Unit)?,
+    onSaveMedia: () -> Unit,
+    saveTarget: MmsSupport.SaveTarget?,
     saveCount: Int = 1,
+    saveHasVideo: Boolean = false,
     onClose: () -> Unit,
     onCopy: () -> Unit,
     onForward: () -> Unit,
@@ -2337,10 +2628,10 @@ internal fun MessageSelectionToolbar(
                                 onClick = { overflow = false; onSelectText() }
                             )
                         }
-                        if (onSaveImage != null) {
+                        if (saveTarget != null) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(SelectionToolbar.saveLabelRes(saveCount))) },
-                                onClick = { overflow = false; onSaveImage() }
+                                text = { Text(stringResource(SelectionToolbar.saveLabelRes(saveTarget, saveCount))) },
+                                onClick = { overflow = false; onSaveMedia() }
                             )
                         }
                         if (SelectionToolbar.showSingleMessageActions(count)) {
@@ -2484,18 +2775,27 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable { onOpenDetails() }
             ) {
-                PersonAvatar(convo?.groupTitle?.ifBlank { convo.address } ?: "?", size = 36.dp)
+                PersonAvatar(
+                    convo?.groupTitle?.ifBlank { convo.address } ?: "?",
+                    size = 36.dp,
+                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() }
+                )
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             convo?.let {
-                                if (it.groupTitle.isNotBlank()) it.groupTitle
+                                if (it.groupTitle.isNotBlank()) BidiText.groupTitle(it.groupTitle)
                                 else if (it.name != it.address) it.name
                                 else BidiText.ltr(it.display)
                             } ?: "",
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1
+                            maxLines = 1,
+                            // A group title lists every member, so it is almost
+                            // always longer than the bar. Clipped at the comma it
+                            // read as a broken name; ellipsized it reads as more.
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (workProfile) {
                             Spacer(Modifier.width(6.dp))
@@ -2542,11 +2842,7 @@ internal fun ChatTopBar(
                     )
                     if (SimSwitcher.shouldShowSwitch(sims.size)) {
                         sims.sortedBy { it.slotIndex }.forEach { sub ->
-                            val carrier = sub.carrierName?.ifBlank { null }
-                            val simLabel = buildString {
-                                append(String.format(context.getString(R.string.settings_sim_label), sub.slotIndex + 1))
-                                if (carrier != null) append(String.format(" · %s", carrier))
-                            }
+                            val simLabel = simOptionLabel(context, sub)
                             DropdownMenuItem(
                                 text = {
                                     Row(
@@ -2606,9 +2902,6 @@ internal fun ChatMessageList(
     forwardingEnabled: Boolean,
     unlockedIds: Set<Long>,
     showEntrySkeleton: Boolean,
-    pendingEarlier: Boolean,
-    hasEarlierButton: Boolean,
-    onLoadEarlier: () -> Unit,
     onRetry: (msgId: Long) -> Unit,
     onRetryWithPicker: (msgId: Long) -> Unit,
     onLongPress: (msgId: Long) -> Unit,
@@ -2624,20 +2917,6 @@ internal fun ChatMessageList(
     ) {
         if (showEntrySkeleton) {
             items(3, key = { "entry_skeleton_$it" }) { SkeletonMessageRow() }
-        } else {
-            if (pendingEarlier) {
-                items(3, key = { "skeleton_$it" }) { SkeletonMessageRow() }
-            }
-            if (hasEarlierButton) {
-                item(key = "load_earlier") {
-                    TextButton(
-                        onClick = onLoadEarlier,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    ) {
-                        Text(stringResource(R.string.chat_loading_earlier))
-                    }
-                }
-            }
         }
         itemsIndexed(messages, key = { _, msg -> msg.id }) { idx, msg ->
             // per-row unlock bit bounds recomposition to that single item
@@ -2664,7 +2943,7 @@ internal fun ChatMessageList(
     }
 }
 
-/** Shimmer placeholder bubbles shown while earlier messages are still loading. */
+/** Shimmer placeholder bubbles shown while a chat's messages are still loading. */
 @Composable
 internal fun SkeletonMessageRow() {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -2837,11 +3116,15 @@ internal fun ScheduleDialog(
 }
 
 /** Locale-formatted number, LTR-isolated so RTL layouts don't reorder its groups. */
-fun formatPhoneNumber(raw: String): String =
+fun formatPhoneNumber(
+    raw: String,
+    region: String = com.anindra.messages.data.PhoneNumberUtils.region()
+): String =
     BidiText.ltr(
-        com.anindra.messages.data.PhoneNumberUtils.displayFor(
-            raw, com.anindra.messages.data.PhoneNumberUtils.region()
-        )
+        // A dial string is not a phone number: libphonenumber reads the digits
+        // of "*21*2258#" as 212258 and would paint "021 2258".
+        if (raw.any { it == '*' || it == '#' || it == ',' || it == ';' }) raw
+        else com.anindra.messages.data.PhoneNumberUtils.displayFor(raw, region)
     )
 
 /** Stable identity for cross-referencing a stored address against a contact
@@ -3199,6 +3482,24 @@ fun MessageRow(
                         }
                     }
                 }
+            } else if (msg.mediaType == MmsSupport.KIND_CONTACT && msg.mediaUri.isNotBlank()) {
+                ContactBubble(
+                    uri = msg.mediaUri,
+                    isMe = msg.isMe,
+                    isSelected = isSelected,
+                    onLongPress = { onLongPress() }
+                )
+            } else if (msg.mediaType == "audio" && msg.mediaUri.isNotBlank()) {
+                VoiceBubble(
+                    uri = msg.mediaUri,
+                    isMe = msg.isMe,
+                    isSelected = isSelected,
+                    body = bodyText,
+                    bodyStyle = MaterialTheme.typography.bodyLarge.merge(
+                        TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                    ),
+                    onLongPress = { onLongPress() }
+                )
             } else {
                 Surface(
                     color = if (isSelected) cs.selectedBubble else if (msg.isMe) cs.outgoingBubble else cs.incomingBubble,
@@ -3247,10 +3548,18 @@ fun MessageRow(
             }
         } else {
             val statusText = if (msg.isMe) {
-                when {
-                    showStatus && deliveryReports && msg.status == "delivered" -> stringResource(R.string.status_delivered)
-                    showStatus && msg.status == "sending" -> "Sending…"
-                    else -> com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
+                // The status word rides on the newest bubble only; below that the
+                // line stays the message kind, which is what it always said.
+                val meta = if (showStatus) {
+                    MessageDetails.meta(msg.status, deliveryReports)
+                } else {
+                    MessageDetails.Meta.KIND
+                }
+                when (meta) {
+                    MessageDetails.Meta.DELIVERED -> stringResource(R.string.status_delivered)
+                    MessageDetails.Meta.SENDING -> stringResource(R.string.message_status_sending)
+                    MessageDetails.Meta.KIND ->
+                        com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
                 }
             } else ""
             val prefix = if (statusText.isNotEmpty()) " • $statusText" else ""
@@ -3272,18 +3581,24 @@ fun MessageRow(
  * Full-screen view of one image attachment, opened by tapping the bubble.
  *
  * The bubble crops to a fixed thumbnail, so anything readable in the original
- * is unreadable there — this is the only place the full frame is shown. It is
- * deliberately minimal: no chrome beyond a close control, because the only
- * question it answers is "what is in this picture". Back and a tap on the
- * backdrop both dismiss.
+ * is unreadable there — this is the only place the full frame is shown. Pinching
+ * zooms towards the fingers and dragging pans while zoomed (#460); double-tapping
+ * jumps between fit and [ViewerZoom.DOUBLE_TAP], and Save writes the picture to
+ * Pictures/Messages without backing out first. Back and a tap on the backdrop
+ * both dismiss, and a tap on the picture still dismisses: the viewer answers
+ * "what is in this picture", so every way out has to stay obvious.
  */
 @Composable
 internal fun ImagePreview(
     uri: String,
     onDismiss: () -> Unit,
+    onSave: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
+    var scale by remember(uri) { mutableFloatStateOf(ViewerZoom.MIN) }
+    var offset by remember(uri) { mutableStateOf(Offset.Zero) }
+    var viewport by remember(uri) { mutableStateOf(Size.Zero) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -3302,37 +3617,234 @@ internal fun ImagePreview(
         coil3.compose.AsyncImage(
             model = uri,
             contentDescription = stringResource(R.string.access_photo),
-            // Fit, not Crop: the point is to see the whole frame.
+            // Fit, not Crop: the point is to see the whole frame, and the
+            // transform below scales that fitted frame rather than cropping it.
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(8.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                }
+                // The centre the anchor maths measures from: a pinch holds the
+                // point under the fingers, which for a fitted picture is the
+                // point inside its frame.
+                .pointerInput(uri) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        val from = scale
+                        val next = ViewerZoom.apply(from, zoom)
+                        val fromCentre = Offset(
+                            centroid.x - viewport.width / 2f,
+                            centroid.y - viewport.height / 2f
+                        )
+                        scale = next
+                        offset = Offset(
+                            ViewerZoom.clampPan(
+                                ViewerZoom.anchoredPan(pan.x, offset.x, fromCentre.x, from, next),
+                                next,
+                                viewport.width
+                            ),
+                            ViewerZoom.clampPan(
+                                ViewerZoom.anchoredPan(pan.y, offset.y, fromCentre.y, from, next),
+                                next,
+                                viewport.height
+                            )
+                        )
+                        // Locale.ROOT: the device may run in a locale whose
+                        // digits or decimal separator are not ASCII, and the
+                        // regression script reads this line.
+                        android.util.Log.d(
+                            "ImageViewer",
+                            "scale=%.2f x=%.0f y=%.0f".format(
+                                java.util.Locale.ROOT, scale, offset.x, offset.y
+                            )
+                        )
+                    }
+                }
+                // A single tap still dismisses, but it has to be decided here:
+                // with a double tap registered, the detector holds the tap for
+                // its timeout, and leaving it to the backdrop's clickable meant
+                // the first tap of a double tap closed the viewer.
+                .pointerInput(uri) {
+                    detectTapGestures(
+                        onTap = { onDismiss() },
+                        onDoubleTap = {
+                            scale = ViewerZoom.doubleTapTarget(scale)
+                            offset = Offset.Zero
+                            android.util.Log.d(
+                                "ImageViewer",
+                                "scale=%.2f x=0 y=0".format(java.util.Locale.ROOT, scale)
+                            )
+                        }
+                    )
+                }
         )
         // The backdrop clickable lives on the Box above, which is declared
-        // before this button and therefore hit-tests first.
-        Box(
+        // before this row and therefore hit-tests first.
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                // Clear of the status bar, or the button renders but sits in
-                // the inset where touches never arrive — it looked present and
-                // did nothing. `align(TopEnd)` alone put it at y=21..147 with
+                // Clear of the status bar, or the controls render but sit in
+                // the inset where touches never arrive — they looked present and
+                // did nothing. `align(TopEnd)` alone put them at y=21..147 with
                 // the status bar covering everything above y=137.
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(8.dp)
-                .size(48.dp)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PreviewControl(
+                icon = Icons.Rounded.Download,
+                description = stringResource(R.string.chat_save_image),
+                onClick = onSave
+            )
+            PreviewControl(
+                icon = Icons.Rounded.Close,
+                description = stringResource(R.string.chat_close),
+                onClick = onDismiss
+            )
+        }
+    }
+}
+
+/** One round control on the viewer's black backdrop. */
+@Composable
+internal fun PreviewControl(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = Color.White,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+/**
+ * The still of an MMS clip with a play badge over it (#461).
+ *
+ * The bubble shows the clip's first frame, the way Google Messages does, and a
+ * tap opens [VideoPlayerDialog]. The badge is the only control: the still is not
+ * a playback surface, so a tap anywhere on it means "play this".
+ */
+@Composable
+internal fun VideoBubble(
+    uri: String,
+    isMe: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val still by produceState<ImageBitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) { VideoThumbnail.frame(context, uri) }
+    }
+    Box(
+        modifier = Modifier
+            .widthIn(max = 260.dp)
+            .heightIn(max = 300.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(cs.surfaceVariant)
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress),
+        contentAlignment = Alignment.Center
+    ) {
+        still?.let {
+            Image(
+                bitmap = it,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(56.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f))
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = onDismiss
-                ),
+                .background(cs.scrim.copy(alpha = 0.55f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.chat_close),
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
+                Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(R.string.access_video),
+                tint = cs.inverseOnSurface,
+                modifier = Modifier.size(34.dp)
             )
+        }
+    }
+}
+
+/**
+ * Plays one MMS clip full screen (#461).
+ *
+ * A plain `VideoView` rather than a player library: the app already ships no
+ * media stack, and the platform decodes the mp4/3gp a carrier will deliver. Save
+ * writes the same bytes the player is reading, through the shared attachment
+ * path, so it lands in Movies/Messages.
+ */
+@Composable
+internal fun VideoPlayerDialog(
+    uri: String,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .windowInsetsPadding(WindowInsets.statusBars)
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setMediaController(android.widget.MediaController(ctx).also {
+                            it.setAnchorView(this)
+                        })
+                        setVideoURI(Uri.parse(uri))
+                        setOnPreparedListener { start() }
+                    }
+                },
+                modifier = Modifier.fillMaxSize().padding(8.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PreviewControl(
+                    icon = Icons.Rounded.Download,
+                    description = stringResource(R.string.chat_save_video),
+                    onClick = onSave
+                )
+                PreviewControl(
+                    icon = Icons.Rounded.Close,
+                    description = stringResource(R.string.chat_close),
+                    onClick = onDismiss
+                )
+            }
         }
     }
 }
@@ -3356,7 +3868,7 @@ internal fun AlphanumericNotice(address: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .imePadding()
+            .imeGuardedPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -3386,14 +3898,113 @@ internal fun InputBar(
     schedulingEnabled: Boolean = true,
     onEmojiToggle: () -> Unit,
     onAttach: () -> Unit,
+    /** False when the app does not send MMS: no plus, and no tray behind it. */
+    attachEnabled: Boolean = true,
+    /** The tray is open under the bar, so the attach button offers to close it. */
+    attachOpen: Boolean = false,
+    /** Lets the caller hand focus back when the tray closes. */
+    fieldFocusRequester: FocusRequester? = null,
+    /** Tapped into the field while the tray was open. */
+    onFieldFocus: () -> Unit = {},
+    /** Height the bar sits above. Null means the IME's guarded inset decides. */
+    composerBottomInset: Dp? = null,
     showEmojiButton: Boolean = false,
     hasAttachments: Boolean = false,
     sims: List<SimCard> = emptyList(),
     currentSimId: Int = -1,
-    onCycleSim: () -> Unit = {}
+    onCycleSim: () -> Unit = {},
+    voiceEnabled: Boolean = false,
+    voiceMaxSeconds: Int = VoiceNotePolicy.MAX_SECONDS,
+    onVoiceStart: () -> Boolean = { false },
+    onVoiceFinish: () -> Unit = {},
+    onVoiceCancel: () -> Unit = {},
+    /** What the microphone is hearing, 0..1, for the button's live meter. */
+    voiceLevel: Float = 0f,
+    /** Told when a recording starts and stops, so the caller can poll the mic. */
+    onRecordingChanged: (Boolean) -> Unit = {},
+    /** One-tap replies shown above the field; empty hides the row (#483). */
+    suggestions: List<ReplySuggestion> = emptyList(),
+    onSuggestion: (ReplySuggestion) -> Unit = {}
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
+    val context = LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
+    var recording by remember { mutableStateOf(false) }
+    var arm by remember { mutableStateOf(VoiceArm.NONE) }
+    // How far the slide has carried the bar's contents, in pixels; read only by
+    // the offset lambda so a drag costs a layout pass, not a recomposition.
+    var slideDx by remember { mutableFloatStateOf(0f) }
+    // The finger is down on the circle. The microphone only opens once that
+    // press has become a hold, so tapping the button records nothing. Named
+    // apart from the send circle's own schedule-hold, which shadows a plain
+    // `holding` further down this composable.
+    var micHeld by remember { mutableStateOf(false) }
+    var elapsedMs by remember { mutableStateOf(0L) }
+
+    // Stops once, whichever comes first: the finger leaving the screen or the
+    // carrier's size budget running out. The flag is what keeps a release after
+    // an automatic stop from sending a second note.
+    fun stopRecording(send: Boolean) {
+        if (!recording) return
+        recording = false
+        arm = VoiceArm.NONE
+        slideDx = 0f
+        if (send) onVoiceFinish() else onVoiceCancel()
+    }
+
+    LaunchedEffect(micHeld) {
+        if (!micHeld || recording) return@LaunchedEffect
+        // A tap is not a recording: the press has to last before the microphone
+        // opens. Releasing first cancels this effect, so no file is ever made.
+        delay(VoiceGesture.HOLD_DELAY_MS)
+        if (!micHeld || recording) return@LaunchedEffect
+        if (!onVoiceStart()) {
+            // No microphone, or no permission for one: end the press rather
+            // than leaving a stuck bar behind.
+            micHeld = false
+            return@LaunchedEffect
+        }
+        recording = true
+        arm = VoiceArm.NONE
+        slideDx = 0f
+    }
+
+    LaunchedEffect(recording) {
+        onRecordingChanged(recording)
+        if (!recording) return@LaunchedEffect
+        elapsedMs = 0L
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        while (recording && android.os.SystemClock.elapsedRealtime() - startedAt < voiceMaxSeconds * 1000L) {
+            elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            delay(100)
+        }
+        if (recording) {
+            elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            android.widget.Toast.makeText(
+                context, context.getString(R.string.chat_voice_max_reached), android.widget.Toast.LENGTH_SHORT
+            ).show()
+            stopRecording(send = true)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            // The tray replaces the keyboard's slot, so while it is open the bar
+            // clears nothing and the tray sits directly under it. Closed, the
+            // guarded IME inset is the only thing that decides the padding.
+            .then(
+                if (composerBottomInset != null) Modifier.padding(bottom = composerBottomInset)
+                else Modifier.imeGuardedPadding()
+            )
+    ) {
+        if (suggestions.isNotEmpty()) {
+            SuggestionChips(
+                suggestions = suggestions,
+                onPick = onSuggestion,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
+        Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Typing a Persian/Arabic word should flip the field, so the caret and
@@ -3401,14 +4012,18 @@ internal fun InputBar(
         // only: a message's own direction is decided differently (see
         // BidiText.direction), but flipping the caret mid-word would be worse
         // than the message's final alignment being imperfect.
-        val draftStyle = LocalTextStyle.current.copy(
+        val draftStyle = MaterialTheme.typography.bodyLarge.copy(
+            // BasicTextField does not inherit a colour the way TextField did; an
+            // unset ink rendered the draft almost invisible on the pill.
+            color = MaterialTheme.colorScheme.onSurface,
             textDirection = BidiText.firstStrongDirection(draft).toTextDirection()
         )
         LaunchedEffect(draftStyle.textDirection) {
             android.util.Log.d("ComposerDirection", "dir=${draftStyle.textDirection}")
         }
-        // GM's composer is a true pill: a 56dp field with a 28dp corner, which
-        // at 24dp still read as a rounded rectangle beside it.
+        // Google Messages' composer row is one 56dp-tall pill with a 28dp
+        // corner, beside a 56dp circle. Measured off its own dump: the field and
+        // both circle states are [..,2032][..,2186] on a 440dpi screen.
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.inputPill,
@@ -3419,53 +4034,111 @@ internal fun InputBar(
                     animationSpec = motionSpring<IntSize>(LocalReduceMotion.current)
                 )
         ) {
-            TextField(
-                value = draft,
-                onValueChange = onDraftChange,
-                placeholder = { Text(placeholder) },
-                leadingIcon = {
-                    IconButton(onClick = onAttach) {
-                        // GM badges the attach button with a dot that overlaps the
-                        // ring's top-right; the ring shows through as broken
-                        // because the dot carries a ring of field colour around it.
-                        Box {
-                            Icon(
-                                Icons.Rounded.AddCircleOutline,
-                                stringResource(R.string.icon_attach),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val dot = MaterialTheme.colorScheme.composerAttachDot
-                            // A dot colour has no text equivalent, so it names
-                            // itself; scripts/test-composer-dot.sh uses this.
-                            LaunchedEffect(dot) {
-                                android.util.Log.d(
-                                    "ComposerDot",
-                                    "color=#%06X".format(dot.toArgb() and 0xFFFFFF)
+            Box {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            if (!attachEnabled) {
+                                // The plus has nothing to open, so its slot
+                                // carries the emoji button when enabled.
+                                if (showEmojiButton) {
+                                    IconButton(
+                                        onClick = onEmojiToggle,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.EmojiEmotions,
+                                            stringResource(R.string.icon_emoji),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else IconButton(onClick = onAttach) {
+                                // One ring, one animation: the plus turns 45° into the
+                                // cross that closes the tray, so closing it is the same
+                                // control it was opened with.
+                                val turn by animateFloatAsState(
+                                    targetValue = if (attachOpen) 45f else 0f,
+                                    animationSpec = motionSpring(LocalReduceMotion.current),
+                                    label = "attachTurn"
+                                )
+                                // GM badges the attach button with a dot that overlaps the
+                                // ring's top-right; the ring shows through as broken
+                                // because the dot carries a ring of field colour around it.
+                                Box {
+                                    Icon(
+                                        Icons.Rounded.AddCircleOutline,
+                                        stringResource(
+                                            if (attachOpen) R.string.common_close
+                                            else R.string.icon_attach
+                                        ),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.rotate(turn)
+                                    )
+                                    val dot = MaterialTheme.colorScheme.composerAttachDot
+                                    // A dot colour has no text equivalent, so it names
+                                    // itself; scripts/test-composer-dot.sh uses this.
+                                    LaunchedEffect(dot) {
+                                        android.util.Log.d(
+                                            "ComposerDot",
+                                            "color=#%06X".format(dot.toArgb() and 0xFFFFFF)
+                                        )
+                                    }
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            // Sits *on* the ring, not outside it: GM's
+                                            // dot centre is 0.99·r from the ring centre.
+                                            .offset(x = (-1).dp, y = 1.dp)
+                                            // GM's dot measures ~5dp across; the 8dp box
+                                            // is the cut-out ring plus that dot.
+                                            .size(8.dp)
+                                            // The badge belongs to "something to
+                                            // attach", so it fades with the turn.
+                                            .alpha(if (attachOpen) 0f else 1f)
+                                            .background(MaterialTheme.colorScheme.inputPill, CircleShape)
+                                            .padding(1.5.dp)
+                                            .background(dot, CircleShape)
+                                    )
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            if (draft.isEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    style = draftStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(vertical = 16.dp)
                                 )
                             }
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    // Sits *on* the ring, not outside it: GM's
-                                    // dot centre is 0.99·r from the ring centre.
-                                    .offset(x = (-1).dp, y = 1.dp)
-                                    // GM's dot measures ~5dp across; the 8dp box
-                                    // is the cut-out ring plus that dot.
-                                    .size(8.dp)
-                                    .background(MaterialTheme.colorScheme.inputPill, CircleShape)
-                                    .padding(1.5.dp)
-                                    .background(dot, CircleShape)
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = onDraftChange,
+                                textStyle = draftStyle,
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Default,
+                                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences
+                                ),
+                                maxLines = 4,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    // Handed back when the tray closes, so the
+                                    // crossed attach button returns typing to the
+                                    // field it came from.
+                                    .then(
+                                        if (fieldFocusRequester != null)
+                                            Modifier.focusRequester(fieldFocusRequester)
+                                        else Modifier
+                                    )
+                                    .onFocusChanged { if (it.isFocused) onFieldFocus() }
+                                    .padding(vertical = 16.dp)
                             )
                         }
-                    }
-                },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Default,
-                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences
-                ),
-                textStyle = draftStyle,
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (SimSwitcher.shouldShowSwitch(sims.size)) {
                             val simLabel = when {
                                 sims.size >= 3 -> "D"
@@ -3490,7 +4163,7 @@ internal fun InputBar(
                                 )
                             }
                         }
-                        if (showEmojiButton) {
+                        if (showEmojiButton && attachEnabled) {
                             IconButton(onClick = onEmojiToggle, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     Icons.Rounded.EmojiEmotions, stringResource(R.string.icon_emoji),
@@ -3498,28 +4171,162 @@ internal fun InputBar(
                                 )
                             }
                         }
+                        Spacer(Modifier.width(8.dp))
                     }
-                },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = MaterialTheme.colorScheme.primary
-                ),
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
+                if (recording) {
+                        // Drawn over the field rather than in place of it: taking
+                        // the text field out of the composition drops its focus,
+                        // and the IME closes under a finger that is still
+                        // recording. The overlay swallows taps so the field
+                        // underneath cannot be edited mid-recording.
+                        val barMode = VoiceBar.modeFor(arm)
+                        val slideCap = with(LocalDensity.current) { 40.dp.toPx() }
+                        val thresholdPx = with(LocalDensity.current) {
+                            VoiceGesture.THRESHOLD_DP.dp.toPx()
+                        }
+                        val armedBubble = barMode == VoiceBarMode.CANCEL
+                        // The hint is a chat bubble of its own: it pops in with
+                        // the recording, stretches while it is pulled, and turns
+                        // into the error container once the release would drop
+                        // the note. Only the arm changes the colour, so the two
+                        // animations never run at frame rate.
+                        val bubbleFill by animateColorAsState(
+                            targetValue = if (armedBubble) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLowest,
+                            animationSpec = motionTween<Color>(reduceMotion, Motion.DURATION_SHORT4),
+                            label = "voiceBubbleFill"
+                        )
+                        val bubbleInk by animateColorAsState(
+                            targetValue = if (armedBubble) MaterialTheme.colorScheme.onErrorContainer
+                            else MaterialTheme.colorScheme.onSurface,
+                            animationSpec = motionTween<Color>(reduceMotion, Motion.DURATION_SHORT4),
+                            label = "voiceBubbleInk"
+                        )
+                        val bubblePop = remember {
+                            Animatable(if (reduceMotion) 1f else VoiceBar.BUBBLE_POP_FROM)
+                        }
+                        LaunchedEffect(Unit) {
+                            bubblePop.animateTo(
+                                1f,
+                                motionSpring(
+                                    reduceMotion,
+                                    ComposerSwap.DAMPING,
+                                    ComposerSwap.STIFFNESS
+                                )
+                            )
+                        }
+                        Row(
+                            Modifier
+                                .matchParentSize()
+                                .background(MaterialTheme.colorScheme.inputPill)
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            awaitPointerEvent().changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Google Messages' bar, measured off its own composer:
+                            // a steady white dot, the counter, the discard bin, a
+                            // left chevron and "Slide to cancel", then the red
+                            // disc. The row stays at full contrast; only an armed
+                            // cancel changes its colour.
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    // Follows the finger with a layout-only read,
+                                    // so a drag does not recompose the bar.
+                                    .offset {
+                                        IntOffset(
+                                            VoiceBar.slideOffset(slideDx, slideCap).roundToInt(),
+                                            0
+                                        )
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .background(MaterialTheme.colorScheme.onSurface, CircleShape)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                VoiceNotePolicy.elapsedLabel(elapsedMs),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            val cancelLabel = stringResource(R.string.chat_voice_cancel_recording)
+                            // The bin, the arrow and the hint sit in one bubble.
+                            // While the finger holds, the bin is the target the
+                            // slide is aimed at, not a button: it is drawn but
+                            // not clickable, which is exactly how Google Messages
+                            // renders it mid-hold.
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    // Read in the layer pass, so following the
+                                    // finger costs no recomposition.
+                                    .graphicsLayer {
+                                        val pull = VoiceBar.bubbleProgress(slideDx, thresholdPx)
+                                        scaleX = bubblePop.value * VoiceBar.bubbleScaleX(pull)
+                                        scaleY = bubblePop.value * VoiceBar.bubbleScaleY(pull)
+                                    }
+                                    .background(bubbleFill, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(24.dp)
+                                        .semantics { contentDescription = cancelLabel },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline, null,
+                                        tint = bubbleInk,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Icon(
+                                    Icons.Rounded.ChevronLeft, null,
+                                    tint = bubbleInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    stringResource(VoiceBar.hintRes(barMode)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = bubbleInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    // The hint shares the row with the counter,
+                                    // so it gives way first when space runs out.
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            }
+                        }
+                }
+            }
         }
         // The send circle is always there, dimmed while there is nothing to
         // send, and inert until then — combinedClickable is gated on [ready], so
         // an empty tap cannot fire and holding it schedules nothing. Round 2 of
         // #347 hid it instead; the row then looked unfinished on an empty chat.
         val ready = canSend(draft, hasAttachments)
+        // An empty composer has nothing to send, so the circle is the way into a
+        // voice note instead — the same swap Google Messages makes, and the only
+        // affordance this adds to the row.
+        val micMode = showsVoiceButton(voiceEnabled, draft, hasAttachments)
         val sendLabel = stringResource(R.string.icon_send)
         val sendReduceMotion = LocalReduceMotion.current
         val present by animateFloatAsState(
-            targetValue = if (ready) 1f else 0.38f,
+            targetValue = if (ready || micMode) 1f else 0.38f,
             animationSpec = motionTween(sendReduceMotion, Motion.DURATION_SHORT4),
             label = "sendPresence"
         )
@@ -3543,72 +4350,259 @@ internal fun InputBar(
             holding = false
         }
         Spacer(Modifier.width(8.dp))
+        // One slot, three meanings: record, send, and send-for-a-locked-note.
+        // WhatsApp's composer keeps one accent-filled circle through all three
+        // and swaps only the glyph, so the button never blinks out of the row.
+        // The disc turns red for the length of a note and for nothing else.
+        val circleMode = ComposerButton.modeFor(micMode)
+        val glyph = ComposerButton.glyphFor(circleMode)
+        val voiceLabel = stringResource(R.string.icon_voice)
+        val accent = MaterialTheme.colorScheme.primary
+        val pillColor = MaterialTheme.colorScheme.inputPill
+        val usesAccent = ComposerButton.usesAccentFill(circleMode, recording)
+        val fillTarget = if (usesAccent) accent
+        else MaterialTheme.colorScheme.recordActive
+        val inkTarget = if (usesAccent) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onRecordActive
+        val discColor by animateColorAsState(
+            targetValue = fillTarget,
+            animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4),
+            label = "composerDiscColor"
+        )
+        val discInk by animateColorAsState(
+            targetValue = inkTarget,
+            animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4),
+            label = "composerDiscInk"
+        )
+        // The disc's resolved colour and glyph have no text equivalent, so they
+        // name themselves; scripts assert the WhatsApp-parity palette here.
+        LaunchedEffect(circleMode, glyph, recording, fillTarget, inkTarget) {
+            android.util.Log.d(
+                "VoiceButton",
+                "fill=#%06X ink=#%06X pill=#%06X accent=#%06X mode=%s glyph=%s recording=%b"
+                    .format(
+                        fillTarget.toArgb() and 0xFFFFFF,
+                        inkTarget.toArgb() and 0xFFFFFF,
+                        pillColor.toArgb() and 0xFFFFFF,
+                        accent.toArgb() and 0xFFFFFF,
+                        circleMode.name, glyph.name, recording
+                    )
+            )
+        }
         Box(
             Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .graphicsLayer {
                     alpha = present
-                    scaleX = holdScale
-                    scaleY = holdScale
+                    // Only Send shrinks under a long press; the hold-to-record
+                    // disc has its own halo and must stay put under the finger.
+                    scaleX = if (circleMode == ComposerCircle.Send) holdScale else 1f
+                    scaleY = scaleX
                 }
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                // Holding Send is the only way in, as it was before #386: the
-                // reporter was told where scheduling lives instead of being
-                // given another button in the row.
-                .combinedClickable(
-                    enabled = ready,
-                    onClick = onSend,
-                    onLongClick = if (schedulingEnabled) ({ holding = true }) else null
+                .background(discColor, CircleShape)
+                // Record keeps the press-and-hold gesture; an empty composer's
+                // send circle is inert until there is something to send or a
+                // long press to schedule.
+                .then(
+                    when (circleMode) {
+                        ComposerCircle.Record -> Modifier.pointerInput(voiceMaxSeconds) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                micHeld = true
+                                var dragX = 0f
+                                var peakPull = 0f
+                                val threshold = VoiceGesture.THRESHOLD_DP.dp.toPx()
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    // Follow the finger that started the note; a
+                                    // second pointer (a palm, or a tap on the
+                                    // overlay) must not stall the drag.
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: event.changes.first()
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        break
+                                    }
+                                    dragX += change.positionChange().x
+                                    // Nothing is armed until the microphone is
+                                    // actually open; before that this is a tap.
+                                    if (recording) {
+                                        slideDx = dragX
+                                        peakPull = maxOf(
+                                            peakPull,
+                                            VoiceBar.bubbleProgress(dragX, threshold)
+                                        )
+                                        arm = VoiceGesture.armFor(dragX, threshold)
+                                    }
+                                    change.consume()
+                                }
+                                micHeld = false
+                                // A press shorter than the hold delay never
+                                // opened the microphone, so there is no note to
+                                // send and nothing to clean up.
+                                if (!recording) return@awaitEachGesture
+                                // The bubble's stretch is pixels, which a UI
+                                // dump cannot see; the pull that reached it is
+                                // what the regression script asserts instead.
+                                android.util.Log.d(
+                                    "VoiceBubble",
+                                    String.format(
+                                        java.util.Locale.ROOT,
+                                        "peak=%.2f armed=%b",
+                                        peakPull,
+                                        arm == VoiceArm.CANCEL
+                                    )
+                                )
+                                stopRecording(send = arm != VoiceArm.CANCEL)
+                            }
+                        }
+                        ComposerCircle.Send -> Modifier.combinedClickable(
+                            enabled = ready,
+                            onClick = onSend,
+                            onLongClick = if (schedulingEnabled) ({ holding = true }) else null
+                        )
+                    }
                 )
-                .semantics { contentDescription = sendLabel },
+                .semantics {
+                    contentDescription =
+                        if (circleMode == ComposerCircle.Record) voiceLabel else sendLabel
+                },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.Send, null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp)
-            )
+                // The live meter: a translucent ring that grows with the voice,
+                // so a recording has motion while the finger is down.
+                if (recording) {
+                    // A quiet microphone would otherwise leave the meter frozen,
+                    // so the ring also breathes on its own; the voice rides on top
+                    // of that. Reduce motion keeps it at a still, faint ring.
+                    val breathe = if (reduceMotion) 0f else {
+                        val pulse = rememberInfiniteTransition(label = "recordHalo")
+                        pulse.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(900, easing = LinearEasing),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "recordHaloPulse"
+                        ).value
+                    }
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                val grow = 1f + HALO_GROWTH * voiceLevel + HALO_BREATHE_GROWTH * breathe
+                                scaleX = grow
+                                scaleY = grow
+                            }
+                            .background(
+                                MaterialTheme.colorScheme.recordActive.copy(
+                                    alpha = HALO_MIN_ALPHA + HALO_ALPHA * voiceLevel +
+                                        HALO_BREATHE_ALPHA * breathe
+                                ),
+                                CircleShape
+                            )
+                    )
+                }
+            AnimatedContent(
+                targetState = glyph,
+                transitionSpec = {
+                    val spec = motionTween<Float>(reduceMotion, Motion.DURATION_SHORT4)
+                    val settle = motionSpring<Float>(
+                        reduceMotion, ComposerSwap.DAMPING, ComposerSwap.STIFFNESS
+                    )
+                    // WhatsApp pinches the old glyph out and springs the new one
+                    // in; the settle overshoots a little so the swap has weight.
+                    (fadeIn(settle) +
+                        scaleIn(initialScale = ComposerSwap.SCALE, animationSpec = settle))
+                        .togetherWith(
+                            fadeOut(spec) +
+                                scaleOut(targetScale = ComposerSwap.SCALE, animationSpec = spec)
+                        )
+                },
+                label = "composerGlyph"
+            ) { shown ->
+                // This Compose version has no rotateIn/rotateOut, so the turn
+                // comes from the content scope's own transition: the outgoing
+                // glyph spins away to one side and the incoming one unwinds from
+                // the other, reading as one circle turning over.
+                val turn by transition.animateFloat(
+                    transitionSpec = { motionTween(reduceMotion, Motion.DURATION_SHORT4) },
+                    label = "composerGlyphTurn"
+                ) { state ->
+                    if (reduceMotion) 0f else when (state) {
+                        EnterExitState.PreEnter -> -ComposerSwap.TURN_DEGREES
+                        EnterExitState.PostExit -> ComposerSwap.TURN_DEGREES
+                        else -> 0f
+                    }
+                }
+                Box(Modifier.graphicsLayer { rotationZ = turn }) {
+                    when (shown) {
+                        ComposerGlyph.Wave -> Icon(
+                            painterResource(R.drawable.ic_voice_wave), null,
+                            tint = discInk,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        ComposerGlyph.Send -> Icon(
+                            Icons.AutoMirrored.Rounded.Send, null,
+                            tint = discInk,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The one-tap replies above the composer (#483). Tapping one puts its text in
+ * the message box rather than sending it, so the user still sees what leaves
+ * their phone.
+ */
 @Composable
-internal fun AttachSheet(
-    onGallery: () -> Unit,
-    onCamera: () -> Unit,
-    onDismiss: () -> Unit
+internal fun SuggestionChips(
+    suggestions: List<ReplySuggestion>,
+    onPick: (ReplySuggestion) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                stringResource(R.string.chat_share),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-            Row(
-                Modifier.fillMaxWidth().clickable { onGallery() }.padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+        suggestions.forEach { suggestion ->
+            val label = stringResource(suggestion.label)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { onPick(suggestion) }
             ) {
-                Icon(Icons.Rounded.Image, null, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(16.dp))
-                Text(stringResource(R.string.chat_media_gallery), style = MaterialTheme.typography.bodyLarge)
-            }
-            Row(
-                Modifier.fillMaxWidth().clickable { onCamera() }.padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.CameraAlt, null, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(16.dp))
-                Text(stringResource(R.string.chat_media_camera), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
             }
         }
     }
 }
+
+/** How far a finger has to travel before releasing a recording cancels it. */
+private const val SLIDE_CANCEL_DP = 72
+
+/** The live meter behind the record disc: growth and opacity against the voice. */
+private const val HALO_GROWTH = 0.45f
+private const val HALO_MIN_ALPHA = 0.22f
+private const val HALO_ALPHA = 0.35f
+private const val HALO_BREATHE_GROWTH = 0.22f
+private const val HALO_BREATHE_ALPHA = 0.20f
 
 @Composable
 internal fun SimPickerDialog(
@@ -3625,9 +4619,7 @@ internal fun SimPickerDialog(
         text = {
             Column {
                 sims.forEach { sub ->
-                    val carrier = sub.carrierName?.ifBlank { null }
-                    val label =
-                        if (carrier != null) String.format("%s · SIM %s", carrier, sub.slotIndex + 1) else String.format(context.getString(R.string.settings_sim_label), sub.slotIndex + 1)
+                    val label = simOptionLabel(context, sub)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().clickable { selected = sub.subscriptionId }
@@ -3661,6 +4653,22 @@ internal fun ForwardPicker(
     val targets = remember(contacts, conversations, query) {
         ForwardTargets.build(contacts, conversations, query)
     }
+    // A phone number or a typed search reads left to right even when the
+    // window runs RTL: plain Text inherits the window direction, and an RTL
+    // paragraph reorders the digits and separators of "+98 912 762 0912" or
+    // "*21*2258#" into "0912 762 98+" (#405 follow-up).
+    val queryDirection = BidiText.firstStrongDirection(query)
+    val queryStyle = LocalTextStyle.current.copy(
+        textDirection = queryDirection.toTextDirection()
+    )
+    // A text direction is invisible in a `uiautomator` dump, so report what
+    // this picker painted with, as ComposerDirection does for the composer.
+    LaunchedEffect(queryDirection, targets.size) {
+        android.util.Log.d(
+            "ForwardBidi",
+            "query dir=${queryDirection.toTextDirection()} rows=${targets.size}"
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.chat_forward_to)) },
@@ -3671,6 +4679,7 @@ internal fun ForwardPicker(
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.chat_search_contacts)) },
                     singleLine = true,
+                    textStyle = queryStyle,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -3691,14 +4700,22 @@ internal fun ForwardPicker(
                         ) {
                             PersonAvatar(target.number, size = 36.dp)
                             Spacer(Modifier.width(12.dp))
+                            val name = target.name
                             Column {
                                 Text(
-                                    target.name ?: target.number,
+                                    name ?: formatPhoneNumber(target.number),
+                                    style = LocalTextStyle.current.copy(
+                                        textDirection = if (name != null) {
+                                            BidiText.firstStrongDirection(name).toTextDirection()
+                                        } else {
+                                            TextDirection.Ltr
+                                        }
+                                    ),
                                     fontWeight = FontWeight.Medium
                                 )
-                                if (target.name != null) {
+                                if (name != null) {
                                     Text(
-                                        target.number,
+                                        formatPhoneNumber(target.number),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

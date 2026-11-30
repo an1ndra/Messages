@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -40,8 +41,38 @@ object NotificationHelper {
         context.getSystemService(NotificationManager::class.java)
             ?.getNotificationChannel(NotificationChannels.forConversation(conversationId)) != null
 
-    private fun defaultSoundUri(): Uri? =
-        android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+    /**
+     * The channel a message from [from] posts to: the conversation's own channel
+     * once the user has enabled one, otherwise its category's. One place for the
+     * decision, because "turn the chat's channel off in Android" is how a chat
+     * is muted, and anything that needs to know whether a chat is muted has to
+     * ask the same question the poster asked.
+     */
+    internal fun messageChannelFor(
+        app: com.anindra.messages.MessagesApplication,
+        context: Context,
+        convoId: Long?,
+        from: String
+    ): String {
+        val target = convoId?.let { app.repository.conversationChannelTargetBlocking(it) }
+        val category = target?.let { categoryFor(it) }
+            ?: NotificationCategory.resolve(
+                isGroup = false,
+                knownContact = app.repository.contactNameFor(from) != null,
+                replyable = com.anindra.messages.data.AddressIdentity.isReplyable(from)
+            )
+        return channelIdFor(
+            category,
+            app.repository.settings.receiveSoundEnabled,
+            convoId,
+            convoId != null && conversationChannelExists(context, convoId)
+        )
+    }
+
+    private fun defaultSoundUri(context: Context): Uri? =
+        android.media.RingtoneManager
+            .getActualDefaultRingtoneUri(context, android.media.RingtoneManager.TYPE_NOTIFICATION)
+            ?: resourceUri(context, R.raw.notification_sound)
 
     /**
      * The tone a channel is seeded with. When receive sound is off a bundled
@@ -49,12 +80,49 @@ object NotificationHelper {
      * below IMPORTANCE_HIGH and never heads-up them, while a silent tone keeps
      * the popup working. Which tone plays afterwards is the user's choice in
      * system settings — the app seeds it once and never edits the channel again.
+     *
+     * The seed must be the actual sound URI. getDefaultUri() returns a symbolic
+     * content://settings/system/... pointer shared by every channel seeded with
+     * it; on HyperOS changing one conversation then rewrites the global SMS tone
+     * for all of them (#535).
      */
     private fun channelSoundUri(context: Context, soundOn: Boolean): Uri? =
-        if (!soundOn) resourceUri(context, R.raw.silent) else defaultSoundUri()
+        if (!soundOn) resourceUri(context, R.raw.silent) else defaultSoundUri(context)
 
     private fun resourceUri(context: Context, resId: Int): Uri =
         Uri.parse("android.resource://${context.packageName}/$resId")
+
+    private fun isSymbolicSound(sound: Uri?): Boolean =
+        sound?.toString()?.startsWith("content://settings/system/") == true
+
+    /** An alias cannot be changed in place: Android only lets us delete and
+     *  recreate the channel. Everything the user may have tuned is copied over;
+     *  only the shared system pointer is replaced. */
+    private fun replaceAliasedSound(
+        nm: NotificationManager,
+        existing: NotificationChannel,
+        sound: Uri?
+    ) {
+        val id = existing.id
+        nm.deleteNotificationChannel(id)
+        nm.createNotificationChannel(
+            NotificationChannel(id, existing.name, existing.importance).apply {
+                description = existing.description
+                setSound(
+                    sound,
+                    existing.audioAttributes
+                        ?: android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT
+                )
+                enableVibration(existing.shouldVibrate())
+                vibrationPattern = existing.vibrationPattern
+                enableLights(existing.shouldShowLights())
+                lightColor = existing.lightColor
+                lockscreenVisibility = existing.lockscreenVisibility
+                setBypassDnd(existing.canBypassDnd())
+                setAllowBubbles(existing.canBubble())
+            }
+        )
+    }
 
     /**
      * (Re)creates the notification channel using the system default notification
@@ -77,7 +145,9 @@ object NotificationHelper {
         fallbackText: String,
         imageUri: String? = null,
         privacyMode: Boolean = false,
-        senderIcon: IconCompat? = null
+        senderIcon: IconCompat? = null,
+        audio: Boolean = false,
+        contact: Boolean = false
     ): NotificationCompat.Style {
         val hideLinks = app.repository.settings.hideLinks
         val person = Person.Builder().setName(senderName)
@@ -95,12 +165,15 @@ object NotificationHelper {
         // A picture-only MMS has a blank body: it gets a label instead of an
         // empty row, and the picture itself rides along as message data.
         val photoLabel = context.getString(R.string.notif_photo)
+        val voiceLabel = context.getString(R.string.notif_voice)
+        val contactLabel = context.getString(R.string.notif_contact)
         val lines = NotificationHistory.window(
             if (history.isEmpty()) {
                 listOf(
                     NotificationLine(
                         fallbackText, System.currentTimeMillis(), false,
-                        isImage = imageUri != null, imageUri = imageUri
+                        isImage = imageUri != null, imageUri = imageUri, isAudio = audio,
+                        isContact = contact
                     )
                 )
             } else history.map {
@@ -109,7 +182,9 @@ object NotificationHelper {
                     it.timestamp,
                     fromMe = false,
                     isImage = it.isImage,
-                    imageUri = it.imageUri
+                    imageUri = it.imageUri,
+                    isAudio = it.isAudio,
+                    isContact = it.isContact
                 )
             }
         )
@@ -117,7 +192,13 @@ object NotificationHelper {
         // on a receiver thread for lines that sit below the visible one.
         val newestImage = lines.lastOrNull { it.isImage }
         lines.forEach {
-            val text = if (it.text.isBlank() && it.isImage) photoLabel else it.text
+            val text = when {
+                it.text.isNotBlank() -> it.text
+                it.isImage -> photoLabel
+                it.isAudio -> voiceLabel
+                it.isContact -> contactLabel
+                else -> it.text
+            }
             val message = NotificationCompat.MessagingStyle.Message(
                 text, it.timestamp, if (it.fromMe) me else person
             )
@@ -151,6 +232,11 @@ object NotificationHelper {
             // Only a post rebuilds a channel the user quieted: at launch the
             // absent channel is created and an existing one is left as it is.
             if (recoverDemoted) recoverDemotedChannel(nm, id)
+            nm.getNotificationChannel(id)?.let { existing ->
+                if (isSymbolicSound(existing.sound)) {
+                    replaceAliasedSound(nm, existing, channelSoundUri(context, soundOn))
+                }
+            }
             nm.createNotificationChannel(
                 NotificationChannel(
                     id,
@@ -194,6 +280,9 @@ object NotificationHelper {
         val label = channelLabel(target)
         val description = context.getString(R.string.notification_channel_convo_desc)
         val existing = nm.getNotificationChannel(id)
+        if (existing != null && isSymbolicSound(existing.sound)) {
+            replaceAliasedSound(nm, existing, channelSoundUri(context, soundOn))
+        }
         // Already right: one binder read, no write, so the rename refresh stays
         // cheap however many chats have a channel.
         if (existing != null && existing.name == label && existing.description == description) return id
@@ -348,7 +437,7 @@ object NotificationHelper {
             ?.sortedBy { it.first }
             .orEmpty()
 
-    private fun canPost(context: Context): Boolean {
+    internal fun canPost(context: Context): Boolean {
         val app = context.applicationContext as com.anindra.messages.MessagesApplication
         if (!app.repository.settings.notificationsEnabled) return false
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -363,7 +452,15 @@ object NotificationHelper {
         from: String,
         body: String,
         imageUri: String? = null,
-        silentRepost: Boolean = false
+        silentRepost: Boolean = false,
+        audio: Boolean = false,
+        contact: Boolean = false,
+        /**
+         * The chat the import filed this message under (#448). A group has no
+         * single address, so looking it up by [from] would post the group on the
+         * sender's private channel and title it with the sender's name.
+         */
+        conversationId: Long = 0
     ) {
         // Skip notification if user is already reading this conversation
         if (NotificationPolicy.skipForOpenThread(
@@ -378,25 +475,13 @@ object NotificationHelper {
         if (!canPost(context)) return
 
         val app = context.applicationContext as com.anindra.messages.MessagesApplication
-        val convoId = app.repository.conversationIdForAddress(from)
+        val convoId = conversationId.takeIf { it > 0 }
+            ?: app.repository.conversationIdForAddress(from)
 
         val replyable = com.anindra.messages.data.AddressIdentity.isReplyable(from)
         val contactName = app.repository.contactNameFor(from)
         val settings = app.repository.settings
-        // A chat posts on its own channel once the user has enabled one for it;
-        // every other case — including a channel the user removed — posts on the
-        // category channel, so a message is never dropped for want of a channel.
-        val target = convoId?.let { app.repository.conversationChannelTargetBlocking(it) }
-        val category = target?.let { categoryFor(it) }
-            ?: NotificationCategory.resolve(
-                isGroup = false, knownContact = contactName != null, replyable = replyable
-            )
-        val channelId = channelIdFor(
-            category,
-            settings.receiveSoundEnabled,
-            convoId,
-            convoId != null && conversationChannelExists(context, convoId)
-        )
+        val channelId = messageChannelFor(app, context, convoId, from)
         // Turning a chat's channel off in Android is that chat's mute. The
         // platform drops the post itself, but the wake is ours to decide, so a
         // muted chat must not light the screen up either.
@@ -439,12 +524,25 @@ object NotificationHelper {
             PendingIntent.FLAG_MUTABLE
         )
 
-        val remoteInput = RemoteInput.Builder("quick_reply").setLabel("Reply").build()
+        // The action labels are resolved from the app's own resources so they
+        // follow the language picked in the app, not the system one (#452).
+        val replyLabel = context.getString(R.string.notif_action_reply)
+        // One-tap choices on the inline reply (#483): the same heuristic the
+        // composer uses, reading the message this card is about.
+        val replyChoices =
+            if (!app.repository.settings.suggestedRepliesEnabled) emptyArray()
+            else com.anindra.messages.data.SuggestedReplies.forMessage(body)
+                .map { context.getString(it.label) }
+                .toTypedArray()
+        val remoteInput = RemoteInput.Builder("quick_reply")
+            .setLabel(replyLabel)
+            .setChoices(replyChoices)
+            .build()
 
         // Alphanumeric sender IDs cannot receive replies, so no reply action.
         val replyAction = if (replyable) {
             NotificationCompat.Action.Builder(
-                R.drawable.ic_reply, "Reply", replyIntent
+                R.drawable.ic_reply, replyLabel, replyIntent
             ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
                 .addRemoteInput(remoteInput).build()
         } else {
@@ -462,7 +560,7 @@ object NotificationHelper {
             PendingIntent.FLAG_IMMUTABLE
         )
         val markReadAction = NotificationCompat.Action.Builder(
-            0, "Mark as read", markReadIntent
+            0, context.getString(R.string.notif_action_mark_read), markReadIntent
         ).build()
 
         val deleteData = Intent(context, DeleteMessageReceiver::class.java)
@@ -487,9 +585,10 @@ object NotificationHelper {
         val title = if (privacyMode) context.getString(R.string.notif_title_private) else senderName
         val text = when {
             privacyMode -> context.getString(R.string.notif_body_private)
-            // A picture-only MMS has no text; an empty text is what made the
-            // whole notification blank.
+            // A picture- or voice-only MMS has no text; an empty text is what
+            // made the whole notification blank.
             body.isBlank() && imageUri != null -> context.getString(R.string.notif_photo)
+            body.isBlank() && audio -> context.getString(R.string.notif_voice)
             app.repository.settings.hideLinks -> hideUrls(body)
             else -> body
         }
@@ -528,7 +627,7 @@ object NotificationHelper {
             .setStyle(
                 groupedStyle(
                     context, app, convoId, senderName, text, imageUri, privacyMode,
-                    senderIcon = avatar?.icon
+                    senderIcon = avatar?.icon, audio = audio, contact = contact
                 )
             )
         avatar?.let { builder.setLargeIcon(it.bitmap) }
@@ -572,6 +671,26 @@ object NotificationHelper {
             builder.setFullScreenIntent(fullScreenIntent(context, reqCode), true)
         }
 
+        // A one-time code in the text is marked the way Android 16's SMS OTP
+        // protection expects: sensitive, so notification listeners cannot read
+        // it, with a public version whose digits are redacted rather than the
+        // whole notification hidden. The app still shows the code.
+        if (OtpNotificationPolicy.carriesCode(text)) {
+            // NotificationCompat has no setSensitive(); VISIBILITY_PRIVATE plus a
+            // redacted public version is the equivalent: the lock screen and any
+            // listener get the public one, the app and its bubbles get the code.
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(
+                NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(R.drawable.ic_stat_message)
+                    .setContentTitle(title)
+                    .setContentText(OtpNotificationPolicy.redact(text))
+                    .setAutoCancel(true)
+                    .build()
+            )
+            android.util.Log.d("OtpNotification", "sensitive=true conversation=$convoId")
+        }
+
         val actionSettings = app.repository.settings
         if (actionSettings.notifActionReply && replyAction != null) builder.addAction(replyAction)
         if (actionSettings.notifActionMarkRead) builder.addAction(markReadAction)
@@ -598,6 +717,30 @@ object NotificationHelper {
             if (settings.notifClearedUpTo(row.conversationId) >= row.newest) continue
             show(context, row.address, row.snippet, silentRepost = true)
         }
+    }
+
+    /**
+     * A contact edit — a new picture or a new name — has to reach the things
+     * the app already drew: the avatar cache holds a built icon for ten
+     * minutes, a published bubble shortcut keeps the icon it was first
+     * published with, and the shade's notification keeps the large icon it was
+     * posted with. Redrawing all three is what makes a bubble follow the
+     * contact instead of showing the previous image (#441).
+     */
+    fun refreshContactAvatars(context: Context) {
+        ConversationAvatar.invalidate()
+        val app = context.applicationContext as com.anindra.messages.MessagesApplication
+        val ids = NotificationBubble.publishedShortcutIds(context)
+            .mapNotNull { it.removePrefix("conversation_").toLongOrNull() }
+        Thread({
+            for (id in ids) {
+                val address = app.repository.addressForConversationBlocking(id) ?: continue
+                val name = app.repository.contactNameFor(address) ?: address
+                NotificationBubble.ensureShortcut(context, id, address, name)
+            }
+            // Silent: the pictures change, the messages they announce do not.
+            repostUnread(context)
+        }, "contact-avatar-refresh").start()
     }
 
     /**
@@ -764,11 +907,12 @@ object NotificationHelper {
         }
     }
 
-    fun playSentSound(context: Context) = playSound(context)
+    fun playSentSound(context: Context, source: String = "sms") = playSound(context, source)
 
-    private fun playSound(context: Context) {
+    private fun playSound(context: Context, source: String) {
         val app = context.applicationContext as com.anindra.messages.MessagesApplication
         if (!app.repository.settings.sendSoundEnabled) return
+        Log.i("SentSound", "played source=$source")
         try {
             val uri = Uri.parse("android.resource://${context.packageName}/${R.raw.notification_sound}")
             val mp = android.media.MediaPlayer()
@@ -886,6 +1030,18 @@ object SmsSender {
     }
 
     /**
+     * Whether the carrier profile allows one MMS addressed to several people.
+     *
+     * A group text has to leave as a single MMS or the recipients never see a
+     * group (#448). A profile that forbids it — or a platform that cannot say —
+     * means falling back to one SMS per person, which is what the app did for
+     * every group before this existed.
+     */
+    fun groupMmsEnabled(context: Context, subscriptionId: Int): Boolean = runCatching {
+        MmsFacade.profiles(context).of(subscriptionId).groupMmsEnabled()
+    }.getOrDefault(false)
+
+    /**
      * Sends attachments as one MMS through the `:mms` stack (see [MmsSender]).
      *
      * The stack fits every attachment to the carrier, builds one PDU, writes the
@@ -903,10 +1059,12 @@ object SmsSender {
         mimeTypes: List<String?> = emptyList()
     ): Boolean {
         val mimes = media.mapIndexed { index, uri ->
-            mimeTypes.getOrNull(index)
-                ?: com.anindra.messages.data.MmsSupport.defaultAttachmentMime(
-                    context.contentResolver.getType(uri), uri.toString()
-                )
+            com.anindra.messages.data.MmsSupport.canonicalMime(
+                mimeTypes.getOrNull(index)
+                    ?: com.anindra.messages.data.MmsSupport.defaultAttachmentMime(
+                        context.contentResolver.getType(uri), uri.toString()
+                    )
+            )
         }
         return MmsSender.send(
             context, messageIds, addresses, media, mimes, caption, subscriptionId

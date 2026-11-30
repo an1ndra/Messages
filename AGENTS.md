@@ -21,7 +21,7 @@ scripts need one of the two default AVDs booted), then wait for
 # LD_PRELOAD is not optional on this host: see "The modem" below.
 LD_PRELOAD=$HOME/.local/lib/no-addrconfig.so \
 ~/android/emulator/emulator -avd Pixel_AOSP12_AOSP31 -port 5558 -no-audio -no-boot-anim \
-    -gpu swiftshader_indirect -no-snapshot &
+    -gpu swangle -no-snapshot &
 ~/android/platform-tools/adb wait-for-device
 until [ "$(~/android/platform-tools/adb -s emulator-5558 shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 5; done
 ```
@@ -29,6 +29,13 @@ until [ "$(~/android/platform-tools/adb -s emulator-5558 shell getprop sys.boot_
 Android 11 is the same recipe with `-avd Pixel_AOSP11_AOSP30 -port 5557` and
 `adb -s emulator-5557`. `Pixel_7_AOSP_35` (`-port 5554`) still exists as the
 historical 1080x2400 target.
+
+**Renderer mode.** `-gpu swiftshader_indirect` wedges this host under memory
+pressure: guest `surfaceflinger` and the graphics allocator pin a core each,
+`system_server` follows, and input stops being delivered (NavigationBar/IME
+ANRs) while the guest otherwise looks idle. `-gpu host` picks the RTX 4050 and
+segfaults right after boot. `-gpu swangle` is the standing mode; if it ever
+wedges too, fall back to `-no-window` with the same GPU mode.
 
 **The modem.** Without the preload the emulator logs
 `qemu-system-x86_64: Unable to connect character device modem: address
@@ -86,6 +93,18 @@ Gotchas that cost real time on these AVDs:
 - **`content insert` into `content://sms` silently no-ops on the AOSP-30
   image.** The only inbound-SMS seed channel that works everywhere is
   `adb emu sms send`.
+- **`-no-audio` breaks voice messages.** The standing launch line above passes
+  it, which disables the emulator's audio devices; `MediaRecorder` then fails to
+  open the microphone and recording never produces a file. Drop `-no-audio` for
+  the run, and `scripts/test-voice-message.sh` refuses to start when the running
+  qemu process has it.
+- **The AVD's modem is down** (`Unable to connect character device modem`,
+  `gsm.sim.state=NOT_READY`), so Google Messages shows "Please insert a SIM card
+  to continue" and its composer cannot be exercised live. Its voice-message UI
+  was taken from its own `resources.arsc` instead:
+  `aapt2 dump resources base.apk | grep -i "voice message"` — that is where
+  "Slide to cancel", "Touch and hold to record audio" and the waveform slider
+  labels come from.
 
 ## Where docs live
 
@@ -115,6 +134,15 @@ Publish script changes (run from app root or inside `scripts/`):
 git -C scripts add -A && git -C scripts commit -m "..." && git -C scripts push
 git add scripts && git commit -m "chore: bump scripts submodule"
 ```
+
+**Land the script commit on Messages-scripts `Develop` before opening the app
+PR.** The app records a bare commit SHA, and a gitlink merge only resolves when
+one side's pointer is an ancestor of the other's. A feature branch that keeps
+its scripts commit to itself is a pointer with no relation to `Develop`'s, so
+the next merge of `Develop` stops on `UU scripts` — this hit #421, #423 and
+#425 in a row. Push the script work first, merge Messages-scripts `Develop`
+into the branch's checkout, and never let `Develop`'s pointer lag behind a
+branch's.
 
 ## Compose previews
 
@@ -222,3 +250,5 @@ it assertable from a `uiautomator` dump with no screenshot. It now includes
 resolves to. Prefer extending this sheet over any screenshot comparison: a
 duplicated resolution path in the report is exactly the bug above, so it reads
 the same functions the theme renders through.
+
+17. **RTL reports go to Discussions, not Issues.** Anything about right-to-left layout, fonts or languages is moved, issue → discussion (one-way), into the **RTL & languages** category: https://github.com/an1ndra/Messages/discussions/categories/rtl-languages. Convert it instead of closing it, and keep answering there.

@@ -55,10 +55,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +75,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -84,8 +89,6 @@ import com.anindra.messages.data.PeriodicBackupScheduler
 import com.anindra.messages.data.SimCard
 import com.anindra.messages.data.SimCards
 import com.anindra.messages.data.SimSelection
-import com.anindra.messages.data.SimLabel
-import com.anindra.messages.data.SimLabels
 import androidx.compose.ui.res.stringResource
 import com.anindra.messages.R
 import com.anindra.messages.sms.NotificationHelper
@@ -317,6 +320,7 @@ fun SettingsScreen(
             )
         }
 
+        ProvideSettingsSearchJump(scrollState) {
         Column(
             Modifier
                 .padding(padding)
@@ -326,7 +330,7 @@ fun SettingsScreen(
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            SettingsGroup {
+            SearchableSettingsCard(0) {
                 SettingsRow(
                     position = RowPosition.FIRST,
                     title = stringResource(R.string.settings_notif_title),
@@ -355,18 +359,7 @@ fun SettingsScreen(
                 val currentSimLabel = if (selectedSub == null) {
                     context.getString(R.string.sim_default)
                 } else {
-                    when (val label = SimLabels.resolve(
-                        selectedSub.subscriptionId, selectedSub.slotIndex, selectedSub.carrierName
-                    )) {
-                        SimLabel.Default -> context.getString(R.string.sim_default)
-                        is SimLabel.Carrier -> String.format(
-                            context.getString(R.string.settings_sim_label_format), label.carrier, label.slot
-                        )
-                        is SimLabel.Slot -> String.format(
-                            context.getString(R.string.settings_sim_label), label.slot
-                        )
-                        SimLabel.Unknown -> context.getString(R.string.sim_default)
-                    }
+                    simSettingsLabel(context, selectedSub)
                 }
                 SettingsRow(
                     position = RowPosition.MIDDLE,
@@ -388,12 +381,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_inbox_title),
                     onClick = onOpenInbox
                 )
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.settings_scheduled_title),
-                    subtitle = scheduledCount,
-                    onClick = onOpenScheduled
-                )
+                if (scheduledAll.isNotEmpty()) {
+                    SettingsRow(
+                        position = RowPosition.MIDDLE,
+                        title = stringResource(R.string.settings_scheduled_title),
+                        subtitle = scheduledCount,
+                        onClick = onOpenScheduled
+                    )
+                }
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_privacy_title),
@@ -475,6 +470,7 @@ fun SettingsScreen(
             // What the removed footer left behind: the list ends on a card, and
             // without this the card sits flush against the bottom inset.
             Spacer(Modifier.height(SettingsLayout.BOTTOM_GAP))
+        }
         }
     }
 
@@ -559,9 +555,7 @@ fun SettingsScreen(
         var selected by remember { mutableIntStateOf(vm.settings.simSubscriptionId) }
         val options = mutableListOf(-1 to context.getString(R.string.settings_sim_default))
         sims.forEach { sub ->
-            val carrier = sub.carrierName?.ifBlank { null }
-            val label = if (carrier != null) String.format(context.getString(R.string.settings_sim_label_format), carrier, sub.slotIndex + 1) else String.format(context.getString(R.string.settings_sim_label), sub.slotIndex + 1)
-            options += sub.subscriptionId to label
+            options += sub.subscriptionId to simSettingsLabel(context, sub)
         }
         AlertDialog(
             onDismissRequest = { simDialog = false },
@@ -1022,8 +1016,11 @@ internal fun hexColor(c: androidx.compose.ui.graphics.Color): String = "#%02X%02
 )
 
 @Composable
-fun SettingsGroup(content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(SettingsLayout.ROW_GAP)) {
+fun SettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(SettingsLayout.ROW_GAP)) {
         content()
     }
 }
@@ -1136,6 +1133,13 @@ fun SettingsRow(
 ) {
     val contentAlpha = if (enabled) 1f else 0.38f
     val corners = rowCorners(position)
+    val flashed = LocalSearchedSetting.current == title
+    val containerColor by animateColorAsState(
+        if (flashed) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.background,
+        animationSpec = motionTween<Color>(LocalReduceMotion.current, Motion.DURATION_SHORT4),
+        label = "settings-row-highlight"
+    )
     // Corner radii are pixels with no text equivalent, so publish them the way
     // the chat bubbles do (BubbleShape): a regression script can then assert a
     // row's rounding from logcat instead of a screenshot.
@@ -1154,9 +1158,7 @@ fun SettingsRow(
             bottomEnd = corners.bottomEnd,
             bottomStart = corners.bottomStart
         ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.background
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1234,17 +1236,21 @@ fun SettingsRow(
  * the same type as a row's subtitle, since it describes those same options.
  */
 @Composable
-fun SettingsFooter(text: String) {
+fun SettingsFooter(
+    text: String,
+    horizontalPadding: Dp = SettingsLayout.FOOTER_HORIZONTAL_PADDING
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            // No horizontal inset: the note lines up with the left and right
-            // edges of the row cards above it, the way a page's border does,
-            // rather than with the text inside them.
+            // Defaults to the card's edges, the way a page border does. A page
+            // that wants the note under its row text passes ROW_CONTENT_PADDING.
             .padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
                 top = SettingsLayout.FOOTER_TOP_GAP,
                 bottom = SettingsLayout.FOOTER_BOTTOM_GAP
             )

@@ -22,6 +22,7 @@ class MmsDownloadReceiver : BroadcastReceiver() {
         // The announcement row carries the line, and the message it turns into
         // has to keep it.
         val subscriptionId = intent.getIntExtra(EXTRA_MMS_SUBSCRIPTION, -1)
+        MmsDownloadNotice.rowIdFrom(uri).takeIf { it > 0 }?.let { MmsDownloadNotice.finish(context, it) }
         val pendingResult = goAsync()
         val wakeLock = ReceiverWakeLock.acquire(context, "mms-download")
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -32,7 +33,11 @@ class MmsDownloadReceiver : BroadcastReceiver() {
                 if (resultCode != android.app.Activity.RESULT_OK) return@launch
                 val repo = (context.applicationContext as com.anindra.messages.MessagesApplication).repository
                 for (mms in repo.importDownloadedMms()) {
-                    NotificationHelper.show(context, mms.address, mms.body, mms.imageUri)
+                    NotificationHelper.show(
+                        context, mms.address, mms.body, mms.imageUri, audio = mms.isAudio,
+                        contact = mms.isContact,
+                        conversationId = mms.conversationId
+                    )
                 }
             } catch (t: Throwable) {
                 Log.w("MmsDownload", "import after download failed: ${t.message}")

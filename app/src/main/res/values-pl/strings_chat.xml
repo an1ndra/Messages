@@ -16,14 +16,52 @@
     <string name="chat_schedule">Harmonogram</string>
     <string name="chat_select_date">Wybierz datę</string>
     <string name="chat_select_time">Wybierz czas</string>
+    <string name="chat_media_location">Lokalizacja</string>
+    <string name="location_use_mine">Użyj mojej lokalizacji</string>
+    <string name="location_hint">Wklej link do lokalizacji lub wpisz miejsce</string>
+    <string name="mms_download_title">Pobieranie wiadomości</string>
+    <string name="mms_download_text">Operator pobiera ją</string>
+    <string name="chat_media_contact">Kontakt</string>
+    <string name="chat_media_audio">Dźwięk</string>
     <string name="chat_media_camera">Aparat</string>
     <string name="chat_media_gallery">Galeria</string>
+    <string name="chat_location_title">Udostępnij swoją lokalizację</string>
+    <string name="chat_location_body">Link do Map Google z Twoją obecną lokalizacją zostanie wysłany na ten czat.</string>
+    <string name="chat_location_send">Wyślij</string>
+    <string name="chat_location_unavailable">Nie udało się ustalić lokalizacji. Spróbuj ponownie za chwilę.</string>
+    <string name="chat_location_permission">Aby udostępnić lokalizację, potrzebne jest pozwolenie na dostęp do niej.</string>
+    <string name="chat_contact_unavailable">Ten kontakt nie ma numeru, na który można wysłać.</string>
+    <string name="chat_camera_unavailable">Na tym urządzeniu nie ma aplikacji aparatu do zrobienia zdjęcia.</string>
+    <string name="db_newer_title">Ta wersja jest starsza niż Twoje wiadomości</string>
+    <string name="db_newer_body">Wiadomości zostały ostatnio otwarte przez nowszą wersję Messages (dane v%2$d, ta wersja v%1$d). Ta wersja nie potrafi ich odczytać, więc odłożono je jako %3$s, a Messages startuje puste. Zainstaluj nowszą wersję, aby je odzyskać.</string>
+    <string name="db_newer_ok">Rozumiem</string>
+    <string name="chat_gallery_unavailable">Żadna aplikacja na tym urządzeniu nie potrafi wybrać zdjęcia.</string>
     <string name="chat_select_all">Zaznacz wszystko</string>
     <string name="chat_select_text">Zaznacz tekst</string>
     <string name="chat_save_image">Zapisz obraz</string>
     <string name="chat_save_images">Zapisz obrazy</string>
+    <string name="chat_save_voice">Zapisz wiadomość głosową</string>
     <string name="chat_image_saved">Obraz zapisano w Pictures/Messages</string>
     <string name="chat_image_save_failed">Nie można zapisać obrazu</string>
+    <string name="chat_save_video">Zapisz film</string>
+    <string name="chat_video_saved">Film zapisano w Movies/Messages</string>
+    <string name="chat_video_save_failed">Nie można zapisać filmu</string>
+
+    <string name="chat_voice_saved">Wiadomość głosowa zapisana w Music/Messages</string>
+    <string name="chat_voice_save_failed">Nie można zapisać wiadomości głosowej</string>
+    <string name="chat_save_contact">Zapisz kontakt</string>
+    <string name="chat_add_to_contacts">Dodaj do kontaktów</string>
+    <string name="chat_contact_saved">Kontakt zapisany w Downloads/Messages</string>
+    <string name="chat_contact_save_failed">Nie udało się zapisać kontaktu</string>
+    <string name="chat_mms_disabled">MMS jest wyłączone — nie można wysyłać zdjęć ani wiadomości głosowych</string>
+
+    <string name="chat_voice_slide_cancel">Przesuń, aby anulować</string>
+    <string name="chat_voice_release_cancel">Puść, aby anulować</string>
+    <string name="chat_voice_permission_denied">Aby nagrać wiadomość głosową, potrzebny jest dostęp do mikrofonu</string>
+    <string name="chat_voice_start_failed">Nie udało się rozpocząć nagrywania</string>
+    <string name="chat_voice_too_short">Nagranie jest za krótkie. Przytrzymaj mikrofon, aby nagrać.</string>
+    <string name="chat_voice_max_reached">Wiadomość głosowa zatrzymana na limicie rozmiaru MMS</string>
+    <string name="chat_voice_cancel_recording">Anuluj nagrywanie</string>
 
     <!-- Status messages -->
     <string name="chat_cant_send">Nie można wysłać wiadomości</string>
@@ -34,7 +72,6 @@
     <string name="chat_blocked_send">Ten numer jest zablokowany. Odblokować, aby wysłać?</string>
     <string name="chat_number_blocked">Numer zablokowany</string>
     <string name="chat_number_unblocked">Numer odblokowany</string>
-    <string name="chat_loading_earlier">Załaduj wcześniejsze wiadomości</string>
     <string name="chat_retry">Ponów</string>
     <string name="chat_retry_sim">Ponów z SIM</string>
     <string name="chat_sending_via">Wysyłanie przez %s</string>

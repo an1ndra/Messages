@@ -14,6 +14,7 @@
     <string name="text_placeholder">문자 메시지</string>
     <string name="conversations_archived">보관됨</string>
     <string name="conversations_spam_blocked">스팸 및 차단됨</string>
+    <string name="conversations_back_to_top">맨 위로</string>
     <string name="conversations_spam_blocked_empty">스팸 또는 차단된 대화가 없습니다</string>
     <string name="spam_tab_conversations">대화</string>
     <string name="spam_tab_messages">메시지</string>
@@ -45,4 +46,23 @@
     <string name="search_scope_contacts">연락처</string>
     <string name="search_scope_messages">메시지</string>
     <string name="search_scope_no_results">일치하는 항목이 없습니다</string>
+    <string name="search_filter_from">발신인: %s</string>
+    <string name="search_filter_attachments">첨부파일 있음</string>
+    <string name="search_filter_before">%s 이전</string>
+    <string name="search_filter_after">%s 이후</string>
+    <string name="inbox_category_all">전체</string>
+    <string name="inbox_category_personal">개인</string>
+    <string name="inbox_category_transactions">거래</string>
+    <string name="inbox_category_otp">OTP</string>
+    <string name="inbox_category_spam">스팸</string>
+    <string name="settings_inbox_rules_title">카테고리 및 규칙</string>
+    <string name="settings_inbox_rules_subtitle">키워드나 발신자를 탭으로 보냅니다</string>
+    <string name="settings_inbox_rules_footer">규칙은 앱의 자동 판단보다 먼저 적용됩니다. 규칙을 저장하거나 삭제하면 일치하는 대화가 즉시 다시 분류됩니다.</string>
+    <string name="inbox_rules_add">규칙 추가</string>
+    <string name="inbox_rules_kind_keyword">키워드</string>
+    <string name="inbox_rules_kind_sender">발신자</string>
+    <string name="inbox_rules_empty">아직 규칙이 없습니다</string>
+    <string name="inbox_rules_pattern_hint">키워드 또는 발신자</string>
+    <string name="settings_inbox_categories_title">카테고리 표시</string>
+    <string name="settings_inbox_categories_subtitle">기본 화면의 카테고리 탭</string>
 </resources>

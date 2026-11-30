@@ -16,14 +16,52 @@
     <string name="chat_schedule">Планировщик</string>
     <string name="chat_select_date">Выбрать дату</string>
     <string name="chat_select_time">Выбрать время</string>
+    <string name="chat_media_location">Геопозиция</string>
+    <string name="location_use_mine">Использовать мою геопозицию</string>
+    <string name="location_hint">Вставьте ссылку или введите место</string>
+    <string name="mms_download_title">Загрузка сообщения</string>
+    <string name="mms_download_text">Оператор получает его</string>
+    <string name="chat_media_contact">Контакт</string>
+    <string name="chat_media_audio">Аудио</string>
     <string name="chat_media_camera">Камера</string>
     <string name="chat_media_gallery">Галерея</string>
+    <string name="chat_location_title">Поделиться местоположением</string>
+    <string name="chat_location_body">В этот чат будет отправлена ссылка Google Карт с вашим текущим местоположением.</string>
+    <string name="chat_location_send">Отправить</string>
+    <string name="chat_location_unavailable">Не удалось определить местоположение. Повторите попытку чуть позже.</string>
+    <string name="chat_location_permission">Чтобы поделиться местоположением, нужно разрешение на геоданные.</string>
+    <string name="chat_contact_unavailable">У этого контакта нет номера для отправки.</string>
+    <string name="chat_camera_unavailable">На этом устройстве нет приложения камеры, чтобы сделать фото.</string>
+    <string name="db_newer_title">Эта сборка старее ваших сообщений</string>
+    <string name="db_newer_body">Сообщения последний раз открывались более новой версией Messages (данные v%2$d, эта сборка v%1$d). Эта сборка их не читает, поэтому они отложены как %3$s, а Messages запускается пустым. Установите более новую сборку, чтобы вернуть их.</string>
+    <string name="db_newer_ok">Понятно</string>
+    <string name="chat_gallery_unavailable">Ни одно приложение на этом устройстве не может выбрать фото.</string>
     <string name="chat_select_all">Выбрать все</string>
     <string name="chat_select_text">Выделить текст</string>
     <string name="chat_save_image">Сохранить изображение</string>
     <string name="chat_save_images">Сохранить изображения</string>
+    <string name="chat_save_voice">Сохранить голосовое сообщение</string>
     <string name="chat_image_saved">Изображение сохранено в Pictures/Messages</string>
     <string name="chat_image_save_failed">Не удалось сохранить изображение</string>
+    <string name="chat_save_video">Сохранить видео</string>
+    <string name="chat_video_saved">Видео сохранено в Movies/Messages</string>
+    <string name="chat_video_save_failed">Не удалось сохранить видео</string>
+
+    <string name="chat_voice_saved">Голосовое сообщение сохранено в Music/Messages</string>
+    <string name="chat_voice_save_failed">Не удалось сохранить голосовое сообщение</string>
+    <string name="chat_save_contact">Сохранить контакт</string>
+    <string name="chat_add_to_contacts">Добавить в контакты</string>
+    <string name="chat_contact_saved">Контакт сохранён в Downloads/Messages</string>
+    <string name="chat_contact_save_failed">Не удалось сохранить контакт</string>
+    <string name="chat_mms_disabled">MMS отключено — фото и голосовые сообщения отправить нельзя</string>
+
+    <string name="chat_voice_slide_cancel">Сдвиньте, чтобы отменить</string>
+    <string name="chat_voice_release_cancel">Отпустите, чтобы отменить</string>
+    <string name="chat_voice_permission_denied">Для записи голосового сообщения нужен доступ к микрофону</string>
+    <string name="chat_voice_start_failed">Не удалось начать запись</string>
+    <string name="chat_voice_too_short">Запись слишком короткая. Удерживайте микрофон, чтобы записать.</string>
+    <string name="chat_voice_max_reached">Голосовое сообщение остановлено на пределе размера MMS</string>
+    <string name="chat_voice_cancel_recording">Отменить запись</string>
 
     <!-- Status messages -->
     <string name="chat_cant_send">Не удалось отправить сообщение</string>
@@ -34,7 +72,6 @@
     <string name="chat_blocked_send">Этот номер заблокирован. Разблокировать для отправки?</string>
     <string name="chat_number_blocked">Номер заблокирован</string>
     <string name="chat_number_unblocked">Номер разблокирован</string>
-    <string name="chat_loading_earlier">Загрузить более ранние сообщения</string>
     <string name="chat_retry">Повторить</string>
     <string name="chat_retry_sim">Повторить через SIM</string>
     <string name="chat_sending_via">Отправка через %s</string>

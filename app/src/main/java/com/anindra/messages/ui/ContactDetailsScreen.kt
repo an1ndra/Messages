@@ -1,10 +1,17 @@
 package com.anindra.messages.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.widget.Toast
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Call
@@ -32,7 +40,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,12 +64,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +105,23 @@ onBack: () -> Unit,
     scrollState: ScrollState = rememberScrollState()
 ) {
     val context = LocalContext.current
+    val copyNumber = remember(context) {
+        NumberCopy(
+            write = { number ->
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(
+                    ClipData.newPlainText(context.getString(R.string.icon_copy), number)
+                )
+            },
+            notify = {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.chat_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
     val convo by vm.conversationById(conversationId).collectAsState(initial = null)
     val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
     val workNums = remember(vmContacts) {
@@ -143,6 +173,21 @@ onBack: () -> Unit,
     } else {
         ContactDetails.title(name, address, display)
     }
+    // The name as painted; the raw value is what the editor loads, so the
+    // bidi isolates never end up in a name the user types.
+    val groupTitleDisplay = if (isGroup) BidiText.groupTitle(groupTitle) else groupTitle
+    // The group's own picture, when it has one. Reloaded when the membership
+    // revision moves, which is also what a new picture bumps.
+    val groupAvatar = if (isGroup) {
+        remember(conversationId, membershipRevision) { vm.conversationGroupAvatar(conversationId) }
+    } else {
+        ""
+    }
+    val avatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { picked ->
+        if (picked != null) vm.setGroupAvatar(conversationId, picked)
+    }
 
     // Edited in place. The pencil sits below the name rather than beside it: a
     // long group name would read an icon next to it as part of the name.
@@ -187,7 +232,39 @@ onBack: () -> Unit,
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                PersonAvatar(address, size = 96.dp)
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    PersonAvatar(
+                        address,
+                        size = 96.dp,
+                        photoModel = groupAvatar.takeIf { it.isNotBlank() }
+                    )
+                    // Only a group can carry a picture; a 1:1 already draws the
+                    // contact's own photo and Contacts owns that.
+                    if (isGroup) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = 2.dp, y = 2.dp)
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable {
+                                    avatarPicker.launch(
+                                        PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                                        )
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.PhotoCamera,
+                                contentDescription = stringResource(R.string.contact_group_photo),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
 
@@ -243,7 +320,7 @@ onBack: () -> Unit,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     ) {
                         Text(
-                            text = groupTitle,
+                            text = groupTitleDisplay,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
@@ -276,7 +353,17 @@ onBack: () -> Unit,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerInput(number) {
+                                    detectTapGestures(onLongPress = { copyNumber(address) })
+                                }
+                                .semantics {
+                                    onLongClick(label = context.getString(R.string.icon_copy)) {
+                                        copyNumber(address)
+                                        true
+                                    }
+                                }
                         )
                     }
                 }
@@ -343,13 +430,19 @@ onBack: () -> Unit,
             // One card, not two: notifications and blocking are the same block of
             // per-conversation controls, split by a hairline like Google's.
             GroupedRowList(Modifier.padding(horizontal = SettingsLayout.SCREEN_PADDING)) {
-                // One control per chat, not two: this switch is whether the chat
-                // owns a channel, and Android's page for that channel is off,
-                // silent, sound and vibration. A second in-app mute could only
-                // ever disagree with it (#339).
+                // One control per chat (#421): the switch says whether the chat
+                // owns a channel of its own, and the label opens Android's page
+                // for it — off, silent, sound and vibration. The label is inert
+                // while off because there is no channel page to open yet.
                 DetailCardRow(
                     icon = Icons.Rounded.Notifications,
-                    title = stringResource(R.string.contact_notifications),
+                    title = stringResource(R.string.contact_notification_profile),
+                    // The chevron and the hairline before the switch say the row
+                    // also opens something, the way Android Settings marks a row
+                    // that both toggles and drills in (#421). They appear only
+                    // while the channel exists, because only then is there a
+                    // page to open.
+                    drillIn = channelOn,
                     trailing = {
                         Switch(
                             checked = channelOn,
@@ -358,18 +451,13 @@ onBack: () -> Unit,
                                 vm.setConversationCustomChannel(conversationId, it)
                             },
                         )
+                    },
+                    onClick = if (channelOn) {
+                        { vm.openConversationChannelSettings(conversationId) }
+                    } else {
+                        null
                     }
                 )
-                // The way into that channel's settings, not a second copy of the
-                // setting: Android owns the sound from the moment it exists.
-                if (channelOn) {
-                    DetailCardRow(
-                        icon = Icons.Rounded.Tune,
-                        title = stringResource(R.string.contact_customize_notifications),
-                        titleColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { vm.openConversationChannelSettings(conversationId) }
-                    )
-                }
                 DetailCardRow(
                     icon = Icons.Rounded.ChatBubble,
                     title = stringResource(R.string.contact_bubble_conversation),
@@ -549,6 +637,7 @@ internal fun DetailCardRow(
     title: String,
     titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
     iconColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    drillIn: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
@@ -572,6 +661,25 @@ internal fun DetailCardRow(
             color = titleColor,
             modifier = Modifier.weight(1f)
         )
+        if (drillIn) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+        }
         trailing?.invoke()
     }
 }

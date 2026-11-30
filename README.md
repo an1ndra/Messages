@@ -1,7 +1,9 @@
 # Messages
 
-[![VirusTotal](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/main/.github/virustotal.json)](https://github.com/an1ndra/Messages/releases/latest)
+[![VirusTotal](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/virustotal.json)](https://github.com/an1ndra/Messages/releases/latest)
+[![Release](https://img.shields.io/github/v/release/an1ndra/Messages?label=Release&logo=github)](https://github.com/an1ndra/Messages/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/an1ndra/Messages/total?label=Downloads&logo=github)](https://github.com/an1ndra/Messages/releases)
+[![F-Droid](https://img.shields.io/f-droid/v/com.anindra.messages?label=F-Droid&logo=fdroid)](https://f-droid.org/en/packages/com.anindra.messages/)
 [![License](https://img.shields.io/github/license/an1ndra/Messages?label=License)](LICENSE)
 
 Simple, private SMS messaging. Offline-first, no ads, no tracking.
@@ -15,7 +17,8 @@ Built with **Kotlin + Jetpack Compose + Material 3 (M3)**. No internet permissio
 
 ## Features
 
-- **Real SMS + MMS**: Send/receive SMS with multi-SIM support; imports and displays MMS (text + photos) from the system provider
+- **Real SMS + MMS**: Send/receive SMS with multi-SIM support; imports and displays MMS (text, photos and voice notes) from the system provider
+- **Voice Messages**: An empty composer turns the send circle into a record button — hold it to record, slide to cancel, release to send as an MMS; received voice notes play back as a waveform in the bubble
 - **Google Messages UI**: Material 3 design, dark/light themes, conversation avatars, animated message bubbles
 - **Backup & Restore**: PIN-encrypted backup/restore with a chosen save location (including external SD cards)
 - **Message Management**: Pin, archive, delete, block numbers, trash with 30-day auto-purge

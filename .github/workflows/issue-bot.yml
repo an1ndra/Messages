@@ -1,0 +1,75 @@
+name: Issue bot
+
+# One fixed comment on every new issue: what an MMS report needs, what a bug
+# report needs, and the odds on a feature request. No model, no labels, no
+# state change: the comment states the rules, the maintainer applies them.
+#
+# The text lives in .github/issue-bot/reply.md so the wording can change
+# without touching this workflow. Its first line is the marker that keeps the
+# bot from commenting twice on the same issue.
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to comment on
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-bot-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Post the standard reply
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Issues the maintainer opens are skipped: the reply tells the author what
+    # to attach, which is noise when the author is the person who wrote it.
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.state == 'open' &&
+       github.event.issue.user.login != github.repository_owner &&
+       github.event.issue.user.type != 'Bot')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/issue-bot
+          persist-credentials: false
+
+      - name: Comment once
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: |
+          set -euo pipefail
+          marker='<!-- issue-bot:v1 -->'
+
+          # The marker in the reply and the marker this script looks for are the
+          # same string, so assert they still match instead of copying it twice.
+          first_line=$(head -1 .github/issue-bot/reply.md)
+          if [ "$first_line" != "$marker" ]; then
+            echo "::error::.github/issue-bot/reply.md must start with $marker"
+            exit 1
+          fi
+
+          # A new issue has a handful of comments, so one page of 100 is the
+          # whole thread; a second page cannot exist on an issue this bot sees.
+          existing=$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100" \
+            --jq '[.[] | select(.body | startswith("<!-- issue-bot:v1 -->"))] | length')
+          if [ "$existing" -gt 0 ]; then
+            echo "::notice::#${ISSUE} already carries the standard reply"
+            exit 0
+          fi
+
+          gh issue comment "$ISSUE" --repo "$REPO" \
+            --body-file .github/issue-bot/reply.md
+          echo "::notice::Commented on #${ISSUE}"

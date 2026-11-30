@@ -57,6 +57,31 @@ class NotificationChannelWiringTest {
     }
 
     @Test
+    fun channelsAreSeededWithTheActualSoundNotASystemAlias() {
+        val s = src("sms/SmsSupport.kt")
+        assertTrue(
+            "channels are still seeded with the symbolic system URI",
+            !s.contains("RingtoneManager.getDefaultUri(")
+        )
+        assertTrue(
+            "the actual sound URI is not resolved",
+            s.contains("getActualDefaultRingtoneUri(context")
+        )
+        assertTrue(
+            "a device with no default would seed no sound at all",
+            s.contains("?: resourceUri(context, R.raw.notification_sound)")
+        )
+        assertTrue(
+            "channels already carrying the alias are never migrated",
+            s.contains("isSymbolicSound(existing.sound)")
+        )
+        assertTrue(
+            "the migration does not copy the channel's other settings",
+            s.contains("vibrationPattern = existing.vibrationPattern")
+        )
+    }
+
+    @Test
     fun theAppNoLongerStoresATone() {
         // The tone is the channel's, and the channel belongs to the system. A
         // stored copy is the second source of truth that made the app and
@@ -219,10 +244,24 @@ class NotificationChannelWiringTest {
     @Test
     fun contactDetailsHandsTheSettingToTheSystem() {
         val screen = read("java/com/anindra/messages/ui/ContactDetailsScreen.kt")
-        assertTrue(screen.contains("R.string.contact_notifications"))
-        assertTrue(screen.contains("R.string.contact_customize_notifications"))
+        assertTrue(screen.contains("R.string.contact_notification_profile"))
         assertTrue(screen.contains("setConversationCustomChannel"))
         assertTrue(screen.contains("openConversationChannelSettings"))
+        // One row, not two (#421): the switch creates the chat's channel and
+        // the label opens Android's page for it. "Notifications" read as a master
+        // switch for alerts, which it never was.
+        assertTrue(
+            "the old Notifications switch is back",
+            !screen.contains("R.string.contact_notifications")
+        )
+        val row = screen
+            .substringAfter("title = stringResource(R.string.contact_notification_profile)")
+            .substringBefore("Icons.Rounded.ChatBubble")
+        assertTrue("the merged row lost its switch", row.contains("Switch("))
+        assertTrue(
+            "the label must only open Android's page once the chat has a channel",
+            row.contains("onClick = if (channelOn)")
+        )
         // One control per chat: the app keeps no mute of its own, so the second
         // switch and its stored flag are gone (#339 follow-up).
         assertTrue(
@@ -294,8 +333,7 @@ class NotificationChannelWiringTest {
             "notification_channel_group_title",
             "notification_channel_unknown_title",
             "notification_channel_convo_desc",
-            "contact_notifications",
-            "contact_customize_notifications",
+            "contact_notification_profile",
             "settings_notif_manage_channels",
             "settings_notif_manage_channels_subtitle"
         )

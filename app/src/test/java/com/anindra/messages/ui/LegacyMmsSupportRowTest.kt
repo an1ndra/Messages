@@ -1,5 +1,6 @@
 package com.anindra.messages.ui
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -37,9 +38,18 @@ class LegacyMmsSupportRowTest {
             "legacy UI: mms_check_title row is missing from the Support card",
             card14.contains("R.string.mms_check_title")
         )
-        assertTrue(
-            "legacy UI: mms_check_subtitle row is missing from the Support card",
+        assertFalse(
+            "legacy UI: MMS support must not show the carrier-check description",
             card14.contains("R.string.mms_check_subtitle")
+        )
+    }
+
+    @Test
+    fun theRedesignedAdvancedScreenHasNoMmsSupportSubtitle() {
+        val advanced = File(main, "java/com/anindra/messages/ui/AdvancedSettingsScreen.kt").readText()
+        assertFalse(
+            "the MMS support row must not show the carrier-check description",
+            advanced.contains("R.string.mms_check_subtitle")
         )
     }
 

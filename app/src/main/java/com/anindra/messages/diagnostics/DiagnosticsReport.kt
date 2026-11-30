@@ -30,6 +30,7 @@ import com.anindra.messages.data.TransferEntry
 import com.anindra.messages.data.TransferLog
 import com.anindra.messages.data.TransferLogStore
 import com.anindra.messages.data.TransferOperation
+import com.anindra.messages.ui.BackToTop
 import com.anindra.messages.ui.DateStyle
 import com.anindra.messages.ui.formatDate
 import com.anindra.messages.ui.theme.A11yOptions
@@ -48,6 +49,27 @@ data class PermissionState(
 )
 
 /**
+ * The voice-note facts a text dump can assert: what the recorder produces, how
+ * long the carrier lets it run, and how large the newest note actually was.
+ */
+data class VoiceNoteDetails(
+    val mime: String = "",
+    val maxSeconds: Int = 0,
+    val carrierCapBytes: Int = 0,
+    val lastBytes: Long = 0,
+    val lastUri: String = ""
+) {
+    fun summary(): String =
+        if (mime.isBlank()) "unavailable"
+        else "$mime, up to ${maxSeconds}s (carrier cap ${carrierCapBytes}B)"
+
+    fun lastLine(): String = when {
+        lastBytes > 0 -> "$lastBytes B ${lastUri.takeIf { it.isNotBlank() }?.let { "($it)" } ?: ""}".trim()
+        else -> "none"
+    }
+}
+
+/**
  * Imported versus provider MMS shape, for reports like "only one picture of
  * four showed" (#398).
  *
@@ -62,11 +84,20 @@ data class MmsDetails(
     val maxParts: Int = 0,
     val providerId: Long = 0,
     val scanned: Int = 0,
-    val parts: List<String> = emptyList()
+    val parts: List<String> = emptyList(),
+    /**
+     * Group conversations and the provider thread the newest one is filed under
+     * (#448). Read from the conversation tables and the column the import
+     * writes, so a script can assert that a group MMS was recognised as a group
+     * from a `uiautomator` dump instead of a screenshot.
+     */
+    val groups: String = ""
 ) {
     fun storeLine(): String =
         "$rows row(s), $multiPart from multi-part MMS" +
             if (maxParts > 1) " (max $maxParts row(s))" else ""
+
+    fun groupLine(): String = groups.ifBlank { "none" }
 
     fun providerLines(): List<String> = when {
         providerId > 0 -> listOf("Provider MMS: newest multi-part #$providerId, ${parts.size} part(s)") +
@@ -109,7 +140,18 @@ data class AppDetails(
     val resolvedStartChat: String = "",
     /** The silhouette ink an avatar resolves to under the current scheme. */
     val resolvedAvatarInk: String = "",
+    /** The edge the back-to-top shortcut animates in from, as the button declares it. */
+    val backToTopEntry: String = "",
     val notificationsEnabled: Boolean,
+    /**
+     * What the voice-note recorder writes and how long it may run.
+     *
+     * Read from the same policy the recorder enforces and the same carrier cap
+     * the send path checks, so the report cannot claim a limit that is not the
+     * one in force. The size of the newest note is included because a recording
+     * has no text a UI dump could show.
+     */
+    val voiceNote: VoiceNoteDetails = VoiceNoteDetails(),
     val fontFamily: String = "",
     val sendSound: Boolean = false,
     val receiveSound: Boolean = false,
@@ -146,6 +188,8 @@ data class AppDetails(
     val bubblesEnabled: Boolean = false,
     val bubbleChannels: List<String> = emptyList(),
     val bubbleShortcuts: List<String> = emptyList(),
+    /** What each published shortcut draws, so a contact edit is readable as text. */
+    val bubbleIcons: List<String> = emptyList(),
     val keyguardLocked: Boolean = false,
     val wakeEligible: Boolean = false
 )
@@ -298,6 +342,9 @@ object DiagnosticsReport {
             appendLine("Calendar sample: ${data.appDetails.calendarSample}")
             appendLine("Resolved page colour: ${data.appDetails.resolvedBackground}")
             appendLine("Resolved Start chat colours: ${data.appDetails.resolvedStartChat}")
+            if (data.appDetails.backToTopEntry.isNotBlank()) {
+                appendLine("Back-to-top entry: ${data.appDetails.backToTopEntry}")
+            }
             // The rule is the same for every theme, so this line is the same for
             // every theme: it states the rule rather than reporting a per-mode
             // value that would make two identical builds look different.
@@ -313,6 +360,8 @@ object DiagnosticsReport {
             }
             appendLine("Notifications enabled: ${data.appDetails.notificationsEnabled}")
             appendLine("Full-screen intent: ${if (data.appDetails.fullScreenIntentGranted) "granted" else "denied"}")
+            appendLine("Voice note: ${data.appDetails.voiceNote.summary()}")
+            appendLine("Last voice note: ${data.appDetails.voiceNote.lastLine()}")
             appendLine("Channel importance: ${data.appDetails.channelImportanceLabel}")
             if (data.appDetails.channels.isEmpty()) {
                 appendLine("Channels: none created yet")
@@ -330,6 +379,7 @@ object DiagnosticsReport {
                 appendLine("Bubble shortcuts: none published")
             } else {
                 appendLine("Bubble shortcuts: ${data.appDetails.bubbleShortcuts.joinToString()}")
+                appendLine("Bubble icons: ${data.appDetails.bubbleIcons.joinToString()}")
             }
             appendLine("Keyguard locked: ${if (data.appDetails.keyguardLocked) "yes" else "no"}")
             appendLine("Wake screen for new messages: ${if (data.appDetails.wakeEligible) "will wake" else "headsup only"}")
@@ -444,6 +494,7 @@ object DiagnosticsReport {
             appendLine("--- MMS ---")
             appendLine("Imported: ${data.mms.storeLine()}")
             data.mms.providerLines().forEach { appendLine(it) }
+            appendLine("Groups: ${data.mms.groupLine()}")
             appendLine()
             appendLine("--- MMS activity ---")
             if (data.mmsTrace.isEmpty()) {
@@ -488,6 +539,7 @@ object DiagnosticsReport {
         settings: SettingsStore,
         conversationCount: Int,
         messageCount: Int,
+        voiceNote: VoiceNoteDetails = VoiceNoteDetails(),
         mms: MmsDetails = MmsDetails()
     ): String {
         val phoneStateGranted = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
@@ -544,7 +596,7 @@ object DiagnosticsReport {
             DiagnosticsData(
                 device = CrashReporter.deviceInfo(),
                 app = CrashReporter.appInfo(context),
-                appDetails = appDetails(context, settings),
+                appDetails = appDetails(context, settings, voiceNote),
                 deviceExtra = DeviceExtra(
                     release = Build.VERSION.RELEASE ?: "",
                     codename = Build.VERSION.CODENAME ?: "",
@@ -638,7 +690,11 @@ object DiagnosticsReport {
         context.checkSelfPermission(Manifest.permission.USE_FULL_SCREEN_INTENT) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun appDetails(context: Context, settings: SettingsStore): AppDetails {
+    private fun appDetails(
+        context: Context,
+        settings: SettingsStore,
+        voiceNote: VoiceNoteDetails
+    ): AppDetails {
         val defaultSms = try {
             val rm = context.getSystemService(RoleManager::class.java)
             (rm?.isRoleHeld(RoleManager.ROLE_SMS) ?: false) ||
@@ -700,7 +756,9 @@ object DiagnosticsReport {
                     context, settings.themeMode, themeIsDark(settings.themeMode, systemIsDark())
                 )
             ),
+            backToTopEntry = BackToTop.ENTRY_DESCRIPTION,
             notificationsEnabled = settings.notificationsEnabled,
+            voiceNote = voiceNote,
             fontFamily = settings.fontFamily,
             sendSound = settings.sendSoundEnabled,
             receiveSound = settings.receiveSoundEnabled,
@@ -722,6 +780,7 @@ object DiagnosticsReport {
             bubblesEnabled = NotificationHelper.bubblesAllowed(context),
             bubbleChannels = NotificationHelper.bubbleChannels(context),
             bubbleShortcuts = com.anindra.messages.sms.NotificationBubble.publishedShortcutIds(context),
+            bubbleIcons = com.anindra.messages.sms.NotificationBubble.publishedShortcutIcons(context),
             keyguardLocked = context.getSystemService(KeyguardManager::class.java)
                 ?.isKeyguardLocked == true,
             wakeEligible = NotificationHelper.shouldWake(

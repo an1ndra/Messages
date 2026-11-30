@@ -16,8 +16,8 @@ android {
         applicationId = "com.anindra.messages"
         minSdk = 29
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.0.31"
+        versionCode = 37
+        versionName = "1.0.34"
     }
 
     // RELEASE_KEYSTORE lets a throwaway key stand in for a side build without
@@ -75,6 +75,8 @@ dependencies {
     implementation(project(":mms"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.9.1")
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -86,11 +88,13 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.libphone)
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.glance.preview)
     testImplementation("junit:junit:4.13.2")
 
     // Test-only: production still sends through the vendored stack. This is

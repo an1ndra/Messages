@@ -5,8 +5,8 @@
     <string name="lock_title">Authentifiez-vous pour accéder à vos messages</string>
     <string name="lock_unlock_title">Déverrouiller Messages</string>
     <string name="lock_auth_subtitle">Authentifiez-vous pour révéler ces messages</string>
-    <string name="lock_change_app_lock_title">Confirmez pour changer le verrouillage de l\'application</string>
-    <string name="lock_change_app_lock_subtitle">Votre empreinte digitale, visage ou code PIN confirme que c\'est vous</string>
+    <string name="lock_change_app_lock_title">Confirmez pour modifier le verrouillage de l\'application</string>
+    <string name="lock_change_app_lock_subtitle">Votre empreinte, votre visage ou votre code confirme votre identité</string>
     <string name="lock_got_it">Compris</string>
     <string name="lock_not_now">Pas maintenant</string>
     <string name="lock_off">Le verrouillage de l\'application est désactivé</string>
@@ -37,6 +37,10 @@
     <string name="settings_pin_error_mismatch">Les PIN ne correspondent pas</string>
     <string name="convo_moved_to_trash">Conversation déplacée dans la corbeille</string>
     <string name="convo_archived">Conversation archivée</string>
+    <string name="archive_inbound_choice_title">Nouveaux messages dans les discussions archivées</string>
+    <string name="archive_inbound_choice_body">Un nouveau message ramène normalement une discussion archivée dans la boîte de réception. Choisissez ce qui doit se passer désormais. Ce choix est mémorisé.</string>
+    <string name="archive_inbound_choice_inbox">Ramener dans la boîte de réception</string>
+    <string name="archive_inbound_choice_archive">Garder archivée</string>
     <string name="action_undo">Annuler</string>
     <string name="lock_error_no_screen_lock">Le verrouillage de l\'application ne peut pas être utilisé car cet appareil n\'a pas de verrouillage d\'écran (empreinte digitale, visage ou PIN) pour vérifier votre identité.</string>
     <string name="sim_default">Par défaut</string>
@@ -50,11 +54,44 @@
     <string name="notif_title_private">Nouveau message</string>
     <string name="notif_body_private">Vous avez un nouveau message</string>
     <string name="notif_action_delete">Supprimer</string>
+    <string name="notif_action_reply">Répondre</string>
+    <string name="notif_action_mark_read">Marquer comme lu</string>
     <string name="notif_you">Vous</string>
     <string name="notif_photo">Photo</string>
+    <string name="notif_voice">Message vocal</string>
+    <string name="notif_contact">Carte de contact</string>
     <string name="notif_send_fail_private">Échec de l\'envoi du message. Appuyez pour réessayer.</string>
     <string name="notif_send_fail">Échec de l\'envoi du message à %s. Appuyez pour réessayer.</string>
     <string name="notif_not_delivered">Message non remis</string>
+    <string name="two_pane_empty">Choisissez une conversation pour l\'ouvrir ici</string>
+    <string name="suggestion_yes">Oui</string>
+    <string name="suggestion_no">Non</string>
+    <string name="suggestion_sure">Bien sûr.</string>
+    <string name="suggestion_let_me_check">Je vais vérifier.</string>
+    <string name="suggestion_youre_welcome">Je t\'en prie.</string>
+    <string name="suggestion_no_problem">Pas de problème.</string>
+    <string name="suggestion_on_my_way">Je suis sur le chemin.</string>
+    <string name="suggestion_almost_there">J\'y suis presque</string>
+    <string name="suggestion_calling_now">Je t\'appelle tout de suite</string>
+    <string name="suggestion_cant_talk">Je ne peux pas parler pour l\'instant</string>
+    <string name="suggestion_sounds_good">Ça me va</string>
+    <string name="suggestion_cant_make_it">Je ne pourrai pas venir</string>
+    <string name="suggestion_hello">Salut</string>
+    <string name="suggestion_got_it">Compris</string>
+    <string name="notif_nudge_title">En attente de votre réponse</string>
+    <string name="notif_nudge_title_to">Répondre à %1$s ?</string>
+    <string name="notif_nudge_private">Une conversation attend votre réponse</string>
+    <string name="notif_nudge_channel_title">Notifications de rappel</string>
+    <string name="notif_nudge_channel_desc">Rappels concernant un message auquel vous n\'avez pas encore répondu</string>
+    <!-- Scheduled messages (#475) -->
+    <string name="notif_scheduled_title">Messages planifiés</string>
+    <string name="notif_scheduled_to">À %1$s</string>
+    <string name="notif_scheduled_private">En attente d\'envoi</string>
+    <string name="notif_scheduled_send_now">Envoyer maintenant</string>
+    <string name="notif_scheduled_cancel">Annuler</string>
+    <string name="notif_scheduled_channel_title">Messages planifiés</string>
+    <string name="notif_scheduled_channel_desc">Compte à rebours pour les messages en attente d\'envoi</string>
+    <string name="notif_scheduled_minutes">%1$d min</string>
     <!-- Crash reports -->
     <string name="crash_report_title">Rapport d\'incident</string>
     <string name="crash_report_message">L\'application a planté la dernière fois. Le journal est enregistré dans Downloads/Messages — joignez-le à un ticket GitHub pour aider à résoudre le problème.</string>
@@ -64,7 +101,7 @@
     <string name="crash_report_delete">Supprimer</string>
     <string name="crash_report_saved">Enregistré dans Downloads/Messages</string>
     <string name="crash_report_clip_label">Rapport d\'incident de Messages</string>
-    <string name="convo_moved_to_trash_count">%1$d conversations ont été déplacées vers la corbeille</string>
+    <string name="convo_moved_to_trash_count">%1$d conversations déplacées dans la corbeille</string>
     <string name="convo_archived_count">%1$d conversations archivées</string>
     <string name="sheet_multi_select">Sélectionner plus</string>
 </resources>

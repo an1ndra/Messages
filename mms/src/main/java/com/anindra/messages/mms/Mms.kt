@@ -26,6 +26,7 @@ import com.anindra.messages.mms.spi.FitOutcome
 import com.anindra.messages.mms.spi.FitRequest
 import com.anindra.messages.mms.spi.MmsDiagnostics
 import com.anindra.messages.mms.spi.MmsPduCodec
+import com.anindra.messages.mms.spi.SendPduFacts
 import com.anindra.messages.mms.spi.TransportListener
 import com.anindra.messages.mms.store.MmsBox
 import com.anindra.messages.mms.store.MmsStore
@@ -49,12 +50,11 @@ class WspMmsCodec(
 }
 
 /**
- * The `From` address for a subscription.
+ * Retained for callers that still pass a sender address.
  *
- * Most carriers fill the sender in from the SIM, in which case the PDU carries
- * the insert-address token and this returns null. Some want the MSISDN written
- * out, and a subscription whose number cannot be read falls back to the token
- * rather than sending an empty address.
+ * Outgoing submissions always carry the insert-address token: the handset and
+ * MMSC fill From from the SIM. A submission that names a line itself can be
+ * rejected when that spelling differs from the one the carrier sees.
  */
 fun interface SendAddressSource {
     fun addressOf(subscriptionId: Int): String?
@@ -139,8 +139,8 @@ data class SendReqRequest(
 /** Why a SendReq could not be built, which is not the same as a failed send. */
 sealed interface SendReqOutcome {
     data class Built(val pdu: Pdu) : SendReqOutcome
-    data object NoRecipients : SendReqOutcome
-    data object GroupMmsUnsupported : SendReqOutcome
+    object NoRecipients : SendReqOutcome
+    object GroupMmsUnsupported : SendReqOutcome
 
     /**
      * Nothing in the body can be laid out.
@@ -150,7 +150,7 @@ sealed interface SendReqOutcome {
      * reference. Emitting a slideshow with nothing in it renders as an empty
      * message on the receiving handset, which is worse than saying so here.
      */
-    data object NoPresentation : SendReqOutcome
+    object NoPresentation : SendReqOutcome
 }
 
 /**
@@ -192,7 +192,12 @@ object SendReqBuilder {
         if (recipients.size > 1 && !request.profile.groupMmsEnabled()) {
             return SendReqOutcome.GroupMmsUnsupported
         }
-        if (request.attachments.isEmpty()) return SendReqOutcome.NoPresentation
+        // A text-only MMS is how a group text leaves as one message (#448); the
+        // caption becomes the slide's text part. Nothing to lay out at all is
+        // still refused, because an empty PDU renders as an empty message.
+        if (request.attachments.isEmpty() && request.caption.isBlank()) {
+            return SendReqOutcome.NoPresentation
+        }
 
         val body = PduBody()
         request.attachments.forEachIndexed { index, attachment ->
@@ -201,18 +206,15 @@ object SendReqBuilder {
             // picture, so a handset shows it with the picture it describes.
             if (index == 0 && request.caption.isNotBlank()) body.add(textPart(request.caption))
         }
+        if (request.attachments.isEmpty()) body.add(textPart(request.caption))
         val smil = SmilBuilder.build(body) ?: return SendReqOutcome.NoPresentation
         body.addAt(SMIL_PART_INDEX, smilPart(SmilSerializer.serialize(smil)))
 
         val pdu = Pdu(MessageType.SEND_REQ)
         pdu.headers.setContentType(MULTIPART_CONTENT_TYPE)
-        pdu.from = sender.addressOf(request.subscriptionId)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { EncodedStringValue(CharacterSets.UTF_8, it) }
-            ?: EncodedStringValue.insertAddressToken()
+        pdu.from = EncodedStringValue.insertAddressToken()
         recipients.forEach { pdu.headers.addEncoded(HeaderField.TO, EncodedStringValue(CharacterSets.UTF_8, it)) }
         pdu.headers.setLong(HeaderField.DATE, nowSeconds)
-        pdu.headers.setLong(HeaderField.MESSAGE_SIZE, body.totalDataBytes())
         pdu.headers.setMessageClassOctet(request.headers.messageClass)
         pdu.headers.setLong(HeaderField.EXPIRY, request.headers.expirySeconds)
         pdu.headers.setOctet(HeaderField.PRIORITY, request.headers.priority)
@@ -260,6 +262,7 @@ object SendReqBuilder {
         // so every attachment needs one of its own (#364).
         name = if (index == 0) base else "$base${index + 1}"
         contentId = "<$name>"
+        contentLocation = name
         data = attachment.bytes
     }
 
@@ -267,6 +270,7 @@ object SendReqBuilder {
         contentType = TEXT_CONTENT_TYPE
         name = TEXT_PART_NAME
         contentId = "<$name>"
+        contentLocation = name
         charset = CharacterSets.UTF_8
         data = caption.toByteArray(Charsets.UTF_8)
     }
@@ -275,6 +279,7 @@ object SendReqBuilder {
         contentType = PduPart.APP_SMIL
         name = PduPart.DEFAULT_SMIL_NAME
         contentId = "<${PduPart.DEFAULT_SMIL_NAME}>"
+        contentLocation = PduPart.DEFAULT_SMIL_NAME
         this.data = data
     }
 
@@ -286,6 +291,7 @@ object SendReqBuilder {
      * generic placeholder.
      */
     private fun mediaPartName(contentType: String): String = when {
+        contentType == ContentTypes.VCARD -> "contact.vcf"
         ContentTypes.isImage(contentType) -> "image"
         ContentTypes.isVideo(contentType) -> "video"
         ContentTypes.isAudio(contentType) -> "audio"
@@ -472,6 +478,7 @@ class Mms(
             return SendOutcome.Rejected(SendRejection.NOT_COMPOSABLE)
         }
         diagnostics.sendBuilt(bytes.size, pdu.to.size)
+        diagnostics.sendPdu(SendPduFacts.of(pdu, bytes.size))
         if (bytes.size.toLong() > profile.maxMessageSize().toLong()) {
             store.delete(outbox)
             return SendOutcome.Rejected(SendRejection.TOO_LARGE)
@@ -657,7 +664,9 @@ class Mms(
      * different message than the one the user staged.
      */
     private fun fitAll(message: OutgoingMessage, profile: CarrierProfile): FitAllOutcome {
-        if (message.attachments.isEmpty()) return FitAllOutcome.Unreadable
+        // A text-only message has nothing to fit; the caption is still built
+        // into the presentation by SendReqBuilder (#448).
+        if (message.attachments.isEmpty()) return FitAllOutcome.Fitted(emptyList())
         val budget = BudgetPolicy.perAttachmentBudget(
             carrierMaxMessageSize = profile.maxMessageSize(),
             captionBytes = message.caption.toByteArray(Charsets.UTF_8).size,
@@ -704,8 +713,8 @@ class Mms(
 
     private sealed interface FitAllOutcome {
         data class Fitted(val attachments: List<FittedAttachment>) : FitAllOutcome
-        data object Unreadable : FitAllOutcome
-        data object TooLarge : FitAllOutcome
+        object Unreadable : FitAllOutcome
+        object TooLarge : FitAllOutcome
     }
 
     private fun sendHeadersFor(subscriptionId: Int): SendHeaderPolicy = SendHeaderPolicy.withCarrierConfig(

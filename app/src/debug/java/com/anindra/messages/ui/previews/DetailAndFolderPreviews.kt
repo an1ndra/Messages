@@ -18,8 +18,11 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.crash.CrashReportDialog
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.diagnostics.DiagnosticsDialog
+import com.anindra.messages.ui.ArchiveInboundChoiceDialog
 import com.anindra.messages.ui.AutoDeleteDurationAction
+import com.anindra.messages.data.BlockedNumber
 import com.anindra.messages.ui.BlockedKeywordsDialog
+import com.anindra.messages.ui.BlockedNumbersDialog
 import com.anindra.messages.ui.CalendarPickerDialog
 import com.anindra.messages.ui.DetailActionButton
 import com.anindra.messages.ui.DetailCardRow
@@ -134,6 +137,21 @@ private fun BlockedKeywordsDialogPreview() {
 }
 
 @PreviewLightDark
+@Preview(name = "Blocked numbers dialog", showBackground = true, widthDp = 380)
+@Composable
+private fun BlockedNumbersDialogPreview() {
+    Stage {
+        BlockedNumbersDialog(
+            blockedNumbers = (1..12).map { i ->
+                BlockedNumber(id = i.toLong(), number = "+1555123%04d".format(i))
+            },
+            onUnblock = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@PreviewLightDark
 @Preview(name = "Permanent delete confirmation", showBackground = true, widthDp = 380)
 @Composable
 private fun PermanentDeleteConfirmDialogPreview() {
@@ -145,6 +163,13 @@ private fun PermanentDeleteConfirmDialogPreview() {
 @Composable
 private fun CrashReportDialogPreview() {
     Stage { CrashReportDialog(reportCount = 3, onExportZip = {}, onCopy = {}, onDelete = {}) }
+}
+
+@PreviewLightDark
+@Preview(name = "Archive inbound choice", showBackground = true, widthDp = 380)
+@Composable
+private fun ArchiveInboundChoiceDialogPreview() {
+    Stage { ArchiveInboundChoiceDialog(onBringToInbox = {}, onKeepArchived = {}) }
 }
 
 @PreviewLightDark

@@ -5,7 +5,6 @@
     <string name="conversations_allow_access">Zugang erlauben</string>
     <string name="conversations_open_settings">App-Einstellungen öffnen</string>
     <string name="conversations_press_back_exit">Noch einmal Zurück drücken zum Beenden</string>
-
     <!-- New chat -->
     <string name="new_chat_title">Neue Unterhaltung</string>
     <string name="new_chat_hint">Name oder Telefonnummer eingeben</string>
@@ -14,6 +13,7 @@
     <string name="text_placeholder">Textnachricht</string>
     <string name="conversations_archived">Archiviert</string>
     <string name="conversations_spam_blocked">Spam und blockiert</string>
+    <string name="conversations_back_to_top">Zum Seitenanfang</string>
     <string name="conversations_spam_blocked_empty">Keine Spam- oder blockierten Unterhaltungen</string>
     <string name="spam_tab_conversations">Unterhaltungen</string>
     <string name="spam_tab_messages">Nachrichten</string>
@@ -23,7 +23,6 @@
     <string name="conversations_me">Ich</string>
     <string name="conversations_allow_sms_access">SMS-Zugang erlauben</string>
     <string name="conversations_sms_permission">Messages benötigt Berechtigung, um Ihre SMS zu lesen, damit Ihre Unterhaltungen hier erscheinen.</string>
-
     <string name="convo_close_search">Suche schließen</string>
     <string name="convo_back_to_inbox">Zurück zum Posteingang</string>
     <string name="spam_empty">Leeren</string>
@@ -40,9 +39,28 @@
     <string name="search_scope_unread">Ungelesen</string>
     <string name="search_scope_starred">Markiert</string>
     <string name="starred_empty">Noch keine markierten Nachrichten</string>
-    <string name="starred_empty_hint">Nachricht lange drücken und auf den Stern tippen</string>
+    <string name="starred_empty_hint">Drücke eine Nachricht lange und tippe auf den Stern um sie hier zu behalten</string>
     <string name="search_scope_unread_empty">Keine ungelesenen Unterhaltungen</string>
     <string name="search_scope_contacts">Kontakte</string>
     <string name="search_scope_messages">Nachrichten</string>
     <string name="search_scope_no_results">Keine Treffer</string>
+    <string name="search_filter_from">Ab %s</string>
+    <string name="search_filter_attachments">Mit Anhang</string>
+    <string name="search_filter_before">Vor %s</string>
+    <string name="search_filter_after">Nach %s</string>
+    <string name="inbox_category_all">Alle</string>
+    <string name="inbox_category_personal">Persönliches</string>
+    <string name="inbox_category_transactions">Transaktionen</string>
+    <string name="inbox_category_otp">OTP</string>
+    <string name="inbox_category_spam">Spam</string>
+    <string name="settings_inbox_rules_title">Kategorien &amp; Regeln</string>
+    <string name="settings_inbox_rules_subtitle">Sende ein Wort oder einen Absender an einen Tab</string>
+    <string name="settings_inbox_rules_footer">Regeln werden vor den eigenen Vermutungen der App geprüft. Speichern oder Löschen einer Regel ordnet passende Chats sofort neu zu.</string>
+    <string name="inbox_rules_add">Regel hinzufügen</string>
+    <string name="inbox_rules_kind_keyword">Suchbegriff</string>
+    <string name="inbox_rules_kind_sender">Absender</string>
+    <string name="inbox_rules_empty">Noch keine Regeln</string>
+    <string name="inbox_rules_pattern_hint">Wort oder Absender</string>
+    <string name="settings_inbox_categories_title">Kategorien anzeigen</string>
+    <string name="settings_inbox_categories_subtitle">Kategorie-Tabs auf dem Hauptbildschirm</string>
 </resources>

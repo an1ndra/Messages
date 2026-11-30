@@ -41,6 +41,10 @@
     <string name="settings_pin_error_mismatch">PINs do not match</string>
     <string name="convo_moved_to_trash">Conversation moved to trash</string>
     <string name="convo_archived">Conversation archived</string>
+    <string name="archive_inbound_choice_title">New messages in archived chats</string>
+    <string name="archive_inbound_choice_body">A new message normally brings an archived chat back to Inbox. Choose what should happen from now on. This choice is remembered.</string>
+    <string name="archive_inbound_choice_inbox">Bring to Inbox</string>
+    <string name="archive_inbound_choice_archive">Keep archived</string>
     <string name="action_undo">Undo</string>
     <string name="lock_error_no_screen_lock">App lock cannot be used because this device has no screen lock (fingerprint, face, or PIN) to verify it is you.</string>
     <string name="sim_default">Default</string>
@@ -54,11 +58,45 @@
     <string name="notif_title_private">New message</string>
     <string name="notif_body_private">You have a new message</string>
     <string name="notif_action_delete">Delete</string>
+    <string name="notif_action_reply">Reply</string>
+    <string name="notif_action_mark_read">Mark as read</string>
     <string name="notif_you">You</string>
     <string name="notif_photo">Photo</string>
+    <string name="notif_voice">Voice message</string>
+    <string name="notif_contact">Contact card</string>
     <string name="notif_send_fail_private">Couldn\'t send message. Tap to retry.</string>
     <string name="notif_send_fail">Couldn\'t send message to %s. Tap to retry.</string>
     <string name="notif_not_delivered">Message not delivered</string>
+    <string name="two_pane_empty">Choose a conversation to open it here</string>
+    <string name="suggestion_yes">Yes</string>
+    <string name="suggestion_no">No</string>
+    <string name="suggestion_sure">Sure</string>
+    <string name="suggestion_let_me_check">Let me check</string>
+    <string name="suggestion_youre_welcome">You\'re welcome</string>
+    <string name="suggestion_no_problem">No problem</string>
+    <string name="suggestion_on_my_way">On my way</string>
+    <string name="suggestion_almost_there">Almost there</string>
+    <string name="suggestion_calling_now">Calling now</string>
+    <string name="suggestion_cant_talk">Can\'t talk now</string>
+    <string name="suggestion_sounds_good">Sounds good</string>
+    <string name="suggestion_cant_make_it">Can\'t make it</string>
+    <string name="suggestion_hello">Hey</string>
+    <string name="suggestion_got_it">Got it</string>
+    <string name="notif_nudge_title">Waiting for your reply</string>
+    <string name="notif_nudge_title_to">Reply to %1$s?</string>
+    <string name="notif_nudge_private">A conversation is waiting for your reply</string>
+    <string name="notif_nudge_channel_title">Reply nudges</string>
+    <string name="notif_nudge_channel_desc">Reminders about a message you left unanswered</string>
+
+    <!-- Scheduled messages (#475) -->
+    <string name="notif_scheduled_title">Scheduled message</string>
+    <string name="notif_scheduled_to">To %1$s</string>
+    <string name="notif_scheduled_private">Waiting to send</string>
+    <string name="notif_scheduled_send_now">Send now</string>
+    <string name="notif_scheduled_cancel">Cancel</string>
+    <string name="notif_scheduled_channel_title">Scheduled messages</string>
+    <string name="notif_scheduled_channel_desc">Countdown for messages waiting to send</string>
+    <string name="notif_scheduled_minutes">%1$d min</string>
 
     <!-- Crash reports -->
     <string name="crash_report_title">Crash report</string>

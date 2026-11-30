@@ -16,14 +16,52 @@
     <string name="chat_schedule">예약</string>
     <string name="chat_select_date">날짜 선택</string>
     <string name="chat_select_time">시간 선택</string>
+    <string name="chat_media_location">위치</string>
+    <string name="location_use_mine">내 위치 사용</string>
+    <string name="location_hint">위치 링크를 붙여넣거나 장소를 입력하세요</string>
+    <string name="mms_download_title">메시지 다운로드 중</string>
+    <string name="mms_download_text">통신사에서 가져오는 중입니다</string>
+    <string name="chat_media_contact">연락처</string>
+    <string name="chat_media_audio">오디오</string>
     <string name="chat_media_camera">카메라</string>
     <string name="chat_media_gallery">갤러리</string>
+    <string name="chat_location_title">위치 공유</string>
+    <string name="chat_location_body">현재 위치의 Google 지도 링크가 이 채팅으로 전송됩니다.</string>
+    <string name="chat_location_send">보내기</string>
+    <string name="chat_location_unavailable">위치를 가져오지 못했습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="chat_location_permission">위치를 공유하려면 위치 권한이 필요합니다.</string>
+    <string name="chat_contact_unavailable">이 연락처에는 보낼 번호가 없습니다.</string>
+    <string name="chat_camera_unavailable">이 기기에는 사진을 찍을 카메라 앱이 없습니다.</string>
+    <string name="db_newer_title">이 빌드는 메시지보다 오래되었습니다</string>
+    <string name="db_newer_body">메시지는 더 새로운 버전의 Messages에서 마지막으로 열렸습니다(데이터 v%2$d, 이 빌드 v%1$d). 이 빌드에서는 읽을 수 없어 %3$s(으)로 옮겨 두었으며 Messages는 빈 상태로 시작합니다. 되돌리려면 새로운 빌드를 설치하세요.</string>
+    <string name="db_newer_ok">확인</string>
+    <string name="chat_gallery_unavailable">이 기기에는 사진을 선택할 앱이 없습니다.</string>
     <string name="chat_select_all">모두 선택</string>
     <string name="chat_select_text">텍스트 선택</string>
     <string name="chat_save_image">이미지 저장</string>
     <string name="chat_save_images">이미지 저장</string>
+    <string name="chat_save_voice">음성 메시지 저장</string>
     <string name="chat_image_saved">이미지를 Pictures/Messages에 저장했습니다</string>
     <string name="chat_image_save_failed">이미지를 저장할 수 없습니다</string>
+    <string name="chat_save_video">동영상 저장</string>
+    <string name="chat_video_saved">동영상을 Movies/Messages에 저장했습니다</string>
+    <string name="chat_video_save_failed">동영상을 저장할 수 없습니다</string>
+
+    <string name="chat_voice_saved">음성 메시지를 Music/Messages에 저장했습니다</string>
+    <string name="chat_voice_save_failed">음성 메시지를 저장할 수 없습니다</string>
+    <string name="chat_save_contact">연락처 저장</string>
+    <string name="chat_add_to_contacts">연락처에 추가</string>
+    <string name="chat_contact_saved">연락처를 Downloads/Messages에 저장했습니다</string>
+    <string name="chat_contact_save_failed">연락처를 저장하지 못했습니다</string>
+    <string name="chat_mms_disabled">MMS가 꺼져 있어 사진과 음성 메시지를 보낼 수 없습니다</string>
+
+    <string name="chat_voice_slide_cancel">밀어서 취소</string>
+    <string name="chat_voice_release_cancel">놓아서 취소</string>
+    <string name="chat_voice_permission_denied">음성 메시지를 녹음하려면 마이크 접근 권한이 필요합니다</string>
+    <string name="chat_voice_start_failed">녹음을 시작할 수 없습니다</string>
+    <string name="chat_voice_too_short">녹음이 너무 짧습니다. 녹음하려면 마이크를 길게 누르세요.</string>
+    <string name="chat_voice_max_reached">MMS 크기 한도에 도달하여 음성 메시지를 중지했습니다</string>
+    <string name="chat_voice_cancel_recording">녹음 취소</string>
 
     <!-- Status messages -->
     <string name="chat_cant_send">메시지를 보낼 수 없습니다</string>
@@ -34,7 +72,6 @@
     <string name="chat_blocked_send">이 번호는 차단되었습니다. 보내려면 차단 해제하시겠습니까?</string>
     <string name="chat_number_blocked">번호가 차단되었습니다</string>
     <string name="chat_number_unblocked">번호 차단이 해제되었습니다</string>
-    <string name="chat_loading_earlier">이전 메시지 불러오기</string>
     <string name="chat_retry">다시 시도</string>
     <string name="chat_retry_sim">SIM으로 다시 시도</string>
     <string name="chat_sending_via">%s(으)로 보내는 중</string>

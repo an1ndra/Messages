@@ -10,6 +10,7 @@ import com.anindra.messages.mms.pdu.PduComposer
 import com.anindra.messages.mms.spi.BudgetPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -107,10 +108,60 @@ class SendReqBuilderTest {
     }
 
     @Test
+    fun aContactCardIsAVCardPartNamedWithItsExtension() {
+        // The receiving phone turns a text/x-vcard part into a contact. Named
+        // without the .vcf extension the part arrives as a nameless file.
+        val outcome = SendReqBuilder.build(
+            request(caption = "").copy(
+                attachments = listOf(FittedAttachment("text/x-vcard", ByteArray(64)))
+            ),
+            noSender,
+            now,
+        )
+        assertTrue("expected a built PDU, got $outcome", outcome is SendReqOutcome.Built)
+        val part = (outcome as SendReqOutcome.Built).pdu.body!!.partAt(1)!!
+        assertEquals(ContentTypes.VCARD, ContentTypes.normalize(part.contentType!!))
+        assertEquals("contact.vcf", part.name)
+    }
+
+    @Test
     fun aMessageWithoutACaptionHasNoTextPart() {
         val body = built(caption = "   ").body!!
         assertEquals(SendReqBuilder.partCount("   "), body.size)
         assertEquals(null, body.text)
+    }
+
+    @Test
+    fun aTextOnlyGroupMessageStillBuildsItsPresentation() {
+        // A group text leaves as one MMS with no attachment (#448); it is a text
+        // part and a SMIL slide, addressed to everyone.
+        val outcome = SendReqBuilder.build(request().copy(attachments = emptyList()), noSender, now)
+        assertTrue("expected a built PDU, got $outcome", outcome is SendReqOutcome.Built)
+        val pdu = (outcome as SendReqOutcome.Built).pdu
+        val body = pdu.body!!
+        assertEquals(2, body.size)
+        assertTrue("the SMIL must still lead", body.partAt(0)!!.isSmil)
+        assertEquals("hello", body.textContent())
+        assertEquals(listOf("+15551230000", "+15559998888"), pdu.to.map { it.text })
+    }
+
+    @Test
+    fun aTextOnlyMessageWithNothingToLayOutIsStillRefused() {
+        val outcome = SendReqBuilder.build(
+            request().copy(attachments = emptyList(), caption = "   "), noSender, now,
+        )
+        assertEquals(SendReqOutcome.NoPresentation, outcome)
+    }
+
+    @Test
+    fun aTextOnlyMessageStillObeysTheCarrierGroupCheck() {
+        val outcome = SendReqBuilder.build(
+            request(profile = profileOf(CarrierProfile.KEY_GROUP_MMS_ENABLED to false))
+                .copy(attachments = emptyList()),
+            noSender,
+            now,
+        )
+        assertEquals(SendReqOutcome.GroupMmsUnsupported, outcome)
     }
 
     @Test
@@ -166,7 +217,7 @@ class SendReqBuilderTest {
     }
 
     @Test
-    fun theSizeAndPresentationHeadersComeFromTheRequest() {
+    fun thePresentationHeadersComeFromTheRequestAndNoSizeIsDeclared() {
         val headers = SendHeaderPolicy(
             messageClass = HeaderField.MESSAGE_CLASS_INFORMATIONAL,
             expirySeconds = 3_600L,
@@ -175,7 +226,7 @@ class SendReqBuilderTest {
             readReport = HeaderField.VALUE_NO,
         )
         val pdu = built(headers = headers)
-        assertEquals(pdu.body!!.totalDataBytes(), pdu.messageSize)
+        assertNull("the platform composer never declares X-Mms-Message-Size", pdu.messageSize)
         assertEquals(HeaderField.MESSAGE_CLASS_INFORMATIONAL, pdu.messageClassOctet)
         assertEquals(3_600L, pdu.expirySeconds)
         assertEquals(HeaderField.PRIORITY_HIGH, pdu.headers.octetOrNull(HeaderField.PRIORITY))
@@ -224,10 +275,36 @@ class SendReqBuilderTest {
     }
 
     @Test
-    fun aKnownSenderIsWrittenOutAsTheFromAddress() {
+    fun aKnownSenderStillUsesTheInsertAddressToken() {
         val pdu = built(sender = SendAddressSource { "+15550001111" })
         val parsed = parseOrFail(composed(pdu))
-        assertEquals("+15550001111", parsed.from?.text)
+        assertEquals(EncodedStringValue.insertAddressToken(), parsed.from)
+    }
+
+    @Test
+    fun everyPartCarriesAContentLocation() {
+        val parts = built().body!!.parts()
+        assertEquals(listOf("smil.xml", "image", "text"), parts.map { it.contentLocation })
+    }
+
+    @Test
+    fun theSubmissionFollowsThePlatformHeaderOrder() {
+        assertEquals(
+            listOf(
+                HeaderField.MESSAGE_TYPE,
+                HeaderField.TRANSACTION_ID,
+                HeaderField.MMS_VERSION,
+                HeaderField.DATE,
+                HeaderField.FROM,
+                HeaderField.TO,
+                HeaderField.MESSAGE_CLASS,
+                HeaderField.EXPIRY,
+                HeaderField.PRIORITY,
+                HeaderField.DELIVERY_REPORT,
+                HeaderField.READ_REPORT,
+            ),
+            PduComposer.headerOrder(built()),
+        )
     }
 
     @Test

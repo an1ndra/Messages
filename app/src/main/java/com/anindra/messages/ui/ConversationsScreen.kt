@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +60,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -93,6 +97,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -116,6 +121,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -137,10 +149,12 @@ import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
+import com.anindra.messages.data.InboxCategory
 import com.anindra.messages.data.StarredMessage
 import com.anindra.messages.data.ConversationList
 import com.anindra.messages.data.SwipeAction
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
@@ -152,7 +166,13 @@ fun ConversationsScreen(
     vm: AppViewModel,
     onOpenConversation: (Long, String) -> Unit,
     onNewChat: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    /**
+     * The list is composed behind the chat even while the chat is showing, so
+     * its Back handler would otherwise answer a bubble's Back (and swallow it)
+     * when the chat has handed that decision to the platform (#441).
+     */
+    backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
     val conversations by remember(vm) { vm.conversations }.collectAsState(initial = emptyList())
@@ -175,6 +195,11 @@ fun ConversationsScreen(
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
         }
     }.value
+    // Past a screen or two of rows, a shortcut back to the top earns its place.
+    val backToTop = remember(listState) {
+        derivedStateOf { BackToTop.visible(listState.firstVisibleItemIndex) }
+    }.value
+    val scope = rememberCoroutineScope()
     var surfacedUnread by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
     var userScrolledAway by remember { mutableStateOf(false) }
     var unreadSeeded by remember { mutableStateOf(false) }
@@ -184,7 +209,11 @@ fun ConversationsScreen(
     var showArchived by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    var lastBackExitAt by remember { mutableLongStateOf(0L) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val openConversationFromSearch = remember(focusManager, keyboardController, onOpenConversation) {
+        SearchFocusRelease(focusManager, keyboardController, onOpenConversation)
+    }
     val syncDone by vm.initialSyncDone.collectAsState()
     val syncProgress by vm.initialSyncProgress.collectAsState()
     // live SMS access state (re-checked on resume)
@@ -224,7 +253,16 @@ fun ConversationsScreen(
         mutableStateOf(vm.hasLoadedOnce || vm.settings.firstImportDone)
     }
     // skeleton stays while importing; denied SMS access ends it (panel takes over)
-    val loaded = minSkeletonShown && (syncDone || !readSmsAllowed)
+    // "First import done" is persisted, so an update that re-imports (or a
+    // migration that rewrites threads) still starts with it true: trusting the
+    // flag alone skipped the skeleton and left a blank list on screen while the
+    // work ran. A sync in flight keeps the skeleton and its progress bar.
+    // The list shows the moment there is anything to show. The skeleton is for
+    // an inbox that is still being filled for the first time — not for the
+    // background re-sync every launch runs, which used to hold a full inbox
+    // behind a skeleton for as long as the import took.
+    val loaded = minSkeletonShown &&
+        (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     val sheetConvo = conversations.find { it.id == sheetConvoId }
     // #340: long-press starts a multi-conversation selection so several threads
@@ -270,24 +308,20 @@ fun ConversationsScreen(
             if (scrolling) userScrolledAway = !(index == 0 && offset == 0)
         }
     }
-    BackHandler(enabled = selectionActive) {
+    BackHandler(enabled = backHandled && selectionActive) {
         selectedIds = emptySet()
     }
-    BackHandler(enabled = !selectionActive && searching) {
+    BackHandler(enabled = backHandled && !selectionActive && searching) {
         searching = false
         query = ""
     }
-    BackHandler(enabled = !selectionActive && !searching && showArchived) {
+    BackHandler(enabled = backHandled && !selectionActive && !searching && showArchived) {
         showArchived = false
     }
-    BackHandler(enabled = !selectionActive && !searching && !showArchived) {
-        val now = System.currentTimeMillis()
-        if (now - lastBackExitAt < 2000) {
-            (context as? Activity)?.finish()
-        } else {
-            lastBackExitAt = now
-            Toast.makeText(context, context.getString(R.string.conversations_press_back_exit), Toast.LENGTH_SHORT).show()
-        }
+    // One Back from the inbox closes the app: no "press again to exit", which
+    // only ever made the first press look like it did nothing.
+    BackHandler(enabled = backHandled && !selectionActive && !searching && !showArchived) {
+        (context as? Activity)?.finish()
     }
 
     // #374: one snackbar, LIFO. Queuing showSnackbar per swipe showed the oldest
@@ -367,30 +401,42 @@ fun ConversationsScreen(
     val showArchiving = vm.settings.archivingEnabled
     val unreadAtTop = vm.settings.unreadAtTopEnabled
 
-    val starredHits by remember(query, rowSettings.hideLinks) {
-        vm.starredMessages(query, rowSettings.hideLinks)
+    val resolved = rememberSearchQueryFilters(query, vm.settings.calendarSystem)
+
+    val starredHits by remember(resolved, rowSettings.hideLinks) {
+        vm.starredMessages(resolved.text, rowSettings.hideLinks, resolved.messageFilters)
     }.collectAsState(initial = emptyList())
 
-    val messageMatchIds = rememberMessageMatchIds(vm, query)
+    val messageMatchIds = rememberMessageMatchIds(vm, resolved)
 
     val displayed = rememberSearchResults(
-        conversations, showArchived, query, unreadAtTop, rowSettings.hideLinks, messageMatchIds
+        conversations, showArchived, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds
     )
 
+    // A thread is classified once, when the list first sees it, and stored; the
+    // tab only ever filters what is already there.
+    LaunchedEffect(conversations) { vm.classifyInboxCategories(conversations) }
+    LaunchedEffect(vm.settings.inboxCategoriesEnabled) {
+        if (!vm.settings.inboxCategoriesEnabled) vm.inboxCategory = null
+    }
+    val categorized = vm.inboxCategory?.let { tab -> displayed.filter { it.category == tab.key } }
+        ?: displayed
     // The conversation-list scopes narrow `displayed`; Starred swaps the list
     // for message rows entirely (see the list branch below). Contacts looks at
-    // who the chat is with, Messages at what was said.
+    // who the chat is with, Messages at what was said. A `from:` filter has
+    // already narrowed `displayed` itself, so the scopes only add their own
+    // rule on top of it.
     val scoped = when {
-        !searching -> displayed
+        !searching -> categorized
         searchScope == SearchScope.Unread -> displayed.filter { it.unreadCount > 0 }
         searchScope == SearchScope.Contacts -> displayed.filter {
-            it.name.contains(query, ignoreCase = true) ||
-                it.address.contains(query, ignoreCase = true) ||
-                it.display.contains(query, ignoreCase = true)
+            it.name.contains(resolved.text, ignoreCase = true) ||
+                it.address.contains(resolved.text, ignoreCase = true) ||
+                it.display.contains(resolved.text, ignoreCase = true)
         }
         searchScope == SearchScope.Messages -> displayed.filter {
             val snippet = if (rowSettings.hideLinks) hideUrls(it.snippet) else it.snippet
-            snippet.contains(query, ignoreCase = true) || it.id in messageMatchIds
+            snippet.contains(resolved.text, ignoreCase = true) || it.id in messageMatchIds
         }
         else -> displayed
     }
@@ -405,7 +451,7 @@ fun ConversationsScreen(
         // Seed on the first real emission; the empty one is just the initial query.
         if (displayed.isEmpty()) return@LaunchedEffect
         val prev = surfacedUnread
-        val increased = displayed.firstOrNull { it.unreadCount > (prev[it.id] ?: 0) }
+        val increased = ConversationList.newlyUnread(displayed, prev)
         surfacedUnread = displayed.associate { it.id to it.unreadCount }
         if (unreadSeeded && increased != null && !userScrolledAway) {
             val idx = displayed.indexOfFirst { it.id == increased.id }
@@ -449,6 +495,37 @@ fun ConversationsScreen(
         }
     }
 
+    val revealAtPx = with(LocalDensity.current) { 72.dp.toPx() }
+    // A downward drag the list has nothing left to consume means it is already
+    // at the top: that is the pull that reveals the tabs.
+    val pullToReveal = remember(vm, revealAtPx, vm.settings.inboxCategoriesEnabled) {
+        object : NestedScrollConnection {
+            private var pulled = 0f
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source != NestedScrollSource.UserInput || vm.inboxCategoriesRevealed ||
+                    !vm.settings.inboxCategoriesEnabled
+                ) {
+                    return Offset.Zero
+                }
+                if (available.y <= 0f) {
+                    pulled = 0f
+                    return Offset.Zero
+                }
+                pulled += available.y
+                if (pulled >= revealAtPx) {
+                    pulled = 0f
+                    vm.inboxCategoriesRevealed = true
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -458,7 +535,7 @@ fun ConversationsScreen(
             }
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(pullToReveal)) {
 
             if (selectionActive) {
                 ConversationSelectionBar(
@@ -541,6 +618,28 @@ fun ConversationsScreen(
                 SearchScopeChips(
                     selected = searchScope,
                     onSelect = { searchScope = it }
+                )
+                // What the query was understood to filter by, removable with a
+                // tap; a plain query draws nothing here.
+                SearchFilterChips(resolved) { kind ->
+                    query = resolved.parsed.without(kind)
+                }
+            }
+
+            // Hidden until the list is pulled down: the tabs are a thing you
+            // ask for, and the state lives in the view model, so it survives a
+            // trip to a chat or settings and is gone after a restart.
+            AnimatedVisibility(
+                visible = vm.settings.inboxCategoriesEnabled &&
+                    vm.inboxCategoriesRevealed && !searching && !showArchived
+            ) {
+                InboxCategoryChips(
+                    selected = vm.inboxCategory,
+                    onSelect = { vm.inboxCategory = it },
+                    onDismiss = {
+                        vm.inboxCategory = null
+                        vm.inboxCategoriesRevealed = false
+                    }
                 )
             }
 
@@ -642,7 +741,7 @@ fun ConversationsScreen(
                                 StarredHitRow(
                                     hit = hit,
                                     now = nowTick,
-                                    onClick = { onOpenConversation(hit.conversationId, hit.body) }
+                                    onClick = { openConversationFromSearch(hit.conversationId, hit.body) }
                                 )
                             }
                             item(key = "spacer") { Spacer(Modifier.height(96.dp)) }
@@ -677,10 +776,12 @@ fun ConversationsScreen(
                         }
                     } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                        items(scoped, key = { it.id }) { convo ->
+                        itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->
                             SwipeableConversationItem(
                                 context,
-                                modifier = Modifier.animateItem(
+                                modifier = Modifier
+                                    .spreadRow(index)
+                                    .animateItem(
                                     fadeInSpec = motionTween(
                                         reduceMotion = reduceMotion,
                                         durationMs = Motion.DURATION_SHORT4
@@ -702,7 +803,7 @@ fun ConversationsScreen(
                                     if (selectionActive) {
                                         toggleSelection(convo)
                                     } else {
-                                        onOpenConversation(
+                                        openConversationFromSearch(
                                             convo.id,
                                             if (searching) ConversationList.handoffQuery(convo, query) else ""
                                         )
@@ -721,6 +822,21 @@ fun ConversationsScreen(
                 }
             }
         }
+    }
+
+    // Middle of the bottom edge, over the list: the FAB slot would place it at
+    // the end and pad it, which is not the middle of the screen.
+    AnimatedVisibility(
+        visible = backToTop && !showArchived,
+        enter = BackToTop.enter(reduceMotion),
+        exit = BackToTop.exit(reduceMotion),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = 24.dp)
+    ) {
+        BackToTopFab(onClick = { scope.launch { listState.animateScrollToItem(0) } })
+    }
     }
 
     if (sheetConvo != null) {
@@ -1152,20 +1268,15 @@ internal fun ConversationRow(
         convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
     )
     val hasDraft = convo.draft.isNotBlank()
-    val draftLabel = if (settings.hideLinks) hideUrls(convo.draft) else convo.draft
-    val snippetLabel = if (settings.hideLinks) hideUrls(convo.snippet) else convo.snippet
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
-    val previewLabel = BidiText.isolateNumberRuns(
-        if (hasDraft) {
-            context.getString(R.string.chat_draft_prefix) + draftLabel
-        } else if (!scheduledLabel.isNullOrBlank()) {
-            context.getString(R.string.chat_scheduled_prefix) + scheduledLabel
-        } else if (convo.isMe && snippetLabel.isNotEmpty()) {
-            context.getString(R.string.convo_your_prefix) + snippetLabel
-        } else {
-            snippetLabel
-        }
-    ).text
+    val previewLabel = ConversationPreview.text(
+        convo,
+        settings.hideLinks,
+        scheduledLabel,
+        context.getString(R.string.chat_draft_prefix),
+        context.getString(R.string.chat_scheduled_prefix),
+        context.getString(R.string.convo_your_prefix)
+    )
     val a11yLabel = A11y.describe(
         senderLabel,
         previewLabel,
@@ -1206,7 +1317,10 @@ internal fun ConversationRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PersonAvatar(convo.groupTitle.ifBlank { convo.address })
+            PersonAvatar(
+                convo.groupTitle.ifBlank { convo.address },
+                photoModel = convo.groupAvatar.takeIf { it.isNotBlank() }
+            )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1382,6 +1496,74 @@ internal enum class SearchScope(val labelRes: Int) {
     Messages(R.string.search_scope_messages),
     Unread(R.string.search_scope_unread),
     Starred(R.string.search_scope_starred)
+}
+
+/** The inbox tabs: the same Material 3 filter chips as the search scopes, one
+ *  row, single select, "All" first so nothing is ever hidden by default. */
+@Composable
+internal fun InboxCategoryChips(
+    selected: InboxCategory?,
+    onSelect: (InboxCategory?) -> Unit,
+    onDismiss: () -> Unit = {}
+) {
+    val dismissAtPx = with(LocalDensity.current) { CategoryRowDismiss.THRESHOLD.toPx() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(onDismiss) {
+                var dragged = 0f
+                var dismissed = false
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { dragged = 0f },
+                    onDragCancel = { dragged = 0f }
+                ) { _, dragAmount ->
+                    dragged += dragAmount
+                    if (!dismissed && CategoryRowDismiss.reached(dragged, dismissAtPx)) {
+                        dismissed = true
+                        onDismiss()
+                    }
+                }
+            }
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        InboxCategoryChip(
+            label = stringResource(R.string.inbox_category_all),
+            selected = selected == null,
+            onClick = { onSelect(null) }
+        )
+        InboxCategory.entries.forEach { category ->
+            InboxCategoryChip(
+                label = stringResource(category.labelRes),
+                selected = selected == category,
+                onClick = { onSelect(category) }
+            )
+        }
+    }
+}
+
+internal val InboxCategory.labelRes: Int
+    get() = when (this) {
+        InboxCategory.PERSONAL -> R.string.inbox_category_personal
+        InboxCategory.TRANSACTIONS -> R.string.inbox_category_transactions
+        InboxCategory.OTP -> R.string.inbox_category_otp
+        InboxCategory.SPAM -> R.string.inbox_category_spam
+    }
+
+@Composable
+internal fun InboxCategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = RoundedCornerShape(8.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    )
 }
 
 /** Material 3 filter chips: one row, single select, 32dp tall. */

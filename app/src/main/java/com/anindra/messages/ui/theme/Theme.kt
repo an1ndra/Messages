@@ -168,7 +168,7 @@ internal val AmoledColors = darkColorScheme(
 // ─────────────── High-contrast schemes (accessibility mode) ───────────────
 // Same M3 roles, pushed to pure black/white text-on-background and stronger
 // outlines to meet WCAG AAA contrast in accessibility mode.
-private val LightHighContrastColors = lightColorScheme(
+internal val LightHighContrastColors = lightColorScheme(
     primary = Color(0xFF003C8F),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFBBD3FF),
@@ -206,7 +206,7 @@ private val LightHighContrastColors = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE1E2E8)
 )
 
-private val DarkHighContrastColors = darkColorScheme(
+internal val DarkHighContrastColors = darkColorScheme(
     primary = Color(0xFFD6E3FF),
     onPrimary = Color(0xFF000000),
     primaryContainer = Color(0xFFA8C7FA),
@@ -302,6 +302,21 @@ val ChatMetaWeight: FontWeight = FontWeight.Medium
  * each theme (and each wallpaper palette, under Dynamic) gets a dot that reads.
  */
 val ColorScheme.composerAttachDot: Color get() = primary
+
+/**
+ * The disc under the composer's record button while a note is being recorded.
+ *
+ * Measured off Google Messages' own composer at record time: #DC362E with a
+ * white glyph. It is deliberately not a scheme role like `error` — in a dark M3
+ * scheme `error` is a pale salmon meant for text on a dark surface, and a salmon
+ * disc with dark ink reads as a disabled button rather than a live microphone.
+ * The tone is the same in both schemes, as it is in GM: recording is not a
+ * surface, it is a state, and it must look identical against a black or a white
+ * page.
+ */
+private val RecordRed = Color(0xFFDC362E)
+val ColorScheme.recordActive: Color get() = RecordRed
+val ColorScheme.onRecordActive: Color get() = Color.White
 
 /**
  * Whether a theme mode renders as a dark scheme.

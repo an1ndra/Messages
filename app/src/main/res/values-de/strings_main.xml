@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Messages</string>
-
     <!-- App lock & permissions -->
     <string name="lock_title">Authentifizieren, um auf Ihre Nachrichten zuzugreifen</string>
     <string name="lock_unlock_title">Messages entsperren</string>
@@ -14,16 +13,13 @@
     <string name="lock_setup_needed">Richten Sie zuerst einen Bildschirmsperre (Fingerabdruck, Gesicht oder PIN) auf Ihrem Gerät ein</string>
     <string name="lock_turn_on">Bildschirmsperre einrichten</string>
     <string name="lock_turn_on_hint">Richten Sie eine ein, um die App-Sperre wieder zu aktivieren.</string>
-
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Als Standard-SMS-App festlegen?</string>
     <string name="default_sms_message">Um Nachrichten zu senden und zu empfangen, muss Messages Ihre Standard-SMS-App sein.</string>
     <string name="default_sms_set">Als Standard festlegen</string>
     <string name="default_sms_not_now">Nicht jetzt</string>
-
     <!-- Notifications -->
     <string name="notifications_disabled">Benachrichtigungen deaktiviert — Sie werden nicht über neue Nachrichten informiert</string>
-
     <string name="messages_footer">Messages 1.0 - Offline-SMS</string>
     <string name="settings_light_mode">Hell</string>
     <string name="settings_dark_mode">Dunkel</string>
@@ -41,6 +37,10 @@
     <string name="settings_pin_error_mismatch">PINs stimmen nicht überein</string>
     <string name="convo_moved_to_trash">Unterhaltung in Papierkorb verschoben</string>
     <string name="convo_archived">Unterhaltung archiviert</string>
+    <string name="archive_inbound_choice_title">Neue Nachrichten in archivierten Chats</string>
+    <string name="archive_inbound_choice_body">Eine neue Nachricht bringt einen archivierten Chat normalerweise zurück in den Posteingang. Wähle, was ab jetzt passieren soll. Diese Auswahl wird gespeichert.</string>
+    <string name="archive_inbound_choice_inbox">Zum Posteingang</string>
+    <string name="archive_inbound_choice_archive">Archiviert lassen</string>
     <string name="action_undo">Rückgängig</string>
     <string name="lock_error_no_screen_lock">Die App-Sperre kann nicht verwendet werden, da dieses Gerät über keine Bildschirmsperre (Fingerabdruck, Gesicht oder PIN) verfügt, um Ihre Identität zu überprüfen.</string>
     <string name="sim_default">Standard</string>
@@ -54,12 +54,44 @@
     <string name="notif_title_private">Neue Nachricht</string>
     <string name="notif_body_private">Sie haben eine neue Nachricht</string>
     <string name="notif_action_delete">Löschen</string>
+    <string name="notif_action_reply">Antworten</string>
+    <string name="notif_action_mark_read">Als gelesen markieren</string>
     <string name="notif_you">Sie</string>
     <string name="notif_photo">Foto</string>
+    <string name="notif_voice">Sprachnachricht</string>
+    <string name="notif_contact">Kontaktkarte</string>
     <string name="notif_send_fail_private">Nachricht konnte nicht gesendet werden. Tippen zum wiederholen.</string>
     <string name="notif_send_fail">Nachricht an %s konnte nicht gesendet werden. Tippen zum wiederholen.</string>
     <string name="notif_not_delivered">Nachricht nicht zugestellt</string>
-
+    <string name="two_pane_empty">Wähle eine Konversation um sie hier zu öffnen</string>
+    <string name="suggestion_yes">Ja</string>
+    <string name="suggestion_no">Nein</string>
+    <string name="suggestion_sure">Sicher</string>
+    <string name="suggestion_let_me_check">Lass mich überprüfen</string>
+    <string name="suggestion_youre_welcome">Gern geschehen</string>
+    <string name="suggestion_no_problem">Kein Problem</string>
+    <string name="suggestion_on_my_way">Auf den Weg</string>
+    <string name="suggestion_almost_there">Fast da</string>
+    <string name="suggestion_calling_now">Gerade am Telefonieren</string>
+    <string name="suggestion_cant_talk">Kann jetzt nicht sprechen</string>
+    <string name="suggestion_sounds_good">Klingt gut</string>
+    <string name="suggestion_cant_make_it">Schaffe es nicht</string>
+    <string name="suggestion_hello">Hallo</string>
+    <string name="suggestion_got_it">Verstanden</string>
+    <string name="notif_nudge_title">Warte auf deine Antwort</string>
+    <string name="notif_nudge_title_to">%1$s antworten?</string>
+    <string name="notif_nudge_private">Eine Konversation wartet auf Ihre Antwort</string>
+    <string name="notif_nudge_channel_title">Antwortstupps</string>
+    <string name="notif_nudge_channel_desc">Erinnerungen an eine unbeantwortete Nachricht</string>
+    <!-- Scheduled messages (#475) -->
+    <string name="notif_scheduled_title">Geplante Nachricht</string>
+    <string name="notif_scheduled_to">An %1$s</string>
+    <string name="notif_scheduled_private">Auf Senden warten</string>
+    <string name="notif_scheduled_send_now">Jetzt senden</string>
+    <string name="notif_scheduled_cancel">Abbrechen</string>
+    <string name="notif_scheduled_channel_title">Geplante Nachrichten</string>
+    <string name="notif_scheduled_channel_desc">Countdown für Nachrichten, die auf das Senden warten</string>
+    <string name="notif_scheduled_minutes">%1$d Min.</string>
     <!-- Crash reports -->
     <string name="crash_report_title">Absturzbericht</string>
     <string name="crash_report_message">Die App ist beim letzten Mal abgestürzt. Das Protokoll wurde in Downloads/Messages gespeichert – hängen Sie es an ein GitHub-Issue an, um bei der Behebung zu helfen.</string>

@@ -16,15 +16,51 @@
     <string name="chat_schedule">Planen</string>
     <string name="chat_select_date">Datum auswählen</string>
     <string name="chat_select_time">Zeit auswählen</string>
+    <string name="chat_media_location">Standort</string>
+    <string name="location_use_mine">Meinen Standort verwenden</string>
+    <string name="location_hint">Standortlink einfügen oder Ort eingeben</string>
+    <string name="mms_download_title">Nachricht wird heruntergeladen</string>
+    <string name="mms_download_text">Ihr Mobilfunkanbieter lädt es</string>
+    <string name="chat_media_contact">Kontakt</string>
+    <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Kamera</string>
     <string name="chat_media_gallery">Galerie</string>
+    <string name="chat_location_title">Standort teilen</string>
+    <string name="chat_location_body">Ein Google-Maps-Link zu Ihrem aktuellen Standort wird an diesen Chat gesendet.</string>
+    <string name="chat_location_send">Senden</string>
+    <string name="chat_location_unavailable">ndort konnte nicht abgerufen werden. Versuchen Sie es in einem Moment erneut.</string>
+    <string name="chat_location_permission">Standortberechtigung wird benötigt, um dort zu teilen, wo Sie sind.</string>
+    <string name="chat_contact_unavailable">Dieser Kontakt hat keine Nummer zum Senden.</string>
+    <string name="chat_camera_unavailable">Keine Kamera-App auf diesem Gerät um ein Foto zu machen.</string>
+    <string name="db_newer_title">Dieser Build ist älter als Ihre Nachrichten</string>
+    <string name="db_newer_body">Ihre Nachrichten wurden zuletzt durch eine neuere Version von Messages geöffnet (Daten v%2$d, Build v%1$d). Dieser Build kann sie nicht lesen, deshalb wurden sie beiseite gelegt, da %3$s und Nachrichten leer sind. Installieren Sie den neueren Build, um sie zurückzuholen.</string>
+    <string name="db_newer_ok">Verstanden</string>
+    <string name="chat_gallery_unavailable">Keine App auf diesem Gerät kann ein Foto auswählen.</string>
     <string name="chat_select_all">Alle auswählen</string>
     <string name="chat_select_text">Text auswählen</string>
     <string name="chat_save_image">Bild speichern</string>
     <string name="chat_save_images">Bilder speichern</string>
+    <string name="chat_save_voice">Sprachnachricht speichern</string>
     <string name="chat_image_saved">Bild in Pictures/Messages gespeichert</string>
     <string name="chat_image_save_failed">Bild konnte nicht gespeichert werden</string>
-
+    <string name="chat_save_video">Video speichern</string>
+    <string name="chat_video_saved">Video in Movies/Messages gespeichert</string>
+    <string name="chat_video_save_failed">Video konnte nicht gespeichert werden</string>
+    <string name="chat_voice_saved">Sprachnachricht in Music/Messages gespeichert</string>
+    <string name="chat_voice_save_failed">Sprachnachricht konnte nicht gespeichert werden</string>
+    <string name="chat_save_contact">Kontakt speichern</string>
+    <string name="chat_add_to_contacts">Zu Kontakten hinzufügen</string>
+    <string name="chat_contact_saved">Kontakt in Downloads/Messages gespeichert</string>
+    <string name="chat_contact_save_failed">Kontakt konnte nicht gespeichert werden</string>
+    <string name="chat_mms_disabled">MMS aus — Bilder und Sprachnachrichten können nicht gesendet werden</string>
+    <!-- Voice messages -->
+    <string name="chat_voice_slide_cancel">Wischen zum Abbrechen</string>
+    <string name="chat_voice_release_cancel">Loslassen zum Abbrechen</string>
+    <string name="chat_voice_permission_denied">Mikrofon-Zugriff wird benötigt, um eine Sprachnachricht aufzunehmen</string>
+    <string name="chat_voice_start_failed">Aufnahme konnte nicht gestartet werden</string>
+    <string name="chat_voice_too_short">Die Aufnahme war zu kurz. Halte das Mikrofon zum Aufnehmen.</string>
+    <string name="chat_voice_max_reached">Sprachnachricht wurde bei der MMS Größenbegrenzung beendet</string>
+    <string name="chat_voice_cancel_recording">Aufnahme abbrechen</string>
     <!-- Status messages -->
     <string name="chat_cant_send">Nachricht kann nicht gesendet werden</string>
     <string name="chat_archived">Unterhaltung archiviert</string>
@@ -34,7 +70,6 @@
     <string name="chat_blocked_send">Diese Nummer ist blockiert. Entsperren zum Senden?</string>
     <string name="chat_number_blocked">Nummer blockiert</string>
     <string name="chat_number_unblocked">Nummer entsperrt</string>
-    <string name="chat_loading_earlier">Ältere Nachrichten laden</string>
     <string name="chat_retry">Erneut versuchen</string>
     <string name="chat_retry_sim">Erneut versuchen mit SIM</string>
     <string name="chat_sending_via">Senden über %s</string>
@@ -49,7 +84,6 @@
     <string name="chat_add_people">Personen hinzufügen</string>
     <string name="chat_reaction_fallback_failed">Die Reaktion konnte nicht an die andere Person gesendet werden</string>
     <string name="chat_locked">Gesperrt</string>
-
     <!-- Copy & links -->
     <string name="chat_copied">Kopiert</string>
     <string name="chat_link_copied">Link kopiert</string>
@@ -59,7 +93,6 @@
     <string name="chat_link_no_dont_show">Diese Warnung nicht wieder anzeigen</string>
     <string name="chat_link_label">Link</string>
     <string name="chat_messages_label">Nachrichten</string>
-
     <!-- General -->
     <string name="chat_close">Schließen</string>
     <string name="chat_open">Öffnen</string>
@@ -81,7 +114,6 @@
     <string name="message_status_delivered">Zugestellt</string>
     <string name="message_status_received">Empfangen</string>
     <string name="message_status_failed">Nicht gesendet</string>
-
     <string name="chat_status_not_sent">Nicht gesendet</string>
     <string name="chat_status_retry">Tippen zum wiederholen</string>
     <string name="chat_draft_prefix">"Entwurf: "</string>
