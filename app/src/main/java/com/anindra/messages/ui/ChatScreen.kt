@@ -2127,7 +2127,15 @@ fun ChatScreen(
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        val sheetReduceMotion = LocalReduceMotion.current
+        val sheetRadius = containerRadius(reduceMotion = sheetReduceMotion)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .clip(RoundedCornerShape(sheetRadius))
+                .containerRise()
+        ) {
             val revealed = remember { mutableStateListOf<Long>() }
             CompositionLocalProvider(LocalDensity provides zoomedDensity) {
             LazyColumn(

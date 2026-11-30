@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -775,10 +776,12 @@ fun ConversationsScreen(
                         }
                     } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                        items(scoped, key = { it.id }) { convo ->
+                        itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->
                             SwipeableConversationItem(
                                 context,
-                                modifier = Modifier.animateItem(
+                                modifier = Modifier
+                                    .spreadRow(index)
+                                    .animateItem(
                                     fadeInSpec = motionTween(
                                         reduceMotion = reduceMotion,
                                         durationMs = Motion.DURATION_SHORT4
