@@ -30,13 +30,6 @@ jobs:
     name: Post the standard reply
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Issues the maintainer opens are skipped: the reply tells the author what
-    # to attach, which is noise when the author is the person who wrote it.
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.issue.state == 'open' &&
-       github.event.issue.user.login != github.repository_owner &&
-       github.event.issue.user.type != 'Bot')
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
