@@ -20,11 +20,10 @@ downloaded), your Android version and phone model, whether you installed from
 F-Droid or GitHub, numbered steps, and what you expected against what happened.
 Screenshots are welcome for anything visual.
 
-**If this is a feature request**, the honest position: this is a personal-use
-app, so there is about a 30% chance I implement it and a 70% chance I close it
-as not planned. If Google Messages already does it, say so, and it goes on the
-parity list instead, because matching Google Messages is the one case where new
-surface gets built.
+**If this is a feature only you need**, the honest position: about a 30% chance
+I implement it and a 70% chance I close it as not planned. If Google Messages
+already does it, say so, and it goes on the parity list instead, because
+matching Google Messages is the one case where new surface gets built.
 
 **In every case**, a report I can act on has what happened, what you expected,
 the steps, and the version.
