@@ -81,7 +81,6 @@ fun AdvancedSettingsScreen(
     var privacyMode by remember(revision) { mutableStateOf(vm.settings.privacyModeEnabled) }
     var appLock by remember(revision) { mutableStateOf(vm.settings.appLockEnabled) }
     var drafts by remember(revision) { mutableStateOf(vm.settings.draftsEnabled) }
-    var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var sendSound by remember(revision) { mutableStateOf(vm.settings.sendSoundEnabled) }
     var receiveSound by remember(revision) { mutableStateOf(vm.settings.receiveSoundEnabled) }
     var actionReply by remember(revision) { mutableStateOf(vm.settings.notifActionReply) }
@@ -296,12 +295,6 @@ fun AdvancedSettingsScreen(
                     subtitle = fontLabel(vm.fontFamily),
                     onClick = { fontDialog = true }
                 )
-                SettingsRow(
-                    title = stringResource(R.string.settings_advanced_emoji_button),
-                    subtitle = stringResource(R.string.settings_advanced_emoji_button_desc),
-                    checked = emojiButton,
-                    onChecked = { emojiButton = it; vm.settings.emojiButtonEnabled = it }
-                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -382,7 +375,7 @@ fun AdvancedSettingsScreen(
         SettingsCard(14) {
                 SettingsRow(
                     title = stringResource(R.string.mms_check_title),
-                    subtitle = stringResource(R.string.mms_check_subtitle),
+                    subtitle = null,
                     onClick = onOpenMmsCheck
                 )
                 // Mirrors the switch in the redesigned screen. Without it here the

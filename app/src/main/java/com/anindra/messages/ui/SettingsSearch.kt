@@ -73,7 +73,8 @@ object SettingsSearch {
             R.string.settings_archiving_title,
             R.string.settings_pinned_title,
             R.string.settings_swipe_actions_title,
-            R.string.settings_unread_top_title)
+            R.string.settings_unread_top_title,
+            R.string.settings_advanced_emoji_button)
         card(Route.SETTINGS, 3,
             R.string.settings_scheduled_manage_title)
         card(Route.SETTINGS, 4,
@@ -111,8 +112,7 @@ object SettingsSearch {
             R.string.settings_notif_action_delete_title,
             R.string.settings_bubble_back_closes_title)
         card(Route.ADVANCED, 11,
-            R.string.settings_font_title,
-            R.string.settings_advanced_emoji_button)
+            R.string.settings_font_title)
         card(Route.ADVANCED, 12,
             R.string.settings_accessibility_title,
             R.string.accessibility_options_title)
@@ -186,6 +186,7 @@ object SettingsSearch {
             R.string.settings_delivery_reports_title,
             R.string.settings_pinch_zoom_title,
             R.string.settings_forwarding_title,
+            R.string.settings_advanced_emoji_button,
             R.string.settings_blocking_title,
             R.string.settings_delayed_title,
             R.string.settings_delay_secs_title)
@@ -196,7 +197,6 @@ object SettingsSearch {
             R.string.keywords_title,
             R.string.settings_notif_title,
             R.string.settings_font_title,
-            R.string.settings_advanced_emoji_button,
             R.string.settings_accessibility_title,
             R.string.accessibility_options_title,
             R.string.settings_retention_title,
