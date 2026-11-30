@@ -1,29 +1,33 @@
 <!-- issue-bot:v1 -->
-Automated reply. A human reads every issue; the rest is standard for this tracker.
+This is an automatic reply. A person reads every issue, and the notes below are
+the same for everyone.
 
-**If this is about MMS, pictures, voice notes or group messages**, I need the MMS
-log, because the failure is invisible from the outside:
+**If something with MMS, pictures, voice notes or group chats is broken**, I need
+the app's own log, because the cause is not visible from outside.
 
-1. Reproduce it in Messages: send or receive the MMS that fails, and let it fail.
-2. Open Settings -> Advanced -> Diagnostics.
+1. Send or receive the message that fails, and let it fail.
+2. Open Settings → Advanced → Diagnostics.
 3. Tap **Copy**, and paste it here inside a code block.
 
-That report carries the `--- MMS ---` and `--- MMS activity ---` sections: the
-MMSC response, the download result and HTTP status, the carrier's limits. The
-trace keeps the last 32 events of the current app session only, so copy it
-straight after reproducing; restarting the app clears it. A screenshot helps me
-see the failure, but text in a picture cannot be searched, so the copy is what
-matters.
+The log shows what your carrier answered, where the download stopped, and what
+your carrier allows. It only keeps the most recent activity, and restarting the
+app clears it, so copy it straight after the failure. A screenshot helps me see
+the problem, but I cannot search text in a picture, so the copy is what matters.
 
-**If this is a bug**, add the app version (Settings -> About, or the release you
-downloaded), your Android version and phone model, whether you installed from
-F-Droid or GitHub, numbered steps, and what you expected against what happened.
-Screenshots are welcome for anything visual.
+**If something else is broken**, please add:
 
-**If this is a feature only you need**, the honest position: about a 30% chance
-I implement it and a 70% chance I close it as not planned. If Google Messages
-already does it, say so, and it goes on the parity list instead, because
-matching Google Messages is the one case where new surface gets built.
+- the app version, from Settings → About
+- your Android version and phone model
+- whether you installed from F-Droid or GitHub
+- the steps that lead to the problem
+- what you expected, and what happened instead
 
-**In every case**, a report I can act on has what happened, what you expected,
-the steps, and the version.
+Screenshots are welcome for anything you can see.
+
+**If this is a feature only you need**, the honest position: there is about a
+30% chance I build it and a 70% chance I close it as not planned. If Google
+Messages already does it, say so, and it goes on the list I work through,
+because matching Google Messages is the one case where I add something new.
+
+**Whatever the report is**, these four things make it answerable: what happened,
+what you expected, the steps, and the version.
