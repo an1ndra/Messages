@@ -24,6 +24,14 @@ the problem, but I cannot search text in a picture, so the copy is what matters.
 
 Screenshots are welcome for anything you can see.
 
+**If this is about right-to-left text or a language** — a mirrored layout, Arabic,
+Persian, Urdu, Hebrew or Kurdish letters, or a wrong or missing translation —
+please post it in Discussions instead, where these reports are kept together:
+
+https://github.com/an1ndra/Messages/discussions/categories/rtl-languages
+
+That page also lists what to include.
+
 **If this is a feature only you need**, the honest position: there is about a
 30% chance I build it and a 70% chance I close it as not planned. If Google
 Messages already does it, say so, and it goes on the list I work through,
