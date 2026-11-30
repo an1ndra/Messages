@@ -52,7 +52,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
@@ -2122,42 +2121,28 @@ open class MainActivity : FragmentActivity() {
                             // this and the teardown line to prove the exit window is
                             // not skipped.
                             android.util.Log.d("NavTransition", "$initialState to $targetState")
-                            if (vm.a11y.reduceMotionEnabled) {
-                                androidx.compose.animation.EnterTransition.None togetherWith
-                                    androidx.compose.animation.ExitTransition.None
-                            } else {
-                                val from = routeDepth[initialState] ?: 0
-                                val to = routeDepth[targetState] ?: 0
-                                when {
-                                    // Opening a chat covers the list from below, the
-                                    // way Google Messages does it: the list stays
-                                    // put and the chat rises over it, rather than
-                                    // both sliding sideways like a page push.
-                                    // Solid while it rises: fading the incoming chat
-                                    // in made the list show through its own bubbles.
-                                    targetState == "chat" && initialState == "list" ->
-                                        androidx.compose.animation.slideInVertically(navSlide) { it } togetherWith
-                                            fadeOut(navFade)
-                                    // Back out of a chat: the reverse, so the list is
-                                    // revealed rather than pushed in from the left.
-                                    // Solid on the way out too. Fading the outgoing
-                                    // chat let the list show through it while it slid,
-                                    // so closing dissolved instead of moving and the
-                                    // pair read as "opening animates, closing does not".
-                                    // The list is drawn behind this container, so it
-                                    // needs no enter transition; the chat carries the
-                                    // whole move as one opaque surface.
-                                    targetState == "list" && initialState == "chat" ->
-                                        androidx.compose.animation.EnterTransition.None togetherWith
-                                            androidx.compose.animation.slideOutVertically(navSlide) { it }
-                                    to > from ->
-                                        slideInHorizontally(navSlide) { it } togetherWith
-                                            slideOutHorizontally(navSlide) { -it }
-                                    to < from ->
-                                        slideInHorizontally(navSlide) { -it } togetherWith
-                                            slideOutHorizontally(navSlide) { it }
-                                    else -> fadeIn(navFade) togetherWith fadeOut(navFade)
-                                }
+                            val from = routeDepth[initialState] ?: 0
+                            val to = routeDepth[targetState] ?: 0
+                            // A conversation opens as a container: the sheet
+                            // inside ChatScreen unrolls and its rows rise while
+                            // the screen itself fades in place. Contact details
+                            // does the same from the chat bar it belongs to.
+                            // Every other route is a page push, played short on
+                            // both edges so the pages read as a stack rather
+                            // than a carousel.
+                            val containerOut =
+                                initialState == "chat" || initialState == "details" ||
+                                    (initialState == "list" && targetState == "chat")
+                            val containerIn =
+                                targetState == "chat" || targetState == "details" ||
+                                    (targetState == "list" && initialState == "chat")
+                            com.anindra.messages.ui.ContainerTransform.run {
+                                routeTransition(
+                                    reduceMotion = vm.a11y.reduceMotionEnabled,
+                                    containerIn = containerIn,
+                                    containerOut = containerOut,
+                                    forward = to > from,
+                                )
                             }
                         },
                         modifier = paneModifier,
@@ -2406,8 +2391,34 @@ onOpenAccessibility = { navRoute = "accessibility" },
                         ) { routePane(Modifier.fillMaxSize()) }
                     }
                 } else {
+                    val listProgress = remember { androidx.compose.animation.core.Animatable(1f) }
+                    val containerOpening = navRoute == "chat" || navRoute == "details"
+                    val rowsReduceMotion = vm.a11y.reduceMotionEnabled
+                    LaunchedEffect(containerOpening) {
+                        if (rowsReduceMotion) listProgress.snapTo(if (containerOpening) 0f else 1f)
+                        else if (containerOpening) listProgress.snapTo(0f)
+                        else listProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = com.anindra.messages.ui.ContainerTransform.durationMs(false),
+                                easing = Motion.emphasizedDecelerate(false)
+                            )
+                        )
+                    }
+                    val openedRow by vm.conversations.collectAsState(
+                        initial = emptyList<com.anindra.messages.data.Conversation>()
+                    )
+                    val openedFrom = remember(navRoute, openedRow) {
+                        if (containerOpening) openedRow.indexOfFirst { it.id == chatId } else -1
+                    }
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                        conversationList()
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.anindra.messages.ui.LocalContainerProgress provides listProgress.value,
+                            com.anindra.messages.ui.LocalListRowSpread provides
+                                com.anindra.messages.ui.ListRowSpread(openedFrom, rowsReduceMotion)
+                        ) {
+                            conversationList()
+                        }
                         routePane(Modifier.fillMaxSize())
                     }
                 }
