@@ -1138,6 +1138,38 @@ class Repository(private val context: Context) {
      *
      * Returns the new conversation id, or -1 if it could not be created.
      */
+    /**
+     * Creates a group from the New group picker: no 1:1 conversation exists
+     * yet, so the first address becomes the thread's primary and everyone else
+     * a recipient. A 1:1 with the first person is left untouched.
+     */
+    fun createGroup(addresses: List<String>): Long = runOnIo {
+        val wanted = addresses.map { canonical(it).ifEmpty { it.trim() } }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (wanted.size < 2) return@runOnIo -1L
+        val primary = wanted.first()
+        val cv = ContentValues().apply {
+            put("address", primary)
+            put("name", "")
+            put("snippet", "")
+            put("timestamp", System.currentTimeMillis())
+            put("last_is_me", 0)
+        }
+        val newId = db.writableDatabase.insert("conversations", null, cv)
+        if (newId <= 0) return@runOnIo -1L
+        for (a in wanted) {
+            upsertParticipant(db.writableDatabase, a)
+            db.writableDatabase.execSQL(
+                "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                arrayOf(newId, a)
+            )
+        }
+        ensureGroupTitle(newId)
+        notifyChanged()
+        newId
+    }
+
     fun createGroupFrom(conversationId: Long, addresses: List<String>): Long = runOnIo {
         val primaryRow = db.readableDatabase.rawQuery(
             "SELECT address, name FROM conversations WHERE id=?", arrayOf(conversationId.toString())

@@ -94,6 +94,7 @@ import com.anindra.messages.ui.SettingsJump
 import com.anindra.messages.ui.InboxCategoryRulesScreen
 import com.anindra.messages.ui.ScheduledMessagesScreen
 import com.anindra.messages.ui.NewChatScreen
+import com.anindra.messages.ui.NewGroupScreen
 import com.anindra.messages.ui.AboutScreen
 import com.anindra.messages.ui.SettingsScreen
 import com.anindra.messages.ui.AdvancedSettingsScreen
@@ -217,6 +218,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         contactsObserver = observer
     }
+
+    /** Reads Contacts again after the permission dialog answers. */
+    fun reloadContacts() = loadContacts()
 
     private fun loadContacts() {
         val ctx = getApplication<Application>()
@@ -965,6 +969,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * thread, so the private history between the two stays put. [onReady]
      * receives the group's conversation id.
      */
+    /** New group: create the thread from the picked people and open it. */
+    fun createGroup(addresses: List<String>, onReady: (Long) -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            val id = repo.createGroup(addresses)
+            withContext(Dispatchers.Main) { if (id > 0) onReady(id) }
+        }
+    }
+
     fun finishAddPeople(conversationId: Long, addresses: List<String>, onReady: (Long) -> Unit) {
         scope.launch(Dispatchers.IO) {
             val id = if (repo.isGroup(conversationId)) {
@@ -1546,6 +1558,12 @@ open class MainActivity : FragmentActivity() {
                 val repo = (application as MessagesApplication).repository
                 if (repo.needsInitialImport) repo.requeryFromSystem()
             }
+            // The contacts role is asked for on the screen that needs it, after
+            // the ViewModel's first read; without this the new-chat pickers stay
+            // empty until a contacts change or a restart (#405 follow-up).
+            if (grants[Manifest.permission.READ_CONTACTS] == true) {
+                androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java].reloadContacts()
+            }
             if (Build.VERSION.SDK_INT >= 33 &&
                 grants[Manifest.permission.POST_NOTIFICATIONS] == false
             ) {
@@ -2051,6 +2069,7 @@ open class MainActivity : FragmentActivity() {
                         "trash" -> navRoute = "settings"
                         "inbox" -> navRoute = "settings"
                         "inbox-rules" -> navRoute = "inbox"
+                        "new-group" -> navRoute = "new"
                         "notif-settings" -> navRoute = "advanced"
                         "auto-delete" -> navRoute = "advanced"
                         "links" -> navRoute = "advanced"
@@ -2064,6 +2083,7 @@ open class MainActivity : FragmentActivity() {
 
                 val routeDepth = mapOf("list" to 0, "opening" to 0, "chat" to 1, "details" to 2, "new" to 1, "settings" to 1, "trash" to 2, "spam" to 2, "inbox" to 2, "inbox-rules" to 3,
                         "advanced" to 2, "about" to 2, "accessibility" to 3,
+                        "new-group" to 2,
                         "notif-settings" to 3, "auto-delete" to 3, "links" to 3,
                         "transfer-log" to 3,
                         "add-people" to 3, "mms-check" to 3, "scheduled" to 2)
@@ -2186,6 +2206,18 @@ open class MainActivity : FragmentActivity() {
                                         },
                                         onPick = { address, name ->
                                             vm.openOrCreate(address, name) { id ->
+                                                chatId = id
+                                                chatSearchQuery = null
+                                                navRoute = "chat"
+                                            }
+                                        },
+                                        onNewGroup = { navRoute = "new-group" }
+                                    )
+                                    "new-group" -> NewGroupScreen(
+                                        vm = vm,
+                                        onBack = { navRoute = "new" },
+                                        onCreate = { addresses ->
+                                            vm.createGroup(addresses) { id ->
                                                 chatId = id
                                                 chatSearchQuery = null
                                                 navRoute = "chat"

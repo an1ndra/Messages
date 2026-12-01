@@ -7,8 +7,14 @@
     <string name="conversations_press_back_exit">Naciśnij ponownie wstecz, aby wyjść</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Wpisz nazwy, numery telefonów lub e-maile</string>
+    <string name="new_group_mms_title">Nowa grupa MMS</string>
+    <string name="new_group_anyone_else">Ktoś jeszcze?</string>
+    <string name="new_group_title">Nowa rozmowa grupowa</string>
     <string name="new_chat_title">Nowa rozmowa</string>
-    <string name="new_chat_hint">Wpisz imię lub numer telefonu</string>
+    <string name="contact_mobile">Komórka %s</string>
+    <string name="new_chat_to">Do:</string>
+    <string name="new_chat_hint">Wpisz nazwę, numer telefonu lub e-mail</string>
     <string name="new_chat_only_phone">Do numerów telefonów można wysyłać wiadomości</string>
     <string name="new_chat_send_to">Wyślij do „%s”</string>
     <string name="text_placeholder">Wiadomość tekstowa</string>

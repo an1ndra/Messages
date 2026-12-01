@@ -7,8 +7,14 @@
     <string name="conversations_press_back_exit">برای خروج دوباره دکمه بازگشت را بزنید</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">نام‌ها، شماره‌های تلفن یا ایمیل‌ها را وارد کنید</string>
+    <string name="new_group_mms_title">گروه MMS جدید</string>
+    <string name="new_group_anyone_else">شخص دیگری؟</string>
+    <string name="new_group_title">گفتگوی گروهی جدید</string>
     <string name="new_chat_title">گفتگوی جدید</string>
-    <string name="new_chat_hint">نام یا شماره تلفن را وارد کنید</string>
+    <string name="contact_mobile">همراه %s</string>
+    <string name="new_chat_to">به:</string>
+    <string name="new_chat_hint">نام، شماره تلفن یا ایمیل را وارد کنید</string>
     <string name="new_chat_only_phone">فقط به شماره‌های تلفن می‌توان پیام فرستاد</string>
     <string name="new_chat_send_to">ارسال به «%s»</string>
     <string name="text_placeholder">پیام</string>

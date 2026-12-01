@@ -7,8 +7,14 @@
     <string name="conversations_press_back_exit">再度戻るを押して終了</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">名前、電話番号、メールアドレスを入力</string>
+    <string name="new_group_mms_title">新しい MMS グループ</string>
+    <string name="new_group_anyone_else">他に追加しますか？</string>
+    <string name="new_group_title">新しいグループ会話</string>
     <string name="new_chat_title">新しい会話</string>
-    <string name="new_chat_hint">名前または電話番号を入力</string>
+    <string name="contact_mobile">モバイル %s</string>
+    <string name="new_chat_to">宛先:</string>
+    <string name="new_chat_hint">名前、電話番号、メールアドレスを入力</string>
     <string name="new_chat_only_phone">メッセージを送信できるのは電話番号のみです</string>
     <string name="new_chat_send_to">「%s」に送信</string>
     <string name="text_placeholder">テキストメッセージ</string>
