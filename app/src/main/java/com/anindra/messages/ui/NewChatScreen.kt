@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicTextField
@@ -58,6 +58,18 @@ import com.anindra.messages.ui.theme.startChatAction
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
 
 /**
+ * Google Messages matches a word start, not a substring: "T" finds "Prize Team"
+ * and "T1", but not "Dr. Patel Clinic".
+ */
+internal fun contactMatchesQuery(name: String, number: String, query: String): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    if (name.split(' ').any { it.startsWith(q, ignoreCase = true) }) return true
+    val digits = q.filter { it.isDigit() }
+    return digits.isNotEmpty() && number.filter { it.isDigit() }.contains(digits)
+}
+
+/**
  * Google Messages' New conversation, not a contact browser: the "To" field is
  * the whole screen. Typing filters people; a typed number offers "Send to" as
  * the first row. "Create group" opens the group picker, which is the only path
@@ -81,7 +93,7 @@ fun NewChatScreen(
 
     val typed = query.trim()
     val filtered = if (typed.isBlank()) emptyList() else contacts.filter {
-        it.name.contains(typed, ignoreCase = true) || it.number.contains(typed) ||
+        contactMatchesQuery(it.name, it.number, typed) ||
             (isPhoneNumber(typed) && AddressIdentity.matchesNumber(it.number, typed))
     }
     val canSendTo = isPhoneNumber(typed) && filtered.none { it.number == typed }
@@ -151,87 +163,92 @@ fun NewChatScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            Surface(
-                onClick = onNewGroup,
-                color = MaterialTheme.colorScheme.startChatAction,
-                contentColor = MaterialTheme.colorScheme.onStartChatAction,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .height(36.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxSize()
+            if (typed.isBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    onClick = onNewGroup,
+                    color = MaterialTheme.colorScheme.startChatAction,
+                    contentColor = MaterialTheme.colorScheme.onStartChatAction,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .height(36.dp)
                 ) {
-                    Icon(Icons.Rounded.GroupAdd, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.contact_create_group),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-
-            if (typed.isBlank()) return@Column
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (canSendTo) {
-                    item(key = "send-to") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                .clickable { onPick(typed, null) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            PersonAvatar("#", size = 40.dp)
-                            Spacer(Modifier.width(16.dp))
-                            Text(
-                                text = context.getString(R.string.new_chat_send_to, typed),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                    }
-                }
-                items(filtered, key = { it.number }) { contact ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateItem()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                            .clickable { onPick(contact.number, contact.name) }
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        PersonAvatar(contact.number, size = 40.dp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(contact.name, style = MaterialTheme.typography.bodyLarge)
-                                if (contact.workProfile) {
-                                    Spacer(Modifier.width(6.dp))
-                                    WorkProfileBadge()
+                        Icon(Icons.Rounded.GroupAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.contact_create_group),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                ) {
+                    LazyColumn {
+                        if (canSendTo) {
+                            item(key = "send-to") {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onPick(typed, null) }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    PersonAvatar("#", size = 40.dp)
+                                    Spacer(Modifier.width(16.dp))
+                                    Text(
+                                        text = context.getString(R.string.new_chat_send_to, typed),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
                                 }
                             }
-                            Text(
-                                formatPhoneNumber(contact.number),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        }
+                        itemsIndexed(filtered, key = { _, contact -> contact.number }) { index, contact ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .clickable { onPick(contact.number, contact.name) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                PersonAvatar(contact.number, size = 40.dp)
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(contact.name, style = MaterialTheme.typography.bodyLarge)
+                                        if (contact.workProfile) {
+                                            Spacer(Modifier.width(6.dp))
+                                            WorkProfileBadge()
+                                        }
+                                    }
+                                    Text(
+                                        stringResource(R.string.contact_mobile, formatPhoneNumber(contact.number)),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (index != filtered.lastIndex) {
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                         }
                     }
                 }

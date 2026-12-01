@@ -12,6 +12,9 @@
     <string name="new_group_anyone_else">다른 사람이 있나요?</string>
     <string name="new_group_title">새 그룹 대화</string>
     <string name="new_chat_title">새 대화</string>
+    <string name="group_name_title">그룹 이름 추가</string>
+    <string name="group_name_field">그룹 이름(선택사항)</string>
+    <string name="group_name_visibility">이 그룹 이름은 나만 볼 수 있습니다</string>
     <string name="contact_mobile">휴대전화 %s</string>
     <string name="new_chat_to">받는 사람:</string>
     <string name="new_chat_hint">이름, 전화번호 또는 이메일 입력</string>

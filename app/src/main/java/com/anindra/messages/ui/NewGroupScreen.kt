@@ -77,11 +77,7 @@ fun NewGroupScreen(
     fun nameOf(address: String): String =
         contacts.firstOrNull { it.number == address }?.name ?: formatPhoneNumber(address)
 
-    val filtered = contacts.filter {
-        query.isBlank() ||
-            it.name.contains(query, ignoreCase = true) ||
-            it.number.contains(query)
-    }
+    val filtered = contacts.filter { contactMatchesQuery(it.name, it.number, query) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -202,7 +198,7 @@ fun NewGroupScreen(
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { inner ->
-                                    if (query.isEmpty() && chosen.size >= 2) {
+                                    if (query.isEmpty() && chosen.isNotEmpty()) {
                                         Text(
                                             stringResource(R.string.new_group_anyone_else),
                                             style = MaterialTheme.typography.bodyLarge,
@@ -220,6 +216,8 @@ fun NewGroupScreen(
                         }
                     }
                 }
+
+                if (query.isBlank()) return@Column
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),

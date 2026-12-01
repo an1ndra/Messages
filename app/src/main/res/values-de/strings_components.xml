@@ -7,6 +7,7 @@
     <string name="common_delete">Löschen</string>
     <string name="common_open">Öffnen</string>
     <string name="common_close">Schließen</string>
+    <string name="common_done">Fertig</string>
     <string name="common_next">Weiter</string>
     <!-- Time formatting -->
     <string name="time_now">Jetzt</string>

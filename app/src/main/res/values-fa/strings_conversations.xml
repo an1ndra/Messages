@@ -12,6 +12,9 @@
     <string name="new_group_anyone_else">شخص دیگری؟</string>
     <string name="new_group_title">گفتگوی گروهی جدید</string>
     <string name="new_chat_title">گفتگوی جدید</string>
+    <string name="group_name_title">افزودن نام گروه</string>
+    <string name="group_name_field">نام گروه (اختیاری)</string>
+    <string name="group_name_visibility">فقط شما می‌توانید این نام گروه را ببینید</string>
     <string name="contact_mobile">همراه %s</string>
     <string name="new_chat_to">به:</string>
     <string name="new_chat_hint">نام، شماره تلفن یا ایمیل را وارد کنید</string>

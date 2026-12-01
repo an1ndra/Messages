@@ -12,6 +12,9 @@
     <string name="new_group_anyone_else">Anyone else?</string>
     <string name="new_group_title">New group conversation</string>
     <string name="new_chat_title">New conversation</string>
+    <string name="group_name_title">Add group name</string>
+    <string name="group_name_field">Group name (optional)</string>
+    <string name="group_name_visibility">Only you can see this group name</string>
     <string name="contact_mobile">Mobile %s</string>
     <string name="new_chat_to">To:</string>
     <string name="new_chat_hint">Type name, phone number, or email</string>

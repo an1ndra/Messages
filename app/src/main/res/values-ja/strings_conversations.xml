@@ -12,6 +12,9 @@
     <string name="new_group_anyone_else">他に追加しますか？</string>
     <string name="new_group_title">新しいグループ会話</string>
     <string name="new_chat_title">新しい会話</string>
+    <string name="group_name_title">グループ名を追加</string>
+    <string name="group_name_field">グループ名（任意）</string>
+    <string name="group_name_visibility">このグループ名はあなただけに表示されます</string>
     <string name="contact_mobile">モバイル %s</string>
     <string name="new_chat_to">宛先:</string>
     <string name="new_chat_hint">名前、電話番号、メールアドレスを入力</string>
