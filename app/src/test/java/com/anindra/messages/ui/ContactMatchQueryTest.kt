@@ -48,4 +48,14 @@ class ContactMatchQueryTest {
         val none = highlightedName("Alex", "T", Color.Red)
         assertTrue(none.spanStyles.isEmpty())
     }
+
+    @Test
+    fun anAvatarTakesTheFirstLetterLikeGoogleMessages() {
+        assertEquals("P", avatarInitials("Prize Team"))
+        assertEquals("T", avatarInitials("T1"))
+        assertEquals("A", avatarInitials("Alex"))
+        assertEquals("D", avatarInitials("Dr. Patel Clinic"))
+        assertEquals(null, avatarInitials(null))
+        assertEquals(null, avatarInitials("+1555771030"))
+    }
 }

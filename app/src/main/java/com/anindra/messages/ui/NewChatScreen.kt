@@ -146,14 +146,14 @@ fun NewChatScreen(
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = 12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .padding(start = 24.dp, end = 18.dp)
+                        .padding(start = 20.dp, end = 18.dp)
                 ) {
                     Text(
                         stringResource(R.string.new_chat_to),
@@ -219,7 +219,7 @@ fun NewChatScreen(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
+                        .padding(horizontal = 12.dp)
                 ) {
                     LazyColumn {
                         if (canSendTo) {
@@ -229,10 +229,10 @@ fun NewChatScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onPick(typed, null) }
-                                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                                        .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
                                 ) {
                                     PersonAvatar("#", size = 40.dp)
-                                    Spacer(Modifier.width(15.dp))
+                                    Spacer(Modifier.width(16.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             text = context.getString(
@@ -259,10 +259,14 @@ fun NewChatScreen(
                                     .fillMaxWidth()
                                     .animateItem()
                                     .clickable { onPick(contact.number, contact.name) }
-                                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                                    .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
                             ) {
-                                PersonAvatar(contact.number, size = 40.dp)
-                                Spacer(Modifier.width(15.dp))
+                                PersonAvatar(
+                                    contact.number,
+                                    size = 40.dp,
+                                    initials = avatarInitials(contact.name)
+                                )
+                                Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(

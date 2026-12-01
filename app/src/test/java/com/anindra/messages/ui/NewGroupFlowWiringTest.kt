@@ -121,4 +121,25 @@ class NewGroupFlowWiringTest {
                 .containsMatchIn(groupName)
         )
     }
+
+    @Test
+    fun thePickerMatchesTheLiveRowGeometry() {
+        assertTrue(
+            "the picker rows are not 2dp apart",
+            Regex("""verticalArrangement = Arrangement\.spacedBy\(2\.dp\)""").containsMatchIn(newGroup)
+        )
+        assertTrue(
+            "the selected row is not a stadium",
+            Regex("""if \(picked\) MaterialTheme\.colorScheme\.groupPickSelected[\s\S]{0,220}if \(picked\) CircleShape""")
+                .containsMatchIn(newGroup)
+        )
+        assertTrue(
+            "the picker rows do not show initials",
+            Regex("""PersonAvatar\([\s\S]{0,160}initials = avatarInitials""").containsMatchIn(newGroup)
+        )
+        assertTrue(
+            "the field loses focus after a pick",
+            Regex("""LaunchedEffect\(chosen\)[\s\S]{0,120}fieldFocus\.requestFocus""").containsMatchIn(newGroup)
+        )
+    }
 }

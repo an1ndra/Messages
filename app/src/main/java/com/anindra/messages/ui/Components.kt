@@ -29,6 +29,7 @@ import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.data.SettingsStore
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
@@ -99,6 +101,10 @@ fun avatarColor(key: String): Color {
     return avatarColors[Math.abs(h) % avatarColors.size]
 }
 
+/** First letter of a display name, the way Google Messages paints an avatar. */
+fun avatarInitials(name: String?): String? =
+    name?.firstOrNull { it.isLetter() }?.uppercase()
+
 /** Google-Messages style contact avatar: contact photo if available, else silhouette. */
 @Composable
 fun PersonAvatar(
@@ -107,6 +113,8 @@ fun PersonAvatar(
     modifier: Modifier = Modifier,
     backgroundColor: Color? = null,
     tint: Color? = null,
+    /** A contact's initial; Google Messages shows it instead of the silhouette. */
+    initials: String? = null,
     /**
      * A picture to draw instead of the contact photo — a group's own image.
      * Coil takes the path; the contact lookup is skipped when it is set.
@@ -149,6 +157,14 @@ fun PersonAvatar(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size).clip(CircleShape)
+            )
+        } else if (initials != null) {
+            Text(
+                text = initials,
+                color = glyphTint,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = with(LocalDensity.current) { (size.value * 0.45f).sp }
+                )
             )
         } else {
             Icon(

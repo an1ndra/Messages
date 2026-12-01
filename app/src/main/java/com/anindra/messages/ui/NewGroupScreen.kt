@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
+import com.anindra.messages.ui.theme.groupPickSelected
 
 /**
  * Google Messages' New group step. The title turns into "New group MMS" once a
@@ -73,6 +76,13 @@ fun NewGroupScreen(
     val contacts by vm.contacts.collectAsState()
     var query by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf(listOf<String>()) }
+    val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+
+    // Google Messages keeps the cursor in the To field after a pick, so the
+    // next name can be typed without tapping the field again.
+    LaunchedEffect(chosen) {
+        runCatching { fieldFocus.requestFocus() }
+    }
 
     fun nameOf(address: String): String =
         contacts.firstOrNull { it.number == address }?.name ?: formatPhoneNumber(address)
@@ -112,22 +122,23 @@ fun NewGroupScreen(
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp)
+                        .heightIn(min = 46.dp)
                 ) {
                     if (chosen.isEmpty()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(40.dp)
-                                .padding(horizontal = 18.dp)
+                                .height(46.dp)
+                                .padding(start = 20.dp, end = 18.dp)
                         ) {
                             Text(
                                 stringResource(R.string.new_chat_to),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(18.dp))
                             BasicTextField(
                                 value = query,
                                 onValueChange = { query = it },
@@ -149,7 +160,9 @@ fun NewGroupScreen(
                                         inner()
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(fieldFocus)
                             )
                         }
                     } else {
@@ -158,26 +171,29 @@ fun NewGroupScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(start = 20.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)
                         ) {
                             Text(
                                 stringResource(R.string.new_chat_to),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             chosen.forEach { address ->
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
                                     shape = CircleShape,
                                     modifier = Modifier.clickable { chosen = chosen - address }
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
+                                        modifier = Modifier.padding(start = 2.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
                                     ) {
-                                        PersonAvatar(address, size = 24.dp)
-                                        Spacer(Modifier.width(6.dp))
+                                        PersonAvatar(
+                                            address,
+                                            size = 20.dp,
+                                            initials = avatarInitials(nameOf(address))
+                                        )
+                                        Spacer(Modifier.width(4.dp))
                                         Text(
                                             nameOf(address),
                                             style = MaterialTheme.typography.labelLarge,
@@ -211,7 +227,7 @@ fun NewGroupScreen(
                                 },
                                 modifier = Modifier
                                     .width(140.dp)
-                                    .padding(vertical = 8.dp)
+                                    .focusRequester(fieldFocus)
                             )
                         }
                     }
@@ -222,9 +238,9 @@ fun NewGroupScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 8.dp, vertical = 4.dp
+                        start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     itemsIndexed(filtered, key = { _, contact -> contact.number }) { _, contact ->
                         val picked = contact.number in chosen
@@ -233,10 +249,10 @@ fun NewGroupScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem()
-                                .clip(RoundedCornerShape(24.dp))
                                 .background(
-                                    if (picked) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerLowest
+                                    color = if (picked) MaterialTheme.colorScheme.groupPickSelected
+                                    else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    shape = if (picked) CircleShape else RoundedCornerShape(14.dp)
                                 )
                                 .clickable {
                                     if (picked) {
@@ -248,9 +264,13 @@ fun NewGroupScreen(
                                         query = ""
                                     }
                                 }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
                         ) {
-                            PersonAvatar(contact.number, size = 40.dp)
+                            PersonAvatar(
+                                contact.number,
+                                size = 40.dp,
+                                initials = avatarInitials(contact.name)
+                            )
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -271,15 +291,15 @@ fun NewGroupScreen(
                                 Spacer(Modifier.width(4.dp))
                                 WorkProfileBadge()
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                                 Icon(
                                     if (picked) Icons.Rounded.CheckCircle
                                     else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = if (picked) stringResource(R.string.contact_selected) else null,
                                     tint = if (picked) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }

@@ -288,6 +288,14 @@ val ColorScheme.startChatContent: Color
 val ColorScheme.selectedBubble: Color get() = primary
 val ColorScheme.onSelectedBubble: Color get() = onPrimary
 
+/**
+ * The band behind a picked contact in the group picker: Google Messages paints
+ * #CBDBF2 in the light theme, a touch deeper than this palette's
+ * secondaryContainer.
+ */
+val ColorScheme.groupPickSelected: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else secondaryContainer
+
 /** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
 val ColorScheme.startChatAction: Color
     get() = if (surface.luminance() > 0.5f) Color(0xFFC2E7FF) else Color(0xFF004A77)

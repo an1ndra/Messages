@@ -45,12 +45,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The keyboard's height without the navigation bar it swallows, so the Done
@@ -84,10 +87,17 @@ fun GroupNameScreen(
     BackHandler(onBack = onBack)
     var name by remember { mutableStateOf("") }
     var recipients by remember { mutableStateOf(emptyList<String>()) }
+    var names by remember { mutableStateOf(emptyMap<String, String>()) }
     val nameFocus = remember { FocusRequester() }
+    val context = LocalContext.current
 
     LaunchedEffect(conversationId) {
         recipients = vm.conversationRecipients(conversationId)
+        names = withContext(Dispatchers.IO) {
+            recipients.associateWith {
+                com.anindra.messages.data.ContactLookup.find(context, it)?.displayName.orEmpty()
+            }
+        }
         nameFocus.requestFocus()
     }
 
@@ -143,6 +153,7 @@ fun GroupNameScreen(
                         PersonAvatar(
                             address,
                             size = if (shown.size >= 3) 48.dp else 57.dp,
+                            initials = avatarInitials(names[address]),
                             modifier = Modifier.offset(x = x, y = y)
                         )
                     }
