@@ -6,7 +6,8 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -416,8 +417,21 @@ fun MessagesTheme(
         LocalReduceMotion provides a11y.reduceMotionEnabled,
         LocalLargeTouchTargets provides a11y.largeTouchTargetsEnabled
     ) {
-        MaterialTheme(
+        // M3 1.5.0's expressive motion scheme. Reduce motion keeps the standard
+        // (slower, non-springy) scheme rather than switching motion off inside
+        // the components, so the app's own LocalReduceMotion still zeroes the
+        // animations it drives itself.
+        val motion = if (a11y.reduceMotionEnabled) MotionScheme.standard()
+        else MotionScheme.expressive()
+        SideEffect {
+            android.util.Log.d(
+                "ThemeMotion",
+                "scheme=${if (a11y.reduceMotionEnabled) "standard" else "expressive"}"
+            )
+        }
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = motion,
             typography = typography,
             content = content
         )

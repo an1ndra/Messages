@@ -26,7 +26,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -277,7 +277,7 @@ internal fun ConversationsTab(
                 // back in the inbox, X removes it for good.
                 IconButton(onClick = { onUnblock(convo) }) {
                     Icon(
-                        Icons.Rounded.Undo,
+                        Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = stringResource(R.string.chat_unblock),
                         modifier = Modifier.size(22.dp),
                         tint = MaterialTheme.colorScheme.primary
@@ -355,7 +355,7 @@ internal fun MessagesTab(
                 val canRestore = restorable(msg)
                 IconButton(onClick = { onRestore(msg) }, enabled = canRestore) {
                     Icon(
-                        Icons.Rounded.Undo,
+                        Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = stringResource(R.string.action_undo),
                         modifier = Modifier.size(22.dp),
                         tint = if (canRestore) {

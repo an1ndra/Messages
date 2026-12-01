@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.content.Intent
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import com.anindra.messages.data.BackupHealth
 import com.anindra.messages.data.LockSession
 import com.anindra.messages.data.PhoneNumberUtils
@@ -14,10 +18,32 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
-class MessagesApplication : Application() {
+class MessagesApplication : Application(), SingletonImageLoader.Factory {
     lateinit var repository: Repository
         private set
+
+    /**
+     * One image loader for the whole app, with a disk cache and the
+     * provider-backed fetchers in [com.anindra.messages.data.MessageImageFetcher].
+     * Coil's default loader caches only network responses on disk, so contact
+     * photos and `content://mms/part/<id>` were re-read from their providers on
+     * every cold start and every memory-cache eviction.
+     */
+    override fun newImageLoader(context: android.content.Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(com.anindra.messages.data.MessageImageFetcher) }
+            .memoryCache {
+                MemoryCache.Builder().maxSizePercent(context, 0.25).build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(java.io.File(context.cacheDir, "image_cache").toOkioPath())
+                    .maxSizePercent(0.02)
+                    .build()
+            }
+            .build()
 
     /** Whether this build can open the database on the phone. */
     var database: com.anindra.messages.data.DatabaseCompatibility.State =
