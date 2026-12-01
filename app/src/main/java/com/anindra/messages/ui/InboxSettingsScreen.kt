@@ -446,14 +446,18 @@ internal fun InboxCategoryRulesScreen(
             Spacer(Modifier.height(SettingsLayout.GROUP_GAP))
             // Nothing is drawn until the table has been read once: an empty
             // "no rules yet" under every tab was mistaken for rules going missing.
-            val byCategory = remember(rules) { rules?.let { InboxCategoryRules.group(it) } }
-            byCategory?.forEach { (category, inTab) ->
+            val sections = remember(rules) {
+                rules?.let { InboxCategoryRules.group(it).entries.toList() }
+            }
+            sections?.forEachIndexed { index, (category, inTab) ->
                 RuleSection(
                     category = category,
                     rules = inTab,
                     onDelete = { vm.deleteCategoryRule(it) }
                 )
-                Spacer(Modifier.height(12.dp))
+                // Only between sections: a spacer after the last one stacked
+                // with the footer's own gap and left a band above the note.
+                if (index != sections.lastIndex) Spacer(Modifier.height(12.dp))
             }
             SettingsFooter(stringResource(R.string.settings_inbox_rules_footer))
         }
