@@ -24,6 +24,14 @@ object ContactPhotoStore {
 
     private val memory = HashMap<String, String>()
 
+    /**
+     * Bumped by [invalidate]. `PersonAvatar` reads it in composition, so a
+     * contact edit repaints the avatars already on screen instead of waiting
+     * for the next scroll or restart.
+     */
+    private val _revision = androidx.compose.runtime.mutableStateOf(0)
+    val revision: Int get() = _revision.value
+
     @Synchronized
     fun get(context: Context, address: String): String? {
         val cached = memory[address]
@@ -50,6 +58,7 @@ object ContactPhotoStore {
     @Synchronized
     fun invalidate(context: Context) {
         memory.clear()
+        _revision.value++
         prefs(context).edit().clear().apply()
         File(context.cacheDir, "image_source")
             .listFiles { file -> file.name.startsWith("contact_") }
