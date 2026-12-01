@@ -17,6 +17,7 @@
     <string name="group_name_visibility">यह समूह नाम केवल आप देख सकते हैं</string>
     <string name="group_name_clear">टेक्स्ट मिटाएं</string>
     <string name="group_name_remaining">%1$s वर्ण बाकी हैं</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">मोबाइल %s</string>
     <string name="new_chat_to">प्रति:</string>
     <string name="new_chat_hint">नाम, फ़ोन नंबर या ईमेल डालें</string>

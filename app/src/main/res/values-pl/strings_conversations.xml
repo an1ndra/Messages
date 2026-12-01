@@ -17,6 +17,7 @@
     <string name="group_name_visibility">Tylko Ty widzisz tę nazwę grupy</string>
     <string name="group_name_clear">Wyczyść tekst</string>
     <string name="group_name_remaining">Pozostało znaków: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">Komórka %s</string>
     <string name="new_chat_to">Do:</string>
     <string name="new_chat_hint">Wpisz nazwę, numer telefonu lub e-mail</string>

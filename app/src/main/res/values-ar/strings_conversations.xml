@@ -17,6 +17,7 @@
     <string name="group_name_visibility">أنت فقط يمكنك رؤية اسم المجموعة هذا</string>
     <string name="group_name_clear">محو النص</string>
     <string name="group_name_remaining">عدد الأحرف المتبقية: %1$s</string>
+    <string name="group_name_counter">%2$d/%1$d</string>
     <string name="contact_mobile">جوال %s</string>
     <string name="new_chat_to">إلى:</string>
     <string name="new_chat_hint">اكتب اسمًا أو رقم هاتف أو بريدًا إلكترونيًا</string>

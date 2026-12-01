@@ -116,8 +116,8 @@ class NewGroupFlowWiringTest {
             groupName.contains("R.string.group_name_clear")
         )
         assertTrue(
-            "the field has no remaining-characters note",
-            Regex("""R\.string\.group_name_remaining,[\s\S]{0,80}GROUP_NAME_MAX - name\.length""")
+            "the field has no character counter",
+            Regex("""R\.string\.group_name_counter,[\s\S]{0,80}name\.length, GROUP_NAME_MAX""")
                 .containsMatchIn(groupName)
         )
     }

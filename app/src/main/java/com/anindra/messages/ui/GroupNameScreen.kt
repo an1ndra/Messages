@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -125,17 +126,16 @@ fun GroupNameScreen(
                     shown.forEachIndexed { index, address ->
                         val x = when (shown.size) {
                             1 -> 0.dp
-                            2 -> if (index == 0) (-21).dp else 21.dp
+                            2 -> if (index == 0) (-19).dp else 19.dp
                             else -> 30.dp * (index - 1)
                         }
                         val y = when (shown.size) {
                             1 -> 0.dp
-                            2 -> if (index == 0) (-16).dp else 16.dp
-                            else -> if (index == 0) (-16).dp else 16.dp
+                            else -> if (index == 0) (-19).dp else 19.dp
                         }
                         PersonAvatar(
                             address,
-                            size = 56.dp,
+                            size = 57.dp,
                             modifier = Modifier.offset(x = x, y = y)
                         )
                     }
@@ -155,7 +155,7 @@ fun GroupNameScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .padding(start = 18.dp, end = 12.dp)
+                            .padding(start = 32.dp, end = 24.dp)
                     ) {
                         BasicTextField(
                             value = name,
@@ -190,19 +190,26 @@ fun GroupNameScreen(
                     }
                 }
 
+                // Google Messages keeps the note's line even while the field
+                // is empty; only its pixels are hidden.
                 Text(
-                    text = stringResource(
-                        R.string.group_name_remaining,
-                        GROUP_NAME_MAX - name.length
-                    ),
+                    text = if (name.isEmpty()) {
+                        stringResource(R.string.group_name_remaining, GROUP_NAME_MAX)
+                    } else {
+                        stringResource(R.string.group_name_counter, name.length, GROUP_NAME_MAX)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (name.isEmpty()) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 26.dp, top = 6.dp, end = 26.dp)
+                        .padding(start = 40.dp, top = 6.dp, end = 16.dp)
                 )
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.group_name_visibility),
                     style = MaterialTheme.typography.bodySmall,

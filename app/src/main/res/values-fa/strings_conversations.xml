@@ -17,6 +17,7 @@
     <string name="group_name_visibility">فقط شما می‌توانید این نام گروه را ببینید</string>
     <string name="group_name_clear">پاک کردن نوشتار</string>
     <string name="group_name_remaining">%1$s نویسه دیگر جا دارید</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">همراه %s</string>
     <string name="new_chat_to">به:</string>
     <string name="new_chat_hint">نام، شماره تلفن یا ایمیل را وارد کنید</string>
