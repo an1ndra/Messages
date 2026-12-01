@@ -24,6 +24,7 @@ class NewGroupFlowWiringTest {
     private val newGroup: String by lazy { source("ui/NewGroupScreen.kt") }
     private val activity: String by lazy { source("MainActivity.kt") }
     private val repository: String by lazy { source("data/Repository.kt") }
+    private val groupName: String by lazy { source("ui/GroupNameScreen.kt") }
 
     @Test
     fun newConversationOffersTheGroupRow() {
@@ -85,6 +86,39 @@ class NewGroupFlowWiringTest {
         assertTrue(
             "createGroup does not add the recipients",
             Regex("""fun createGroup[\s\S]{0,1400}conversation_recipients""").containsMatchIn(repository)
+        )
+    }
+
+    @Test
+    fun nextOpensTheNamingStepBeforeTheChat() {
+        assertTrue(
+            "Next still opens the chat directly",
+            Regex("""onCreate = \{ addresses ->[\s\S]{0,400}navRoute = \"group-name\"""").containsMatchIn(activity)
+        )
+        assertTrue(
+            "the naming route does not open the group",
+            activity.contains("\"group-name\" -> namingGroupId?.let { id ->")
+        )
+        assertTrue(
+            "Done does not save the name",
+            Regex("""onDone = \{ name ->[\s\S]{0,120}setGroupTitle\(id, name\)""").containsMatchIn(activity)
+        )
+    }
+
+    @Test
+    fun theNamingStepMatchesGoogleMessages() {
+        assertTrue(
+            "the name is not capped at Google Messages' 100 characters",
+            Regex("""GROUP_NAME_MAX = 100""").containsMatchIn(groupName)
+        )
+        assertTrue(
+            "the field has no clear control",
+            groupName.contains("R.string.group_name_clear")
+        )
+        assertTrue(
+            "the field has no remaining-characters note",
+            Regex("""R\.string\.group_name_remaining,[\s\S]{0,80}GROUP_NAME_MAX - name\.length""")
+                .containsMatchIn(groupName)
         )
     }
 }

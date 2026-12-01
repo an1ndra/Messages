@@ -14,6 +14,8 @@
     <string name="group_name_title">添加群组名称</string>
     <string name="group_name_field">群组名称（可选）</string>
     <string name="group_name_visibility">只有你可以看到此群组名称</string>
+    <string name="group_name_clear">清除文字</string>
+    <string name="group_name_remaining">还可以输入 %1$s 个字符</string>
     <string name="contact_mobile">手机 %s</string>
     <string name="new_chat_to">收件人:</string>
     <string name="new_chat_hint">输入姓名、电话号码或电子邮件地址</string>

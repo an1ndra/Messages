@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +50,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
+
+/**
+ * The keyboard's height without the navigation bar it swallows, so the Done
+ * pill sits 16dp above the keys like Google Messages' instead of a nav bar
+ * higher.
+ */
+@Composable
+private fun keyboardClearance(): Dp {
+    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return (ime - nav).coerceAtLeast(0.dp)
+}
+
+/** Google Messages caps a group name at 100 characters. */
+private const val GROUP_NAME_MAX = 100
 
 /**
  * Google Messages' "Add group name" step, shown after Next in the group picker.
@@ -95,32 +114,34 @@ fun GroupNameScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxSize()
             ) {
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(72.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
+                        .height(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     val shown = recipients.take(3)
                     shown.forEachIndexed { index, address ->
                         val x = when (shown.size) {
                             1 -> 0.dp
-                            2 -> if (index == 0) (-38).dp else 38.dp
-                            else -> 62.dp * (index - 1)
+                            2 -> if (index == 0) (-21).dp else 21.dp
+                            else -> 30.dp * (index - 1)
                         }
                         val y = when (shown.size) {
                             1 -> 0.dp
-                            2 -> if (index == 0) (-26).dp else 26.dp
-                            else -> if (index == 1) (-26).dp else 26.dp
+                            2 -> if (index == 0) (-16).dp else 16.dp
+                            else -> if (index == 0) (-16).dp else 16.dp
                         }
                         PersonAvatar(
                             address,
-                            size = 96.dp,
+                            size = 56.dp,
                             modifier = Modifier.offset(x = x, y = y)
                         )
                     }
                 }
+
+                Spacer(Modifier.height(24.dp))
 
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -133,12 +154,12 @@ fun GroupNameScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
-                            .padding(horizontal = 18.dp)
+                            .height(52.dp)
+                            .padding(start = 18.dp, end = 12.dp)
                     ) {
                         BasicTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = { name = it.take(GROUP_NAME_MAX) },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 color = MaterialTheme.colorScheme.onSurface
@@ -159,22 +180,32 @@ fun GroupNameScreen(
                                 .weight(1f)
                                 .focusRequester(nameFocus)
                         )
-                        if (name.isNotEmpty()) {
-                            IconButton(onClick = { name = "" }, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    Icons.Rounded.Cancel,
-                                    contentDescription = stringResource(R.string.common_close),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        IconButton(onClick = { name = "" }, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Rounded.Cancel,
+                                contentDescription = stringResource(R.string.group_name_clear),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = stringResource(
+                        R.string.group_name_remaining,
+                        GROUP_NAME_MAX - name.length
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 26.dp, top = 6.dp, end = 26.dp)
+                )
+
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.group_name_visibility),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp)
@@ -188,9 +219,11 @@ fun GroupNameScreen(
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .imePadding()
-                    .padding(16.dp)
-                    .size(width = 104.dp, height = 56.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = keyboardClearance() + 16.dp
+                    )
+                    .size(width = 72.dp, height = 56.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -205,7 +238,10 @@ fun GroupNameScreen(
                             .fillMaxSize()
                             .clickable { onDone(name.trim()) }
                     ) {
-                        Text(stringResource(R.string.common_done))
+                        Text(
+                            stringResource(R.string.common_done),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }

@@ -3124,6 +3124,10 @@ fun formatPhoneNumber(
         // A dial string is not a phone number: libphonenumber reads the digits
         // of "*21*2258#" as 212258 and would paint "021 2258".
         if (raw.any { it == '*' || it == '#' || it == ',' || it == ';' }) raw
+        // Short codes are not phone numbers either: 198 is one number, not
+        // "1 98", which is what the short-number metadata produced. Google
+        // Messages paints the digits alone, so join them.
+        else if (raw.count { it.isDigit() } < 7) raw.filter { it.isDigit() || it == '+' }
         else com.anindra.messages.data.PhoneNumberUtils.displayFor(raw, region)
     )
 

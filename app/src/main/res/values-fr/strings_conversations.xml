@@ -14,6 +14,8 @@
     <string name="group_name_title">Ajouter un nom de groupe</string>
     <string name="group_name_field">Nom du groupe (facultatif)</string>
     <string name="group_name_visibility">Vous seul pouvez voir ce nom de groupe</string>
+    <string name="group_name_clear">Effacer le texte</string>
+    <string name="group_name_remaining">%1$s caractères restants</string>
     <string name="contact_mobile">Mobile %s</string>
     <string name="new_chat_to">À :</string>
     <string name="new_chat_hint">Saisissez un nom, un numéro de téléphone ou un e-mail</string>

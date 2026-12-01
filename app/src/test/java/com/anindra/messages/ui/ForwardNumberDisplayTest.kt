@@ -32,6 +32,14 @@ class ForwardNumberDisplayTest {
     }
 
     @Test
+    fun aShortCodeKeepsItsDigitsTogether() {
+        assertEquals("198", painted("198"))
+        assertEquals("199", painted("199"))
+        // The emulator's contacts store the code with the metadata's space.
+        assertEquals("198", painted("1 98"))
+    }
+
+    @Test
     fun aLandlineGetsTheCanonicalNationalSpacing() {
         assertEquals("021 6600 0000", painted("021-660-00000"))
     }
