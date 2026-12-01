@@ -22,7 +22,7 @@
     <string name="new_chat_to">Кому:</string>
     <string name="new_chat_hint">Введите имя, номер телефона или адрес эл. почты</string>
     <string name="new_chat_only_phone">Сообщения можно отправлять только на номера телефонов</string>
-    <string name="new_chat_send_to">Отправить «%s»</string>
+    <string name="new_chat_send_to">Отправить на номер %s</string>
     <string name="text_placeholder">Текстовое сообщение</string>
     <string name="conversations_archived">Архив</string>
     <string name="conversations_spam_blocked">Спам и блокировка</string>

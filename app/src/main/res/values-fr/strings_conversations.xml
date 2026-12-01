@@ -21,7 +21,7 @@
     <string name="new_chat_to">À :</string>
     <string name="new_chat_hint">Saisissez un nom, un numéro de téléphone ou un e-mail</string>
     <string name="new_chat_only_phone">Seuls les numéros de téléphone peuvent être message</string>
-    <string name="new_chat_send_to">Envoyer à « %s »</string>
+    <string name="new_chat_send_to">Envoyer au %s</string>
     <string name="text_placeholder">Message texte</string>
     <string name="conversations_archived">Archivées</string>
     <string name="conversations_spam_blocked">Spams et conversations bloquées</string>

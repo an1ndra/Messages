@@ -46,8 +46,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
@@ -59,8 +63,28 @@ data class Contact(val name: String, val number: String, val workProfile: Boolea
 
 /**
  * Google Messages matches a word start, not a substring: "T" finds "Prize Team"
- * and "T1", but not "Dr. Patel Clinic".
+ * and "T1", but not "Dr. Patel Clinic". The matched letters are painted in the
+ * primary colour, so the row shows why it matched.
  */
+internal fun highlightedName(
+    name: String,
+    query: String,
+    color: Color
+): AnnotatedString {
+    val q = query.trim()
+    val range = if (q.isEmpty()) null else run {
+        var start = 0
+        name.split(' ').firstOrNull { it.startsWith(q, ignoreCase = true) }?.let { word ->
+            start = name.indexOf(word, start)
+            start until start + q.length
+        }
+    }
+    return if (range == null) AnnotatedString(name) else buildAnnotatedString {
+        append(name)
+        addStyle(SpanStyle(color = color), range.first, range.last + 1)
+    }
+}
+
 internal fun contactMatchesQuery(name: String, number: String, query: String): Boolean {
     val q = query.trim()
     if (q.isEmpty()) return true
@@ -128,15 +152,15 @@ fun NewChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
-                        .padding(horizontal = 18.dp)
+                        .height(46.dp)
+                        .padding(start = 24.dp, end = 18.dp)
                 ) {
                     Text(
                         stringResource(R.string.new_chat_to),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(18.dp))
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -164,16 +188,16 @@ fun NewChatScreen(
             }
 
             if (typed.isBlank()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(15.dp))
                 Surface(
                     onClick = onNewGroup,
                     color = MaterialTheme.colorScheme.startChatAction,
                     contentColor = MaterialTheme.colorScheme.onStartChatAction,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .height(36.dp)
+                        .padding(horizontal = 12.dp)
+                        .height(40.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +213,7 @@ fun NewChatScreen(
                     }
                 }
             } else {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shape = RoundedCornerShape(16.dp),
@@ -205,14 +229,26 @@ fun NewChatScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onPick(typed, null) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        .padding(horizontal = 20.dp, vertical = 14.dp)
                                 ) {
                                     PersonAvatar("#", size = 40.dp)
-                                    Spacer(Modifier.width(16.dp))
-                                    Text(
-                                        text = context.getString(R.string.new_chat_send_to, typed),
-                                        style = MaterialTheme.typography.bodyLarge
-                                    )
+                                    Spacer(Modifier.width(15.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = context.getString(
+                                                R.string.new_chat_send_to,
+                                                formatPhoneNumber(typed)
+                                            ),
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                        Text(
+                                            text = typed,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -223,13 +259,20 @@ fun NewChatScreen(
                                     .fillMaxWidth()
                                     .animateItem()
                                     .clickable { onPick(contact.number, contact.name) }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp)
                             ) {
                                 PersonAvatar(contact.number, size = 40.dp)
-                                Spacer(Modifier.width(16.dp))
+                                Spacer(Modifier.width(15.dp))
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(contact.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            text = highlightedName(
+                                                contact.name,
+                                                typed,
+                                                MaterialTheme.colorScheme.primary
+                                            ),
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
                                         if (contact.workProfile) {
                                             Spacer(Modifier.width(6.dp))
                                             WorkProfileBadge()
@@ -245,8 +288,11 @@ fun NewChatScreen(
                                 }
                             }
                             if (index != filtered.lastIndex) {
-                                androidx.compose.material3.HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                                Spacer(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
                                 )
                             }
                         }

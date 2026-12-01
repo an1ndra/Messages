@@ -32,6 +32,12 @@ class ForwardNumberDisplayTest {
     }
 
     @Test
+    fun aSevenDigitNumberKeepsGoogleMessagesSpacing() {
+        // Google Messages paints the Send to title as "555-1239" from "5551239".
+        assertEquals("555-1239", formatPhoneNumber("5551239", "US").filter { it != BidiText.LRI && it != BidiText.PDI })
+    }
+
+    @Test
     fun aShortCodeKeepsItsDigitsTogether() {
         assertEquals("198", painted("198"))
         assertEquals("199", painted("199"))

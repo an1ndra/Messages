@@ -21,7 +21,7 @@
     <string name="new_chat_to">收件者:</string>
     <string name="new_chat_hint">輸入名稱、電話號碼或電子郵件地址</string>
     <string name="new_chat_only_phone">僅能傳送訊息給電話號碼</string>
-    <string name="new_chat_send_to">傳送至「%s」</string>
+    <string name="new_chat_send_to">傳送至 %s</string>
     <string name="text_placeholder">輸入訊息</string>
     <string name="conversations_archived">已封存</string>
     <string name="conversations_spam_blocked">垃圾郵件與已封鎖</string>

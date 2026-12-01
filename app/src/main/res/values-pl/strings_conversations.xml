@@ -22,7 +22,7 @@
     <string name="new_chat_to">Do:</string>
     <string name="new_chat_hint">Wpisz nazwę, numer telefonu lub e-mail</string>
     <string name="new_chat_only_phone">Do numerów telefonów można wysyłać wiadomości</string>
-    <string name="new_chat_send_to">Wyślij do „%s”</string>
+    <string name="new_chat_send_to">Wyślij pod numer %s</string>
     <string name="text_placeholder">Wiadomość tekstowa</string>
     <string name="conversations_archived">Zarchiwizowane</string>
     <string name="conversations_spam_blocked">Spam i zablokowane</string>

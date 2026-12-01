@@ -21,7 +21,7 @@
     <string name="new_chat_to">收件人:</string>
     <string name="new_chat_hint">输入姓名、电话号码或电子邮件地址</string>
     <string name="new_chat_only_phone">只能向电话号码发送消息</string>
-    <string name="new_chat_send_to">发送至「%s」</string>
+    <string name="new_chat_send_to">发送到 %s</string>
     <string name="text_placeholder">输入消息</string>
     <string name="conversations_archived">已归档</string>
     <string name="conversations_spam_blocked">垃圾邮件和已阻止</string>

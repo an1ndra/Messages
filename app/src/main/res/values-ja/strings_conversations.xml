@@ -22,7 +22,7 @@
     <string name="new_chat_to">宛先:</string>
     <string name="new_chat_hint">名前、電話番号、メールアドレスを入力</string>
     <string name="new_chat_only_phone">メッセージを送信できるのは電話番号のみです</string>
-    <string name="new_chat_send_to">「%s」に送信</string>
+    <string name="new_chat_send_to">%s に送信</string>
     <string name="text_placeholder">テキストメッセージ</string>
     <string name="conversations_archived">アーカイブ</string>
     <string name="conversations_spam_blocked">迷惑メールとブロック</string>

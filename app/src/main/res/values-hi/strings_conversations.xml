@@ -22,7 +22,7 @@
     <string name="new_chat_to">प्रति:</string>
     <string name="new_chat_hint">नाम, फ़ोन नंबर या ईमेल डालें</string>
     <string name="new_chat_only_phone">केवल फ़ोन नंबरों को संदेश भेजे जा सकते हैं</string>
-    <string name="new_chat_send_to">“%s” को भेजें</string>
+    <string name="new_chat_send_to">%s पर भेजें</string>
     <string name="text_placeholder">पाठ संदेश</string>
     <string name="conversations_archived">संग्रहीत</string>
     <string name="conversations_spam_blocked">स्पैम और ब्लॉक</string>

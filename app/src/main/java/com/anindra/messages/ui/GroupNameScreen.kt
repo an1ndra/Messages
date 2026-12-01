@@ -122,20 +122,27 @@ fun GroupNameScreen(
                         .height(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // Google Messages: two people sit diagonally at 56dp; three
+                    // shrink to 48dp and stack as one above a pair.
                     val shown = recipients.take(3)
                     shown.forEachIndexed { index, address ->
                         val x = when (shown.size) {
                             1 -> 0.dp
-                            2 -> if (index == 0) (-19).dp else 19.dp
-                            else -> 30.dp * (index - 1)
+                            2 -> if (index == 0) (-20).dp else 20.dp
+                            else -> when (index) {
+                                0 -> 0.dp
+                                1 -> (-24).dp
+                                else -> 24.dp
+                            }
                         }
                         val y = when (shown.size) {
                             1 -> 0.dp
-                            else -> if (index == 0) (-19).dp else 19.dp
+                            2 -> if (index == 0) (-20).dp else 20.dp
+                            else -> if (index == 0) (-18).dp else 24.dp
                         }
                         PersonAvatar(
                             address,
-                            size = 57.dp,
+                            size = if (shown.size >= 3) 48.dp else 57.dp,
                             modifier = Modifier.offset(x = x, y = y)
                         )
                     }
