@@ -140,7 +140,10 @@ internal object MessageImageFetcher : Fetcher.Factory<CoilUri> {
             val file = contactCacheFile(
                 context.cacheDir,
                 uri.pathSegments[1],
-                uri.fragment?.removePrefix("v=")
+                // The fragment also carries the store revision (`58-r3`) so
+                // Coil's key changes on a contacts edit; the disk file is keyed
+                // by the provider's photo id alone, so a resume reuses it.
+                uri.fragment?.removePrefix("v=")?.substringBefore("-r")
             )
             val cached = file.isFile && file.length() > 0
             if (!cached) {

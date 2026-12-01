@@ -55,11 +55,23 @@ object ContactPhotoStore {
         prefs(context).edit().putString(address, encoded).apply()
     }
 
+    /**
+     * Forgets every resolved URI but keeps the thumbnail files: a resume forces
+     * a fresh lookup (so an edit made while the app was closed is picked up)
+     * while an unchanged photo is still served from disk. The revision makes
+     * the avatars re-resolve without flashing the silhouette.
+     */
+    @Synchronized
+    fun expire(context: Context) {
+        memory.clear()
+        prefs(context).edit().clear().apply()
+        _revision.value++
+    }
+
+    /** Drops the URIs and their downloaded thumbnails (Contacts changed). */
     @Synchronized
     fun invalidate(context: Context) {
-        memory.clear()
-        _revision.value++
-        prefs(context).edit().clear().apply()
+        expire(context)
         File(context.cacheDir, "image_source")
             .listFiles { file -> file.name.startsWith("contact_") }
             ?.forEach { it.delete() }
