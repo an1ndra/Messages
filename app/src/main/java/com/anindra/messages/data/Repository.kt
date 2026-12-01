@@ -4234,6 +4234,7 @@ class Repository(private val context: Context) {
     fun invalidateContactNames() {
         contactCache.invalidate()
         ContactLookup.invalidateIndex()
+        ContactPhotoStore.invalidate(context)
     }
 
     private fun lookupContactName(address: String): String? {

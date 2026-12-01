@@ -54,6 +54,19 @@ class MessageImageFetcherTest {
     }
 
     @Test
+    fun theContactCacheFileFollowsThePhotoId() {
+        val dir = File("/tmp/cache")
+        assertEquals(
+            File(File(dir, "image_source"), "contact_20_58"),
+            MessageImageFetcher.contactCacheFile(dir, "20", "58")
+        )
+        assertEquals(
+            File(File(dir, "image_source"), "contact_20_0"),
+            MessageImageFetcher.contactCacheFile(dir, "20", null)
+        )
+    }
+
+    @Test
     fun pruningDropsTheOldestFilesFirst() {
         val dir = File.createTempFile("image-cache", "").apply {
             delete()

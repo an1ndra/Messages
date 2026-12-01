@@ -28,7 +28,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import com.anindra.messages.ui.theme.incomingBubble
+import com.anindra.messages.ui.theme.onSelectedBubble
 import com.anindra.messages.ui.theme.outgoingBubble
 import com.anindra.messages.ui.theme.selectedBubble
 
@@ -100,16 +103,26 @@ internal fun ContactCardBubble(
                     text = name ?: label,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isMe) cs.onPrimaryContainer else cs.onSurface
+                    color = contactCardTextColor(cs, isSelected, isMe)
                 )
                 if (number != null) {
                     Text(
                         text = number,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (isMe) cs.onPrimaryContainer else cs.onSurfaceVariant
+                        color = contactCardNumberColor(cs, isSelected, isMe)
                     )
                 }
             }
         }
     }
 }
+
+/** The card's name: selected bubbles use the same ink as a selected text bubble. */
+internal fun contactCardTextColor(cs: ColorScheme, isSelected: Boolean, isMe: Boolean): Color =
+    if (isSelected) cs.onSelectedBubble else if (isMe) cs.onPrimaryContainer else cs.onSurface
+
+/** The card's number, one step quieter than the name until it is selected. */
+internal fun contactCardNumberColor(cs: ColorScheme, isSelected: Boolean, isMe: Boolean): Color =
+    if (isSelected) cs.onSelectedBubble
+    else if (isMe) cs.onPrimaryContainer
+    else cs.onSurfaceVariant

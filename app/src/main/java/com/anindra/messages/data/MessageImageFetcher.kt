@@ -1,6 +1,5 @@
 package com.anindra.messages.data
 
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
@@ -18,8 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
-import okio.buffer
-import okio.source
 
 /**
  * Coil fetchers for the two provider-backed images the app shows (#596
@@ -75,6 +72,10 @@ internal object MessageImageFetcher : Fetcher.Factory<CoilUri> {
 
     internal fun mmsCacheFile(cacheDir: File, partId: String): File =
         File(File(cacheDir, "image_source"), "mms_part_$partId")
+
+    /** `contact_<contactId>_<photoId>`, so a new photo is a new cache entry. */
+    internal fun contactCacheFile(cacheDir: File, contactId: String, version: String?): File =
+        File(File(cacheDir, "image_source"), "contact_${contactId}_${version ?: "0"}")
 
     /** Old parts are not needed once the message is read; keep the folder bounded. */
     internal fun pruneCache(dir: File, maxBytes: Long = MAX_CACHE_BYTES) {
@@ -136,47 +137,46 @@ internal object MessageImageFetcher : Fetcher.Factory<CoilUri> {
         override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
             val context = options.context
             val started = System.currentTimeMillis()
-            val thumbnail = runCatching {
-                ContactsContract.Contacts.openContactPhotoInputStream(
-                    context.contentResolver,
-                    contactUri(uri),
-                    false
-                )
-            }.getOrNull()
-            if (thumbnail == null) {
-                // No thumbnail row (some providers only serve the photo): let
-                // the photo stream stand in rather than showing the silhouette
-                // for a contact that has a picture.
-                return@withContext openPhoto(context.contentResolver, uri, started)
+            val file = contactCacheFile(
+                context.cacheDir,
+                uri.pathSegments[1],
+                uri.fragment?.removePrefix("v=")
+            )
+            val cached = file.isFile && file.length() > 0
+            if (!cached) {
+                val thumbnail = runCatching {
+                    ContactsContract.Contacts.openContactPhotoInputStream(
+                        context.contentResolver,
+                        contactUri(uri),
+                        false
+                    )
+                }.getOrNull()
+                val stream = thumbnail ?: runCatching {
+                    context.contentResolver.openInputStream(uri)
+                }.getOrNull()
+                    ?: return@withContext null
+                file.parentFile?.mkdirs()
+                val temp = File.createTempFile("contact_", ".tmp", file.parentFile)
+                try {
+                    stream.use { input -> temp.outputStream().use { out -> input.copyTo(out) } }
+                    temp.renameTo(file)
+                } finally {
+                    temp.delete()
+                }
+                pruneCache(file.parentFile ?: return@withContext null)
             }
+            if (!file.isFile || file.length() == 0L) return@withContext null
             android.util.Log.d(
                 TAG,
-                "kind=contact source=thumbnail " +
+                "kind=contact cached=$cached bytes=${file.length()} " +
                     "ms=${System.currentTimeMillis() - started}"
             )
             SourceFetchResult(
-                source = ImageSource(thumbnail.source().buffer(), FileSystem.SYSTEM),
+                source = ImageSource(file.toOkioPath(), FileSystem.SYSTEM),
                 mimeType = "image/*",
                 dataSource = DataSource.DISK
             )
         }
-
-        private fun openPhoto(
-            resolver: ContentResolver,
-            photoUri: Uri,
-            started: Long
-        ): FetchResult? = runCatching {
-            val stream = resolver.openInputStream(photoUri) ?: return null
-            android.util.Log.d(
-                TAG,
-                "kind=contact source=photo ms=${System.currentTimeMillis() - started}"
-            )
-            SourceFetchResult(
-                source = ImageSource(stream.source().buffer(), FileSystem.SYSTEM),
-                mimeType = "image/*",
-                dataSource = DataSource.DISK
-            )
-        }.getOrNull()
 
         /** `contacts/<id>/photo` -> `contacts/<id>`, keeping the URI's authority. */
         private fun contactUri(photoUri: Uri): Uri = Uri.Builder()
