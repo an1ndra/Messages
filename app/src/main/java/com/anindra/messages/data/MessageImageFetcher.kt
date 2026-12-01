@@ -43,7 +43,12 @@ internal object MessageImageFetcher : Fetcher.Factory<CoilUri> {
     override fun create(data: CoilUri, options: Options, imageLoader: ImageLoader): Fetcher? {
         val uri = data.toAndroidUri()
         return when {
-            isMmsPart(uri.toString()) -> MmsPartFetcher(uri, options)
+            // Only pictures belong in the image cache: a video or audio part
+            // would be a whole file copied to disk for a frame that is decoded
+            // by MediaMetadataRetriever/MediaPlayer, not by Coil.
+            isMmsPart(uri.toString()) &&
+                options.context.contentResolver.getType(uri)?.startsWith("image/") == true ->
+                MmsPartFetcher(uri, options)
             isContactPhoto(uri.toString()) -> ContactPhotoFetcher(uri, options)
             else -> null
         }

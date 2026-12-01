@@ -175,7 +175,9 @@ object ContactLookup {
         val number: String,
         val digits: String,
         val name: String?,
-        val id: String
+        val id: String,
+        val photoUri: String?,
+        val photoId: Long?
     )
 
     @Volatile private var indexEntries: List<IndexEntry>? = null
@@ -189,7 +191,9 @@ object ContactLookup {
                 context.contentResolver.query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                     arrayOf(NUMBER, CONTACT_ID,
-                        ContactsContract.Contacts.DISPLAY_NAME),
+                        ContactsContract.Contacts.DISPLAY_NAME,
+                        ContactsContract.Contacts.PHOTO_URI,
+                        ContactsContract.Contacts.PHOTO_ID),
                     null, null, null
                 )?.use { c ->
                     val numIdx = c.getColumnIndex(NUMBER)
@@ -197,6 +201,8 @@ object ContactLookup {
                     // "_id" is the data row, so the contact id is CONTACT_ID.
                     val idIdx = c.getColumnIndex(CONTACT_ID)
                     val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+                    val photoIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
+                    val photoIdIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
                     while (c.moveToNext()) {
                         val n = if (numIdx >= 0) c.getString(numIdx) else null
                         val digits = n?.filter { it.isDigit() } ?: ""
@@ -205,7 +211,9 @@ object ContactLookup {
                             n ?: "",
                             digits,
                             if (nameIdx >= 0) c.getString(nameIdx) else null,
-                            if (idIdx >= 0) (c.getString(idIdx) ?: "") else ""
+                            if (idIdx >= 0) (c.getString(idIdx) ?: "") else "",
+                            if (photoIdx >= 0) c.getString(photoIdx) else null,
+                            if (photoIdIdx >= 0 && !c.isNull(photoIdIdx)) c.getLong(photoIdIdx) else null
                         )
                     }
                 }
@@ -221,7 +229,17 @@ object ContactLookup {
      * returns the contact whose number matches [number] by tail + compatibility,
      * but only when the match is unique.
      */
-    fun scanFor(context: Context, number: String): SavedContact? {
+    fun scanFor(context: Context, number: String): SavedContact? =
+        match(context, number)?.let { SavedContact(contactId = it.id, displayName = it.name) }
+
+    /**
+     * The contact photo for [number] from the same index the name scan uses, so
+     * resolving an avatar is a list walk, not a second provider query.
+     */
+    fun avatarFor(context: Context, number: String): Pair<String?, Long?>? =
+        match(context, number)?.let { it.photoUri to it.photoId }
+
+    private fun match(context: Context, number: String): IndexEntry? {
         val wanted = number.filter { it.isDigit() }
         if (wanted.length < MIN_MATCH_DIGITS) return null
         val wantedTail = wanted.takeLast(MIN_MATCH_DIGITS)
@@ -238,8 +256,7 @@ object ContactLookup {
             .distinctBy { it.id }
         if (matches.size != 1) return null
         val e = matches.first()
-        if (e.id.isBlank()) return null
-        return SavedContact(contactId = e.id, displayName = e.name)
+        return e.takeIf { it.id.isNotBlank() }
     }
 
     /** Shortest run of digits worth treating as a subscriber number. */

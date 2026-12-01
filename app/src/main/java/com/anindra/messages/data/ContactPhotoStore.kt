@@ -56,6 +56,20 @@ object ContactPhotoStore {
     }
 
     /**
+     * One write for a whole list of conversations, so a batch resolve bumps the
+     * revision once instead of once per address.
+     */
+    @Synchronized
+    fun putAll(context: Context, values: Map<String, String>) {
+        if (values.isEmpty()) return
+        memory.putAll(values)
+        prefs(context).edit().apply {
+            values.forEach { (address, value) -> putString(address, value) }
+        }.apply()
+        _revision.value++
+    }
+
+    /**
      * Forgets every resolved URI but keeps the thumbnail files: a resume forces
      * a fresh lookup (so an edit made while the app was closed is picked up)
      * while an unchanged photo is still served from disk. The revision makes

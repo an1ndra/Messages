@@ -4283,6 +4283,25 @@ class Repository(private val context: Context) {
         }
     }
 
+    /**
+     * Fills the avatar store for [addresses] from the contact index in one pass.
+     * The list screen calls this when its rows change, so no avatar in the list
+     * has to run its own Contacts query while composing.
+     */
+    fun refreshContactPhotos(addresses: List<String>) {
+        if (addresses.isEmpty()) return
+        Thread({
+            val now = System.currentTimeMillis()
+            val values = LinkedHashMap<String, String>()
+            for (address in addresses.distinct()) {
+                val photo = ContactLookup.avatarFor(context, address)
+                values[address] = ContactPhotoStore.encode(photo?.first, photo?.second, now)
+            }
+            ContactPhotoStore.putAll(context, values)
+            Log.d("ContactPhotos", "batch=${values.size}")
+        }, "contact-photos").start()
+    }
+
     /** Re-resolves display names from ContactsContract for all conversations. */
     fun refreshContactNames() {
         // A photo changed while the app was closed raises no ContentObserver
