@@ -629,6 +629,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Contacts name for an address, or null when it is not in Contacts. */
     fun contactNameFor(address: String): String? = repo.contactNameFor(address)
 
+    /** Fills the avatar cache for the list in one Contacts pass. */
+    fun refreshContactPhotos(addresses: List<String>) = repo.refreshContactPhotos(addresses)
+
     /** A group's own name, or blank for a 1:1 conversation. */
     fun conversationGroupTitle(conversationId: Long): String =
         repo.groupTitleBlocking(conversationId)

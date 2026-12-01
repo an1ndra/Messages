@@ -68,7 +68,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -416,6 +416,10 @@ fun ConversationsScreen(
     // A thread is classified once, when the list first sees it, and stored; the
     // tab only ever filters what is already there.
     LaunchedEffect(conversations) { vm.classifyInboxCategories(conversations) }
+    // One Contacts pass for every row, so no avatar runs its own lookup while
+    // composing. Keyed on the addresses: a new message must not re-scan.
+    val avatarAddresses = remember(conversations) { conversations.map { it.address } }
+    LaunchedEffect(avatarAddresses) { vm.refreshContactPhotos(avatarAddresses) }
     LaunchedEffect(vm.settings.inboxCategoriesEnabled) {
         if (!vm.settings.inboxCategoriesEnabled) vm.inboxCategory = null
     }
@@ -644,7 +648,7 @@ fun ConversationsScreen(
             }
 
             syncProgress?.let { progress ->
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()

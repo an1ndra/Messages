@@ -116,16 +116,23 @@ fun PersonAvatar(
     val fill = backgroundColor ?: avatarColor(key)
     val glyphTint = tint ?: avatarGlyphInk(MaterialTheme.colorScheme)
     val context = LocalContext.current
-    val photoUri by produceState<String?>(initialValue = photoUriCache.get(key), key) {
+    // Seeded from the store, not only the in-process cache: a cold start has a
+    // photo URI for every row it resolved before, so the image request starts on
+    // the first frame instead of waiting for a Contacts query.
+    val contactsRevision = com.anindra.messages.data.ContactPhotoStore.revision
+    val stored = remember(key, photoModel, contactsRevision) {
+        if (photoModel != null) null else com.anindra.messages.data.ContactPhotoStore.get(context, key)
+    }
+    val photo by produceState<String?>(initialValue = stored, key, photoModel, contactsRevision) {
         if (photoModel != null) {
             value = null
             return@produceState
         }
-        val hit = photoUriCache.get(key)
-        if (hit != null) { value = hit.ifBlank { null }; return@produceState }
-        value = withContext(Dispatchers.IO) {
-            resolveContactPhotoUri(context, key).also { photoUriCache.put(key, it) }
-        }
+        val hit = com.anindra.messages.data.ContactPhotoStore.get(context, key)
+        if (hit != null) { value = hit; return@produceState }
+        val resolved = withContext(Dispatchers.IO) { resolveContactPhoto(context, key) }
+        com.anindra.messages.data.ContactPhotoStore.put(context, key, resolved)
+        value = resolved
     }
     Box(
         modifier = modifier
@@ -133,7 +140,9 @@ fun PersonAvatar(
             .background(fill, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        val model = photoModel ?: photoUri
+        val version = com.anindra.messages.data.ContactPhotoStore.versionOf(photo)
+        val photoUri = com.anindra.messages.data.ContactPhotoStore.uriOf(photo)
+        val model = contactPhotoModel(photoModel, photoUri, version, contactsRevision)
         if (model != null) {
             coil3.compose.AsyncImage(
                 model = model,
@@ -151,8 +160,6 @@ fun PersonAvatar(
         }
     }
 }
-
-private val photoUriCache = PhotoUriCache()
 
 /** Resolves the contact's photo URI via ContactsContract (no caching). */
 /**
@@ -208,15 +215,25 @@ fun OwnerAvatar(
     }
 }
 
-private fun resolveContactPhotoUri(context: Context, number: String): String? = try {
+private fun resolveContactPhoto(context: Context, number: String): String = try {
     val lookupUri = Uri.withAppendedPath(
         ContactsContract.AUTHORITY_URI, "phone_lookup/" + Uri.encode(number)
     )
-    context.contentResolver.query(lookupUri, arrayOf("photo_uri"), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0)?.ifBlank { null } else null
-    }
+    context.contentResolver.query(
+        lookupUri, arrayOf("photo_uri", "photo_id"), null, null, null
+    )?.use { c ->
+        if (!c.moveToFirst()) {
+            com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
+        } else {
+            com.anindra.messages.data.ContactPhotoStore.encode(
+                c.getString(0)?.ifBlank { null },
+                if (c.isNull(1)) null else c.getLong(1),
+                System.currentTimeMillis()
+            )
+        }
+    } ?: com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
 } catch (_: Exception) {
-    null
+    com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
 }
 
 /** Small briefcase glyph marking a contact that comes from the work profile. */
@@ -432,4 +449,18 @@ internal fun DialogText(
         style = directionalStyle(style, text),
         textAlign = textAlign
     )
+}
+
+/**
+ * The Coil model for an avatar. The fragment carries both the provider's photo
+ * id and the store revision, so a contact edit is a new cache key even when the
+ * provider keeps the same photo id.
+ */
+internal fun contactPhotoModel(
+    photoModel: Any?,
+    uri: String?,
+    version: String?,
+    revision: Int
+): Any? = photoModel ?: uri?.let {
+    if (version != null) "$it#v=$version-r$revision" else it
 }
