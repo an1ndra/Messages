@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.data.AddressIdentity
+import com.anindra.messages.ui.theme.onStartChatAction
+import com.anindra.messages.ui.theme.startChatAction
 
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
 
@@ -99,20 +103,20 @@ fun NewChatScreen(
         }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(0.dp))
 
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(40.dp)
                         .padding(horizontal = 18.dp)
                 ) {
                     Text(
@@ -147,26 +151,30 @@ fun NewChatScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
-            Button(
+            Surface(
                 onClick = onNewGroup,
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
+                color = MaterialTheme.colorScheme.startChatAction,
+                contentColor = MaterialTheme.colorScheme.onStartChatAction,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 8.dp)
+                    .height(36.dp)
             ) {
-                Icon(Icons.Rounded.GroupAdd, contentDescription = null, modifier = Modifier.width(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    stringResource(R.string.contact_create_group),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Icon(Icons.Rounded.GroupAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.contact_create_group),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
 
             if (typed.isBlank()) return@Column
@@ -183,7 +191,7 @@ fun NewChatScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                 .clickable { onPick(typed, null) }
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
@@ -203,7 +211,7 @@ fun NewChatScreen(
                             .fillMaxWidth()
                             .animateItem()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                             .clickable { onPick(contact.number, contact.name) }
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {

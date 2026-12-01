@@ -112,18 +112,18 @@ fun NewGroupScreen(
         Box(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SettingsLayout.SCREEN_PADDING, vertical = 8.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     if (chosen.isEmpty()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .height(40.dp)
                                 .padding(horizontal = 18.dp)
                         ) {
                             Text(
@@ -221,84 +221,67 @@ fun NewGroupScreen(
                     }
                 }
 
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .weight(1f)
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 8.dp, vertical = 4.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    LazyColumn {
-                        itemsIndexed(filtered, key = { _, contact -> contact.number }) { index, contact ->
-                            val picked = contact.number in chosen
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateItem()
-                                    .padding(
-                                        horizontal = if (picked) 6.dp else 0.dp,
-                                        vertical = if (picked) 3.dp else 0.dp
-                                    )
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .background(
-                                        if (picked) MaterialTheme.colorScheme.secondaryContainer
-                                        else MaterialTheme.colorScheme.surface
-                                    )
-                                    .clickable {
-                                        if (picked) {
-                                            chosen = chosen - contact.number
-                                        } else {
-                                            chosen = chosen + contact.number
-                                            // Clear the query so the next name can be
-                                            // typed straight away, like Google Messages.
-                                            query = ""
-                                        }
+                    itemsIndexed(filtered, key = { _, contact -> contact.number }) { _, contact ->
+                        val picked = contact.number in chosen
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    if (picked) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerLowest
+                                )
+                                .clickable {
+                                    if (picked) {
+                                        chosen = chosen - contact.number
+                                    } else {
+                                        chosen = chosen + contact.number
+                                        // Clear the query so the next name can be
+                                        // typed straight away, like Google Messages.
+                                        query = ""
                                     }
-                                    .padding(
-                                        start = if (picked) 10.dp else 16.dp,
-                                        end = 16.dp,
-                                        top = 10.dp,
-                                        bottom = 10.dp
-                                    )
-                            ) {
-                                PersonAvatar(contact.number, size = 40.dp)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        contact.name,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        stringResource(R.string.contact_mobile, formatPhoneNumber(contact.number)),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
-                                if (contact.workProfile) {
-                                    Spacer(Modifier.width(4.dp))
-                                    WorkProfileBadge()
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        if (picked) Icons.Rounded.CheckCircle
-                                        else Icons.Rounded.RadioButtonUnchecked,
-                                        contentDescription = if (picked) stringResource(R.string.contact_selected) else null,
-                                        tint = if (picked) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            PersonAvatar(contact.number, size = 40.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    contact.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    stringResource(R.string.contact_mobile, formatPhoneNumber(contact.number)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            if (index != filtered.lastIndex) {
-                                androidx.compose.material3.HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                            if (contact.workProfile) {
+                                Spacer(Modifier.width(4.dp))
+                                WorkProfileBadge()
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (picked) Icons.Rounded.CheckCircle
+                                    else Icons.Rounded.RadioButtonUnchecked,
+                                    contentDescription = if (picked) stringResource(R.string.contact_selected) else null,
+                                    tint = if (picked) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
@@ -320,7 +303,7 @@ fun NewGroupScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                     ) {
                         Text(stringResource(R.string.common_next))
                         Spacer(Modifier.width(8.dp))

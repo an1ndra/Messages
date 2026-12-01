@@ -73,7 +73,7 @@ internal val LightColors = lightColorScheme(
     surfaceBright = Color(0xFFFCFCFE),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF2F3F9),
-    surfaceContainer = Color(0xFFECECF3),
+    surfaceContainer = Color(0xFFF0F4F9),
     surfaceContainerHigh = Color(0xFFE6E7ED),
     surfaceContainerHighest = Color(0xFFE1E2E8)
 )
@@ -202,7 +202,7 @@ internal val LightHighContrastColors = lightColorScheme(
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF2F3F9),
-    surfaceContainer = Color(0xFFECECF3),
+    surfaceContainer = Color(0xFFF0F4F9),
     surfaceContainerHigh = Color(0xFFE6E7ED),
     surfaceContainerHighest = Color(0xFFE1E2E8)
 )
@@ -287,6 +287,13 @@ val ColorScheme.startChatContent: Color
 // The previous hard-coded blue never followed the wallpaper pair (#347).
 val ColorScheme.selectedBubble: Color get() = primary
 val ColorScheme.onSelectedBubble: Color get() = onPrimary
+
+/** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
+val ColorScheme.startChatAction: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFFC2E7FF) else Color(0xFF004A77)
+
+val ColorScheme.onStartChatAction: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFF001D35) else Color(0xFFC2E7FF)
 
 // Chat date separators and message times use the platform default typeface
 // at a slightly lighter weight than surrounding text.
