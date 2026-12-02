@@ -24,6 +24,7 @@
     <string name="chat_media_contact">جهة اتصال</string>
     <string name="chat_media_audio">صوت</string>
     <string name="chat_media_camera">الكاميرا</string>
+    <string name="chat_media_video">فيديو</string>
     <string name="chat_media_gallery">المعرض</string>
     <string name="chat_location_title">مشاركة موقعك</string>
     <string name="chat_location_body">سيتم إرسال رابط خرائط Google لموقعك الحالي إلى هذه المحادثة.</string>

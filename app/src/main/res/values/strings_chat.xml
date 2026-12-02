@@ -24,6 +24,7 @@
     <string name="chat_media_contact">Contact</string>
     <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Camera</string>
+    <string name="chat_media_video">Video</string>
     <string name="chat_media_gallery">Gallery</string>
     <string name="chat_location_title">Share your location</string>
     <string name="chat_location_body">A Google Maps link to where you are now will be sent to this chat.</string>

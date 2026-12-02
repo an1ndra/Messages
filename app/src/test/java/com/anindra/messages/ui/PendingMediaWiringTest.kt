@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,9 +36,15 @@ class PendingMediaWiringTest {
             "the gallery must use the multi-select picker",
             chat.contains("ActivityResultContracts.PickMultipleVisualMedia()"),
         )
-        assertFalse(
-            "the single-select gallery picker must be gone",
-            chat.contains("ActivityResultContracts.PickVisualMedia()"),
+        assertTrue(
+            "the multi-select picker is limited to pictures",
+            chat.contains("PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)"),
+        )
+        // The one single-select picker is the video tile, which needs VideoOnly.
+        assertEquals(
+            "exactly one single-select visual picker (video)",
+            1,
+            Regex("""ActivityResultContracts\.PickVisualMedia\(\)""").findAll(chat).count(),
         )
     }
 

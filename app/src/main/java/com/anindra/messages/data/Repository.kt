@@ -4409,9 +4409,9 @@ class Repository(private val context: Context) {
     /** Re-resolves display names from ContactsContract for all conversations. */
     fun refreshContactNames() {
         // A photo changed while the app was closed raises no ContentObserver
-        // event, so a resume expires the stored URIs; the thumbnails stay on
-        // disk and an unchanged photo costs only the lookup.
-        ContactPhotoStore.expire(context)
+        // event, so a resume re-resolves every URI. The old entries are kept
+        // until the fresh batch lands: expiring them first made every avatar
+        // fall back to its initial for as long as the batch took.
         Thread {
             try {
                 val ids = mutableListOf<Long>()

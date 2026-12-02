@@ -24,6 +24,7 @@
     <string name="chat_media_contact">مخاطب</string>
     <string name="chat_media_audio">صدا</string>
     <string name="chat_media_camera">دوربین</string>
+    <string name="chat_media_video">ویدیو</string>
     <string name="chat_media_gallery">گالری</string>
     <string name="chat_location_title">اشتراک‌گذاری مکان شما</string>
     <string name="chat_location_body">پیوند Google Maps از مکان فعلی شما به این گفتگو فرستاده می‌شود.</string>

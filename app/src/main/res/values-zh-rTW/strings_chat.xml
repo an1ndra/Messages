@@ -23,6 +23,7 @@
     <string name="chat_media_contact">聯絡人</string>
     <string name="chat_media_audio">音訊</string>
     <string name="chat_media_camera">相機</string>
+    <string name="chat_media_video">影片</string>
     <string name="chat_media_gallery">相簿</string>
     <string name="chat_location_title">分享你的位置</string>
     <string name="chat_location_body">指向你目前位置的 Google 地圖連結將傳送到這個對話。</string>
