@@ -7,7 +7,7 @@
     <string name="conversations_press_back_exit">انقر زر الرجوع مرة أخرى للخروج</string>
 
     <!-- New chat -->
-    <string name="new_group_hint">اكتب أسماء أو أرقام هواتف أو بريدًا إلكترونيًا</string>
+    <string name="new_group_hint">اكتب أسماء أو أرقام هواتف</string>
     <string name="new_group_mms_title">مجموعة MMS جديدة</string>
     <string name="new_group_anyone_else">أي شخص آخر؟</string>
     <string name="new_group_title">محادثة جماعية جديدة</string>
@@ -20,7 +20,7 @@
     <string name="group_name_counter">%2$d/%1$d</string>
     <string name="contact_mobile">جوال %s</string>
     <string name="new_chat_to">إلى:</string>
-    <string name="new_chat_hint">اكتب اسمًا أو رقم هاتف أو بريدًا إلكترونيًا</string>
+    <string name="new_chat_hint">اكتب اسمًا أو رقم هاتف</string>
     <string name="new_chat_only_phone">يمكن إرسال الرسائل إلى أرقام الهواتف فقط</string>
     <string name="new_chat_send_to">إرسال إلى %s</string>
     <string name="text_placeholder">رسالة نصية</string>

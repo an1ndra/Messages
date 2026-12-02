@@ -6,7 +6,7 @@
     <string name="conversations_open_settings">打开设置</string>
     <string name="conversations_press_back_exit">再按一次返回以退出</string>
 
-    <string name="new_group_hint">输入姓名、电话号码或电子邮件地址</string>
+    <string name="new_group_hint">输入姓名或电话号码</string>
     <string name="new_group_mms_title">新建 MMS 群组</string>
     <string name="new_group_anyone_else">还要添加其他人吗？</string>
     <string name="new_group_title">新建群组对话</string>
@@ -19,7 +19,7 @@
     <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">手机 %s</string>
     <string name="new_chat_to">收件人:</string>
-    <string name="new_chat_hint">输入姓名、电话号码或电子邮件地址</string>
+    <string name="new_chat_hint">输入姓名或电话号码</string>
     <string name="new_chat_only_phone">只能向电话号码发送消息</string>
     <string name="new_chat_send_to">发送到 %s</string>
     <string name="text_placeholder">输入消息</string>

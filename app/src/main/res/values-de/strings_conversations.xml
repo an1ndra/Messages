@@ -6,7 +6,7 @@
     <string name="conversations_open_settings">App-Einstellungen öffnen</string>
     <string name="conversations_press_back_exit">Noch einmal Zurück drücken zum Beenden</string>
     <!-- New chat -->
-    <string name="new_group_hint">Namen, Telefonnummern oder E-Mails eingeben</string>
+    <string name="new_group_hint">Namen oder Telefonnummern eingeben</string>
     <string name="new_group_mms_title">Neue MMS-Gruppe</string>
     <string name="new_group_anyone_else">Noch jemand?</string>
     <string name="new_group_title">Neue Gruppenunterhaltung</string>
@@ -19,7 +19,7 @@
     <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">Mobil %s</string>
     <string name="new_chat_to">An:</string>
-    <string name="new_chat_hint">Name, Telefonnummer oder E-Mail eingeben</string>
+    <string name="new_chat_hint">Name oder Telefonnummer eingeben</string>
     <string name="new_chat_only_phone">Es können nur Telefonnummern angerufen werden</string>
     <string name="new_chat_send_to">An %s senden</string>
     <string name="text_placeholder">Textnachricht</string>

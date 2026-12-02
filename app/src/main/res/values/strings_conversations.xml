@@ -7,7 +7,7 @@
     <string name="conversations_press_back_exit">Press back again to exit</string>
 
     <!-- New chat -->
-    <string name="new_group_hint">Type names, phone numbers, or emails</string>
+    <string name="new_group_hint">Type names or phone numbers</string>
     <string name="new_group_mms_title">New group MMS</string>
     <string name="new_group_anyone_else">Anyone else?</string>
     <string name="new_group_title">New group conversation</string>
@@ -20,7 +20,7 @@
     <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">Mobile %s</string>
     <string name="new_chat_to">To:</string>
-    <string name="new_chat_hint">Type name, phone number, or email</string>
+    <string name="new_chat_hint">Type name or phone number</string>
     <string name="new_chat_only_phone">Only phone numbers can be messaged</string>
     <string name="new_chat_send_to">Send to %s</string>
     <string name="text_placeholder">Message</string>

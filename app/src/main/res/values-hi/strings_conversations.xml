@@ -7,7 +7,7 @@
     <string name="conversations_press_back_exit">बाहर निकलने के लिए फिर से बैक दबाएं</string>
 
     <!-- New chat -->
-    <string name="new_group_hint">नाम, फ़ोन नंबर या ईमेल डालें</string>
+    <string name="new_group_hint">नाम या फ़ोन नंबर डालें</string>
     <string name="new_group_mms_title">नया MMS समूह</string>
     <string name="new_group_anyone_else">कोई और?</string>
     <string name="new_group_title">नई समूह बातचीत</string>
@@ -20,7 +20,7 @@
     <string name="group_name_counter">%1$d/%2$d</string>
     <string name="contact_mobile">मोबाइल %s</string>
     <string name="new_chat_to">प्रति:</string>
-    <string name="new_chat_hint">नाम, फ़ोन नंबर या ईमेल डालें</string>
+    <string name="new_chat_hint">नाम या फ़ोन नंबर डालें</string>
     <string name="new_chat_only_phone">केवल फ़ोन नंबरों को संदेश भेजे जा सकते हैं</string>
     <string name="new_chat_send_to">%s पर भेजें</string>
     <string name="text_placeholder">पाठ संदेश</string>
