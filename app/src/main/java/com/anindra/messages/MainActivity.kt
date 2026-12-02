@@ -94,6 +94,8 @@ import com.anindra.messages.ui.SettingsJump
 import com.anindra.messages.ui.InboxCategoryRulesScreen
 import com.anindra.messages.ui.ScheduledMessagesScreen
 import com.anindra.messages.ui.NewChatScreen
+import com.anindra.messages.ui.GroupNameScreen
+import com.anindra.messages.ui.NewGroupScreen
 import com.anindra.messages.ui.AboutScreen
 import com.anindra.messages.ui.SettingsScreen
 import com.anindra.messages.ui.AdvancedSettingsScreen
@@ -217,6 +219,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         contactsObserver = observer
     }
+
+    /** Reads Contacts again after the permission dialog answers. */
+    fun reloadContacts() = loadContacts()
 
     private fun loadContacts() {
         val ctx = getApplication<Application>()
@@ -965,6 +970,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * thread, so the private history between the two stays put. [onReady]
      * receives the group's conversation id.
      */
+    /** New group: create the thread from the picked people and open it. */
+    fun createGroup(addresses: List<String>, onReady: (Long) -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            val id = repo.createGroup(addresses)
+            withContext(Dispatchers.Main) { if (id > 0) onReady(id) }
+        }
+    }
+
     fun finishAddPeople(conversationId: Long, addresses: List<String>, onReady: (Long) -> Unit) {
         scope.launch(Dispatchers.IO) {
             val id = if (repo.isGroup(conversationId)) {
@@ -1546,6 +1559,12 @@ open class MainActivity : FragmentActivity() {
                 val repo = (application as MessagesApplication).repository
                 if (repo.needsInitialImport) repo.requeryFromSystem()
             }
+            // The contacts role is asked for on the screen that needs it, after
+            // the ViewModel's first read; without this the new-chat pickers stay
+            // empty until a contacts change or a restart (#405 follow-up).
+            if (grants[Manifest.permission.READ_CONTACTS] == true) {
+                androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java].reloadContacts()
+            }
             if (Build.VERSION.SDK_INT >= 33 &&
                 grants[Manifest.permission.POST_NOTIFICATIONS] == false
             ) {
@@ -1565,6 +1584,10 @@ open class MainActivity : FragmentActivity() {
         }
 
     private var navRoute by androidx.compose.runtime.mutableStateOf("list")
+    // A group created from the New group picker waits on the naming screen
+    // before the chat opens.
+    /** The people picked in the group picker, carried into the naming step. */
+    private var namingAddresses by androidx.compose.runtime.mutableStateOf(listOf<String>())
     private var pendingOpenAddress by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var pendingOpenConversationId by androidx.compose.runtime.mutableStateOf<Long?>(null)
     private var pendingShareBody by androidx.compose.runtime.mutableStateOf("")
@@ -2051,6 +2074,8 @@ open class MainActivity : FragmentActivity() {
                         "trash" -> navRoute = "settings"
                         "inbox" -> navRoute = "settings"
                         "inbox-rules" -> navRoute = "inbox"
+                        "new-group" -> navRoute = "new"
+                        "group-name" -> navRoute = "new-group"
                         "notif-settings" -> navRoute = "advanced"
                         "auto-delete" -> navRoute = "advanced"
                         "links" -> navRoute = "advanced"
@@ -2064,6 +2089,8 @@ open class MainActivity : FragmentActivity() {
 
                 val routeDepth = mapOf("list" to 0, "opening" to 0, "chat" to 1, "details" to 2, "new" to 1, "settings" to 1, "trash" to 2, "spam" to 2, "inbox" to 2, "inbox-rules" to 3,
                         "advanced" to 2, "about" to 2, "accessibility" to 3,
+                        "new-group" to 2,
+                        "group-name" to 2,
                         "notif-settings" to 3, "auto-delete" to 3, "links" to 3,
                         "transfer-log" to 3,
                         "add-people" to 3, "mms-check" to 3, "scheduled" to 2)
@@ -2190,7 +2217,37 @@ open class MainActivity : FragmentActivity() {
                                                 chatSearchQuery = null
                                                 navRoute = "chat"
                                             }
+                                        },
+                                        onNewGroup = { navRoute = "new-group" }
+                                    )
+                                    "new-group" -> NewGroupScreen(
+                                        vm = vm,
+                                        initialChosen = namingAddresses,
+                                        onBack = {
+                                            namingAddresses = emptyList()
+                                            navRoute = "new"
+                                        },
+                                        onCreate = { addresses ->
+                                            // Next only remembers the people: the
+                                            // thread is created when the name step
+                                            // is finished, so Back can return to
+                                            // the picker with the chips still set.
+                                            namingAddresses = addresses
+                                            navRoute = "group-name"
                                         }
+                                    )
+                                    "group-name" -> GroupNameScreen(
+                                        addresses = namingAddresses,
+                                        onDone = { name ->
+                                            vm.createGroup(namingAddresses) { id ->
+                                                if (name.isNotBlank()) vm.setGroupTitle(id, name)
+                                                namingAddresses = emptyList()
+                                                chatId = id
+                                                chatSearchQuery = null
+                                                navRoute = "chat"
+                                            }
+                                        },
+                                        onBack = { navRoute = "new-group" }
                                     )
                                     "settings" -> if (useNewUi) SettingsScreen(
                                         vm = vm,

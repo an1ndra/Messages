@@ -1138,6 +1138,38 @@ class Repository(private val context: Context) {
      *
      * Returns the new conversation id, or -1 if it could not be created.
      */
+    /**
+     * Creates a group from the New group picker: no 1:1 conversation exists
+     * yet, so the first address becomes the thread's primary and everyone else
+     * a recipient. A 1:1 with the first person is left untouched.
+     */
+    fun createGroup(addresses: List<String>): Long = runOnIo {
+        val wanted = addresses.map { canonical(it).ifEmpty { it.trim() } }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (wanted.size < 2) return@runOnIo -1L
+        val primary = wanted.first()
+        val cv = ContentValues().apply {
+            put("address", primary)
+            put("name", "")
+            put("snippet", "")
+            put("timestamp", System.currentTimeMillis())
+            put("last_is_me", 0)
+        }
+        val newId = db.writableDatabase.insert("conversations", null, cv)
+        if (newId <= 0) return@runOnIo -1L
+        for (a in wanted) {
+            upsertParticipant(db.writableDatabase, a)
+            db.writableDatabase.execSQL(
+                "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                arrayOf(newId, a)
+            )
+        }
+        ensureGroupTitle(newId)
+        notifyChanged()
+        newId
+    }
+
     fun createGroupFrom(conversationId: Long, addresses: List<String>): Long = runOnIo {
         val primaryRow = db.readableDatabase.rawQuery(
             "SELECT address, name FROM conversations WHERE id=?", arrayOf(conversationId.toString())
@@ -3402,6 +3434,24 @@ class Repository(private val context: Context) {
             }
         }
 
+        // Existing groups, keyed by their participant set, so a merge import
+        // files straight back into the thread the user already has.
+        val groupIds = HashMap<String, Long>()
+        run {
+            val byConversation = HashMap<Long, MutableList<String>>()
+            database.rawQuery(
+                "SELECT conversation_id, address FROM conversation_recipients", null
+            ).use { c ->
+                while (c.moveToNext()) {
+                    byConversation.getOrPut(c.getLong(0)) { mutableListOf() } += c.getString(1)
+                }
+            }
+            byConversation.forEach { (id, people) ->
+                if (people.size > 1) groupIds.putIfAbsent(ImportGroups.key(people), id)
+            }
+        }
+        val ownNumbers = ownNumbersBlocking()
+
         val batch = ArrayList<SmsIeBackup.Message>(IMPORT_BATCH)
         var added = 0
         var seen = 0
@@ -3425,6 +3475,7 @@ class Repository(private val context: Context) {
             val baseConflicts = LinkedHashMap(conflicts)
             val baseKnown = HashSet(known)
             val baseByAddress = HashMap(byAddress)
+            val baseGroupIds = HashMap(groupIds)
             val outcome = TransferRetry.run {
                 added = baseAdded
                 skipped = baseSkipped
@@ -3434,12 +3485,50 @@ class Repository(private val context: Context) {
                 known.addAll(baseKnown)
                 byAddress.clear()
                 byAddress.putAll(baseByAddress)
+                groupIds.clear()
+                groupIds.putAll(baseGroupIds)
                 database.beginTransaction()
                 try {
                     for (msg in rows) {
                         val address = canonical(msg.address).ifEmpty { msg.address }
-                        var cid = byAddress[address] ?: byAddress[msg.address]
-                        if (cid == null) {
+                        val group = if (msg.isMms) {
+                            ImportGroups.members(msg.address, msg.recipients, ownNumbers)
+                        } else {
+                            emptyList()
+                        }
+                        val groupKey = if (group.size > 1) ImportGroups.key(group) else null
+                        val threadKey = if (groupKey != null && msg.threadId > 0) {
+                            "thread:${msg.threadId}"
+                        } else {
+                            null
+                        }
+                        var cid: Long? = if (groupKey != null) {
+                            groupIds[groupKey] ?: threadKey?.let { groupIds[it] }
+                        } else {
+                            byAddress[address] ?: byAddress[msg.address]
+                        }
+                        if (cid == null && groupKey != null) {
+                            // A thread from another phone has no usable address,
+                            // so the first member stands in for it; the group's
+                            // identity is the participant set.
+                            cid = database.insert("conversations", null, ContentValues().apply {
+                                put("address", group.first())
+                                put("name", "")
+                            })
+                            if (cid <= 0) {
+                                skipped++
+                                conflicts.count(Conflict.CONVERSATION_UNRESOLVED)
+                                continue
+                            }
+                            for (person in group) {
+                                database.execSQL(
+                                    "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                                    arrayOf(cid, person)
+                                )
+                                upsertParticipant(database, person)
+                            }
+                            ensureGroupTitle(cid)
+                        } else if (cid == null) {
                             cid = database.insert("conversations", null, ContentValues().apply {
                                 put("address", address)
                                 put("name", contactNameFor(address) ?: address)
@@ -3450,6 +3539,19 @@ class Repository(private val context: Context) {
                                 continue
                             }
                             byAddress[address] = cid
+                        } else if (groupKey != null) {
+                            // The thread may have gained a member since its first
+                            // message; keep the roster complete.
+                            for (person in group) {
+                                database.execSQL(
+                                    "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                                    arrayOf(cid, person)
+                                )
+                            }
+                        }
+                        if (groupKey != null) {
+                            groupIds[groupKey] = cid
+                            threadKey?.let { groupIds[it] = cid }
                         }
                         val transport = if (msg.isMms) MmsSupport.TRANSPORT_MMS else MmsSupport.TRANSPORT_SMS
                         val key = messageKey(address, msg.timestamp, msg.isMe, msg.body, transport)
@@ -3468,6 +3570,8 @@ class Repository(private val context: Context) {
                             put("transport", transport)
                             put("media_type", if (image != null) "image" else "text")
                             put("media_uri", if (image != null) storeImportedImage(image, msg) else "")
+                            // In a group bubble the sender is what labels it.
+                            if (groupKey != null && !msg.isMe) put("address", msg.address)
                         })
                         if (row <= 0) {
                             skipped++

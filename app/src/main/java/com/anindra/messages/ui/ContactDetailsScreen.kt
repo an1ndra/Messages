@@ -233,8 +233,10 @@ onBack: () -> Unit,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(contentAlignment = Alignment.BottomEnd) {
-                    PersonAvatar(
-                        address,
+                    ConversationAvatar(
+                        name = groupTitle,
+                        address = address,
+                        groupTitle = if (isGroup) groupTitle else "",
                         size = 96.dp,
                         photoModel = groupAvatar.takeIf { it.isNotBlank() }
                     )

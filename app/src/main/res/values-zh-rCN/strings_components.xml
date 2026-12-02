@@ -7,6 +7,7 @@
     <string name="common_delete">删除</string>
     <string name="common_open">打开</string>
     <string name="common_close">关闭</string>
+    <string name="common_done">完成</string>
     <string name="common_next">下一步</string>
     <!-- Time formatting -->
     <string name="time_now">现在</string>

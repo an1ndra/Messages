@@ -45,6 +45,7 @@ import com.anindra.messages.ui.LocationDialog
 import com.anindra.messages.ui.MessageDetailsDialog
 import com.anindra.messages.ui.OwnerAvatar
 import com.anindra.messages.ui.ScheduleDialog
+import com.anindra.messages.ui.ConversationAvatar
 import com.anindra.messages.ui.PersonAvatar
 import com.anindra.messages.ui.ProvideShimmer
 import com.anindra.messages.ui.RowPosition
@@ -254,6 +255,33 @@ private fun AvatarsAndBadgesPreview() {
                 UnreadBadge(count = it, modifier = Modifier.padding(end = 10.dp))
             }
             WorkProfileBadge()
+        }
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Conversation avatars", showBackground = true, widthDp = 380)
+@Composable
+private fun ConversationAvatarsPreview() {
+    Stage() {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ConversationAvatar(
+                name = "Alex, Mom, Bank",
+                address = "+15551230001",
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(
+                name = "Alex, Mom",
+                address = "+15551230002",
+                groupTitle = "Weekend",
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(
+                name = "Prize Team",
+                address = "+15551230003",
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(name = "+15551230004", address = "+15551230004")
         }
     }
 }

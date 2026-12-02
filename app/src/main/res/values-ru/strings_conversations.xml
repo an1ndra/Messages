@@ -7,10 +7,22 @@
     <string name="conversations_press_back_exit">Нажмите «Назад» ещё раз для выхода</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Введите имена или номера телефонов</string>
+    <string name="new_group_mms_title">Новая группа MMS</string>
+    <string name="new_group_anyone_else">Кто-то ещё?</string>
+    <string name="new_group_title">Новый групповой чат</string>
     <string name="new_chat_title">Новая переписка</string>
+    <string name="group_name_title">Добавить название группы</string>
+    <string name="group_name_field">Название группы (необязательно)</string>
+    <string name="group_name_visibility">Это название группы видите только вы</string>
+    <string name="group_name_clear">Очистить текстовое поле</string>
+    <string name="group_name_remaining">Осталось символов: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Мобильный %s</string>
+    <string name="new_chat_to">Кому:</string>
     <string name="new_chat_hint">Введите имя или номер телефона</string>
     <string name="new_chat_only_phone">Сообщения можно отправлять только на номера телефонов</string>
-    <string name="new_chat_send_to">Отправить «%s»</string>
+    <string name="new_chat_send_to">Отправить на номер %s</string>
     <string name="text_placeholder">Текстовое сообщение</string>
     <string name="conversations_archived">Архив</string>
     <string name="conversations_spam_blocked">Спам и блокировка</string>

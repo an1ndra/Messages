@@ -28,7 +28,14 @@ object SmsIeBackup {
         val status: String,
         val imageBytes: ByteArray? = null,
         val imageMime: String = "",
-        val imageName: String = ""
+        val imageName: String = "",
+        /**
+         * Everyone on the MMS thread: the sender plus every shipping address,
+         * before this device's own numbers are dropped. Empty for SMS.
+         */
+        val recipients: List<String> = emptyList(),
+        /** The exporting phone's thread id, used only to keep a group together. */
+        val threadId: Long = 0
     ) {
         override fun equals(other: Any?): Boolean =
             other is Message && address == other.address && body == other.body &&
@@ -174,8 +181,31 @@ object SmsIeBackup {
             status = status,
             imageBytes = imageBytes,
             imageMime = imageMime,
-            imageName = imageName
+            imageName = imageName,
+            recipients = mmsParticipants(record),
+            threadId = record.optLong("thread_id", 0)
         )
+    }
+
+    /**
+     * Every address on an MMS thread, the sender included. A group message is
+     * addressed to the same set no matter who sent it, so collecting sender and
+     * shipping addresses is what lets the importer rebuild the group instead of
+     * filing each member's message in their own 1:1 thread.
+     */
+    fun mmsParticipants(record: JSONObject): List<String> {
+        val out = LinkedHashSet<String>()
+        record.optJSONObject("__sender_address")
+            ?.optString("address")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { out += MmsSupport.phoneAddress(it) ?: it }
+        val recipients = record.optJSONArray("__recipient_addresses") ?: JSONArray()
+        for (i in 0 until recipients.length()) {
+            val addr = recipients.optJSONObject(i)?.optString("address")?.trim().orEmpty()
+            if (addr.isNotEmpty()) out += MmsSupport.phoneAddress(addr) ?: addr
+        }
+        return out.toList()
     }
 
     /** Sent MMS carry the recipient; inbox MMS carry the sender. */

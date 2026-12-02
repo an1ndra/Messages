@@ -1321,8 +1321,10 @@ internal fun ConversationRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PersonAvatar(
-                convo.groupTitle.ifBlank { convo.address },
+            ConversationAvatar(
+                name = convo.name,
+                address = convo.address,
+                groupTitle = convo.groupTitle,
                 photoModel = convo.groupAvatar.takeIf { it.isNotBlank() }
             )
             Spacer(Modifier.width(16.dp))

@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +33,7 @@ import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.data.SettingsStore
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -41,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
@@ -99,6 +105,128 @@ fun avatarColor(key: String): Color {
     return avatarColors[Math.abs(h) % avatarColors.size]
 }
 
+/**
+ * The keyboard's height without the navigation bar it swallows, so a floating
+ * pill sits 16dp above the keys like Google Messages' instead of a nav bar
+ * higher.
+ */
+@Composable
+fun keyboardClearance(): Dp {
+    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return (ime - nav).coerceAtLeast(0.dp)
+}
+
+/**
+ * How Google Messages paints a conversation's avatar: a named group takes the
+ * group name's initial, an unnamed group stacks the first two members'
+ * initials, a saved contact takes its own initial, and a bare number keeps the
+ * silhouette.
+ */
+data class ConversationAvatarSpec(
+    val key: String,
+    val initials: List<String>,
+    val isGroup: Boolean
+)
+
+fun conversationAvatarSpec(
+    name: String,
+    address: String,
+    groupTitle: String
+): ConversationAvatarSpec {
+    // A generated group title is the members' names joined with ", "; a title
+    // the user typed is a single name.
+    val title = groupTitle.ifBlank { name }
+    val members = title.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+    return when {
+        members.size > 1 ->
+            ConversationAvatarSpec(title, members.take(4).mapNotNull { avatarInitials(it) }, true)
+        groupTitle.isNotBlank() ->
+            ConversationAvatarSpec(groupTitle, listOfNotNull(avatarInitials(groupTitle)), true)
+        name != address ->
+            ConversationAvatarSpec(address, listOfNotNull(avatarInitials(name)), false)
+        else -> ConversationAvatarSpec(address, emptyList(), false)
+    }
+}
+
+/**
+ * Google Messages gives an unnamed group its members' initials: two stacked
+ * circles for a pair, a three-circle triangle for a trio (measured on the live
+ * list: 26dp circles, top centred, the other two at the bottom corners), and a
+ * 2x2 grid from four on.
+ */
+@Composable
+fun ConversationAvatar(
+    name: String,
+    address: String,
+    groupTitle: String = "",
+    size: Dp = 48.dp,
+    modifier: Modifier = Modifier,
+    photoModel: Any? = null
+) {
+    val spec = conversationAvatarSpec(name, address, groupTitle)
+    if (spec.initials.size >= 3) {
+        val dot = size * if (spec.initials.size == 3) 0.54f else 0.46f
+        val rings = listOf(
+            Alignment.TopCenter to 0,
+            Alignment.BottomStart to 1,
+            Alignment.BottomEnd to 2
+        )
+        Box(modifier.size(size)) {
+            if (spec.initials.size == 3) {
+                rings.forEach { (place, index) ->
+                    PersonAvatar(
+                        spec.key + spec.initials[index],
+                        size = dot,
+                        initials = spec.initials[index],
+                        modifier = Modifier.align(place)
+                    )
+                }
+            } else {
+                listOf(
+                    Alignment.TopStart, Alignment.TopEnd,
+                    Alignment.BottomStart, Alignment.BottomEnd
+                ).forEachIndexed { index, place ->
+                    PersonAvatar(
+                        spec.key + spec.initials[index],
+                        size = dot,
+                        initials = spec.initials[index],
+                        modifier = Modifier.align(place)
+                    )
+                }
+            }
+        }
+    } else if (spec.initials.size == 2) {
+        val dot = size * 0.62f
+        Box(modifier.size(size)) {
+            PersonAvatar(
+                spec.key,
+                size = dot,
+                initials = spec.initials[0],
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+            PersonAvatar(
+                spec.key + spec.initials[1],
+                size = dot,
+                initials = spec.initials[1],
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+    } else {
+        PersonAvatar(
+            spec.key,
+            size = size,
+            modifier = modifier,
+            photoModel = photoModel,
+            initials = spec.initials.firstOrNull()
+        )
+    }
+}
+
+/** First letter of a display name, the way Google Messages paints an avatar. */
+fun avatarInitials(name: String?): String? =
+    name?.firstOrNull { it.isLetter() }?.uppercase()
+
 /** Google-Messages style contact avatar: contact photo if available, else silhouette. */
 @Composable
 fun PersonAvatar(
@@ -107,6 +235,8 @@ fun PersonAvatar(
     modifier: Modifier = Modifier,
     backgroundColor: Color? = null,
     tint: Color? = null,
+    /** A contact's initial; Google Messages shows it instead of the silhouette. */
+    initials: String? = null,
     /**
      * A picture to draw instead of the contact photo — a group's own image.
      * Coil takes the path; the contact lookup is skipped when it is set.
@@ -149,6 +279,14 @@ fun PersonAvatar(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size).clip(CircleShape)
+            )
+        } else if (initials != null) {
+            Text(
+                text = initials,
+                color = glyphTint,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = with(LocalDensity.current) { (size.value * 0.45f).sp }
+                )
             )
         } else {
             Icon(

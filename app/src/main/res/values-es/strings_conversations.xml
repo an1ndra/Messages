@@ -7,10 +7,22 @@
     <string name="conversations_press_back_exit">Presionar atrás nuevamente para salir</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Escribe nombres o números de teléfono</string>
+    <string name="new_group_mms_title">Nuevo grupo MMS</string>
+    <string name="new_group_anyone_else">¿Alguien más?</string>
+    <string name="new_group_title">Nueva conversación grupal</string>
     <string name="new_chat_title">Conversación nueva</string>
-    <string name="new_chat_hint">Ingresa nombre o número de teléfono</string>
+    <string name="group_name_title">Añadir nombre del grupo</string>
+    <string name="group_name_field">Nombre del grupo (opcional)</string>
+    <string name="group_name_visibility">Solo tú puedes ver este nombre de grupo</string>
+    <string name="group_name_clear">Borrar texto</string>
+    <string name="group_name_remaining">Caracteres restantes: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Móvil %s</string>
+    <string name="new_chat_to">Para:</string>
+    <string name="new_chat_hint">Escribe un nombre o número de teléfono</string>
     <string name="new_chat_only_phone">Solo se puede enviar mensajes a números de teléfono</string>
-    <string name="new_chat_send_to">Enviar a «%s»</string>
+    <string name="new_chat_send_to">Enviar a %s</string>
     <string name="text_placeholder">Mensaje de texto</string>
     <string name="conversations_archived">Archivadas</string>
     <string name="conversations_spam_blocked">Spam y bloqueadas</string>

@@ -6,10 +6,22 @@
     <string name="conversations_open_settings">開啟設定</string>
     <string name="conversations_press_back_exit">再按一次返回以退出</string>
 
+    <string name="new_group_hint">輸入名稱或電話號碼</string>
+    <string name="new_group_mms_title">新增 MMS 群組</string>
+    <string name="new_group_anyone_else">還要新增其他人嗎？</string>
+    <string name="new_group_title">新增群組對話</string>
     <string name="new_chat_title">新對話</string>
-    <string name="new_chat_hint">輸入姓名或電話號碼</string>
+    <string name="group_name_title">新增群組名稱</string>
+    <string name="group_name_field">群組名稱（選填）</string>
+    <string name="group_name_visibility">只有你能看到這個群組名稱</string>
+    <string name="group_name_clear">清除文字</string>
+    <string name="group_name_remaining">還可以輸入 %1$s 個字元</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">手機 %s</string>
+    <string name="new_chat_to">收件者:</string>
+    <string name="new_chat_hint">輸入名稱或電話號碼</string>
     <string name="new_chat_only_phone">僅能傳送訊息給電話號碼</string>
-    <string name="new_chat_send_to">傳送至「%s」</string>
+    <string name="new_chat_send_to">傳送至 %s</string>
     <string name="text_placeholder">輸入訊息</string>
     <string name="conversations_archived">已封存</string>
     <string name="conversations_spam_blocked">垃圾郵件與已封鎖</string>
