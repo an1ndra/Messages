@@ -63,7 +63,9 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupPickSelected
+import com.anindra.messages.ui.theme.startChatChip
 import com.anindra.messages.ui.theme.startChatField
+import com.anindra.messages.ui.theme.startChatChip
 import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
 
@@ -192,19 +194,19 @@ fun NewGroupScreen(
                             )
                             chosen.forEach { address ->
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    color = MaterialTheme.colorScheme.startChatChip,
                                     shape = CircleShape
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(start = 2.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                                        modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
                                     ) {
                                         PersonAvatar(
                                             address,
                                             size = 20.dp,
                                             initials = avatarInitials(nameOf(address))
                                         )
-                                        Spacer(Modifier.width(4.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             nameOf(address),
                                             style = MaterialTheme.typography.labelLarge,

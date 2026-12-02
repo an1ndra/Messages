@@ -34,6 +34,12 @@ class StartChatSurfaceColorTest {
     }
 
     @Test
+    fun theRecipientPillStaysVisibleInBothSchemes() {
+        assertEquals("#F0F4F9", hex(LightColors.startChatChip))
+        assertEquals("#28292C", hex(DarkColors.startChatChip))
+    }
+
+    @Test
     fun theFieldKeepsAnOutlineInDarkOnly() {
         assertEquals(null, LightColors.startChatFieldBorder)
         assertEquals(DarkColors.outlineVariant, DarkColors.startChatFieldBorder)

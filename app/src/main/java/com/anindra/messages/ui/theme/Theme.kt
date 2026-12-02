@@ -312,6 +312,14 @@ val ColorScheme.groupNameField: Color
     get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHighest
 
 /**
+ * The recipient pill inside the To field: Google Messages paints the page
+ * colour in light; in dark that would vanish into the field, so it takes the
+ * next surface step up.
+ */
+val ColorScheme.startChatChip: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainer else surfaceContainerHigh
+
+/**
  * In light the To field reads as a white card; in dark it sits on the page
  * colour, so it needs a hairline outline to stay visible.
  */
