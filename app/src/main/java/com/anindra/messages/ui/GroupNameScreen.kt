@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupNameField
 import kotlinx.coroutines.Dispatchers
@@ -68,22 +67,19 @@ private const val GROUP_NAME_MAX = 100
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupNameScreen(
-    vm: AppViewModel,
-    conversationId: Long,
+    addresses: List<String>,
     onDone: (String) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
     var name by remember { mutableStateOf("") }
-    var recipients by remember { mutableStateOf(emptyList<String>()) }
     var names by remember { mutableStateOf(emptyMap<String, String>()) }
     val nameFocus = remember { FocusRequester() }
     val context = LocalContext.current
 
-    LaunchedEffect(conversationId) {
-        recipients = vm.conversationRecipients(conversationId)
+    LaunchedEffect(addresses) {
         names = withContext(Dispatchers.IO) {
-            recipients.associateWith {
+            addresses.associateWith {
                 com.anindra.messages.data.ContactLookup.find(context, it)?.displayName.orEmpty()
             }
         }
@@ -123,7 +119,7 @@ fun GroupNameScreen(
                 ) {
                     // Google Messages: two people sit diagonally at 56dp; three
                     // shrink to 48dp and stack as one above a pair.
-                    val shown = recipients.take(3)
+                    val shown = addresses.take(3)
                     shown.forEachIndexed { index, address ->
                         val x = when (shown.size) {
                             1 -> 0.dp

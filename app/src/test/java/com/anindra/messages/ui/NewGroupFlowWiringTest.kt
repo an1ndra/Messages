@@ -63,13 +63,13 @@ class NewGroupFlowWiringTest {
             activity.contains("onNewGroup = { navRoute = \"new-group\" }")
         )
         assertTrue(
-            "the route does not create a group",
-            Regex("""onCreate = \{ addresses ->[\s\S]{0,160}vm\.createGroup\(addresses\)""")
+            "the picker does not hand its picks to the naming step",
+            Regex("""onCreate = \{ addresses ->[\s\S]{0,400}namingAddresses = addresses""")
                 .containsMatchIn(activity)
         )
         assertTrue(
             "Back does not return to New conversation",
-            Regex("""\"new-group\" -> navRoute = \"new\"""").containsMatchIn(activity)
+            Regex("""onBack = \{[\s\S]{0,120}navRoute = \"new\"""").containsMatchIn(activity)
         )
     }
 
@@ -92,16 +92,26 @@ class NewGroupFlowWiringTest {
     @Test
     fun nextOpensTheNamingStepBeforeTheChat() {
         assertTrue(
-            "Next still opens the chat directly",
-            Regex("""onCreate = \{ addresses ->[\s\S]{0,400}navRoute = \"group-name\"""").containsMatchIn(activity)
+            "Next does not remember the picked people",
+            Regex("""onCreate = \{ addresses ->[\s\S]{0,400}namingAddresses = addresses[\s\S]{0,120}navRoute = \"group-name\"""").containsMatchIn(activity)
         )
         assertTrue(
-            "the naming route does not open the group",
-            activity.contains("\"group-name\" -> namingGroupId?.let { id ->")
+            "the naming route does not use the picked people",
+            activity.contains("\"group-name\" -> GroupNameScreen(") &&
+                activity.contains("addresses = namingAddresses")
         )
         assertTrue(
-            "Done does not save the name",
-            Regex("""onDone = \{ name ->[\s\S]{0,120}setGroupTitle\(id, name\)""").containsMatchIn(activity)
+            "Done does not create the group and save the name",
+            Regex("""onDone = \{ name ->[\s\S]{0,160}vm\.createGroup\(namingAddresses\)[\s\S]{0,200}setGroupTitle\(id, name\)""")
+                .containsMatchIn(activity)
+        )
+        assertTrue(
+            "Back from the name step does not return to the picker",
+            activity.contains("onBack = { navRoute = \"new-group\" }")
+        )
+        assertTrue(
+            "the picker does not take the picks back",
+            activity.contains("initialChosen = namingAddresses")
         )
     }
 

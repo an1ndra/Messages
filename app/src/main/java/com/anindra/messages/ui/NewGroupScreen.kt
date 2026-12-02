@@ -80,12 +80,14 @@ import com.anindra.messages.ui.theme.startChatListRow
 fun NewGroupScreen(
     vm: AppViewModel,
     onBack: () -> Unit,
-    onCreate: (List<String>) -> Unit
+    onCreate: (List<String>) -> Unit,
+    initialChosen: List<String> = emptyList()
 ) {
     BackHandler(onBack = onBack)
     val contacts by vm.contacts.collectAsState()
     var query by remember { mutableStateOf("") }
-    var chosen by remember { mutableStateOf(listOf<String>()) }
+    // Back from the naming step returns here with the picks still made.
+    var chosen by remember(initialChosen) { mutableStateOf(initialChosen) }
     val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
 
     // Google Messages keeps the cursor in the To field after a pick, so the

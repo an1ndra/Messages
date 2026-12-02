@@ -16,7 +16,7 @@ class ConversationAvatarSpecTest {
     fun anUnnamedGroupStacksTheFirstTwoMembers() {
         val spec = conversationAvatarSpec("Alex, Mom, Bank", "+1555", "")
         assertTrue(spec.isGroup)
-        assertEquals(listOf("A", "M"), spec.initials)
+        assertEquals(listOf("A", "M", "B"), spec.initials)
     }
 
     @Test
@@ -25,7 +25,7 @@ class ConversationAvatarSpecTest {
         // title must stack rather than read as a group name.
         val spec = conversationAvatarSpec("Alex", "+1555", "Alex, Mom, Bank")
         assertTrue(spec.isGroup)
-        assertEquals(listOf("A", "M"), spec.initials)
+        assertEquals(listOf("A", "M", "B"), spec.initials)
     }
 
     @Test

@@ -140,7 +140,7 @@ fun conversationAvatarSpec(
     val members = title.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
     return when {
         members.size > 1 ->
-            ConversationAvatarSpec(title, members.take(2).mapNotNull { avatarInitials(it) }, true)
+            ConversationAvatarSpec(title, members.take(4).mapNotNull { avatarInitials(it) }, true)
         groupTitle.isNotBlank() ->
             ConversationAvatarSpec(groupTitle, listOfNotNull(avatarInitials(groupTitle)), true)
         name != address ->
@@ -150,8 +150,10 @@ fun conversationAvatarSpec(
 }
 
 /**
- * The stacked two-circle avatar Google Messages gives an unnamed group: two
- * 30dp initials in a 48dp slot, the second offset to the bottom-right.
+ * Google Messages gives an unnamed group its members' initials: two stacked
+ * circles for a pair, a three-circle triangle for a trio (measured on the live
+ * list: 26dp circles, top centred, the other two at the bottom corners), and a
+ * 2x2 grid from four on.
  */
 @Composable
 fun ConversationAvatar(
@@ -163,7 +165,38 @@ fun ConversationAvatar(
     photoModel: Any? = null
 ) {
     val spec = conversationAvatarSpec(name, address, groupTitle)
-    if (spec.initials.size == 2) {
+    if (spec.initials.size >= 3) {
+        val dot = size * if (spec.initials.size == 3) 0.54f else 0.46f
+        val rings = listOf(
+            Alignment.TopCenter to 0,
+            Alignment.BottomStart to 1,
+            Alignment.BottomEnd to 2
+        )
+        Box(modifier.size(size)) {
+            if (spec.initials.size == 3) {
+                rings.forEach { (place, index) ->
+                    PersonAvatar(
+                        spec.key + spec.initials[index],
+                        size = dot,
+                        initials = spec.initials[index],
+                        modifier = Modifier.align(place)
+                    )
+                }
+            } else {
+                listOf(
+                    Alignment.TopStart, Alignment.TopEnd,
+                    Alignment.BottomStart, Alignment.BottomEnd
+                ).forEachIndexed { index, place ->
+                    PersonAvatar(
+                        spec.key + spec.initials[index],
+                        size = dot,
+                        initials = spec.initials[index],
+                        modifier = Modifier.align(place)
+                    )
+                }
+            }
+        }
+    } else if (spec.initials.size == 2) {
         val dot = size * 0.62f
         Box(modifier.size(size)) {
             PersonAvatar(

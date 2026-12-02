@@ -1586,7 +1586,8 @@ open class MainActivity : FragmentActivity() {
     private var navRoute by androidx.compose.runtime.mutableStateOf("list")
     // A group created from the New group picker waits on the naming screen
     // before the chat opens.
-    private var namingGroupId by androidx.compose.runtime.mutableStateOf<Long?>(null)
+    /** The people picked in the group picker, carried into the naming step. */
+    private var namingAddresses by androidx.compose.runtime.mutableStateOf(listOf<String>())
     private var pendingOpenAddress by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var pendingOpenConversationId by androidx.compose.runtime.mutableStateOf<Long?>(null)
     private var pendingShareBody by androidx.compose.runtime.mutableStateOf("")
@@ -2074,7 +2075,7 @@ open class MainActivity : FragmentActivity() {
                         "inbox" -> navRoute = "settings"
                         "inbox-rules" -> navRoute = "inbox"
                         "new-group" -> navRoute = "new"
-                        "group-name" -> namingGroupId?.let { chatId = it; navRoute = "chat" } ?: run { navRoute = "list" }
+                        "group-name" -> navRoute = "new-group"
                         "notif-settings" -> navRoute = "advanced"
                         "auto-delete" -> navRoute = "advanced"
                         "links" -> navRoute = "advanced"
@@ -2221,32 +2222,32 @@ open class MainActivity : FragmentActivity() {
                                     )
                                     "new-group" -> NewGroupScreen(
                                         vm = vm,
-                                        onBack = { navRoute = "new" },
+                                        initialChosen = namingAddresses,
+                                        onBack = {
+                                            namingAddresses = emptyList()
+                                            navRoute = "new"
+                                        },
                                         onCreate = { addresses ->
-                                            vm.createGroup(addresses) { id ->
-                                                namingGroupId = id
-                                                navRoute = "group-name"
-                                            }
+                                            // Next only remembers the people: the
+                                            // thread is created when the name step
+                                            // is finished, so Back can return to
+                                            // the picker with the chips still set.
+                                            namingAddresses = addresses
+                                            navRoute = "group-name"
                                         }
                                     )
-                                    "group-name" -> namingGroupId?.let { id ->
-                                        GroupNameScreen(
-                                            vm = vm,
-                                            conversationId = id,
-                                            onDone = { name ->
+                                    "group-name" -> GroupNameScreen(
+                                        addresses = namingAddresses,
+                                        onDone = { name ->
+                                            vm.createGroup(namingAddresses) { id ->
                                                 if (name.isNotBlank()) vm.setGroupTitle(id, name)
-                                                chatId = id
-                                                chatSearchQuery = null
-                                                navRoute = "chat"
-                                            },
-                                            onBack = {
+                                                namingAddresses = emptyList()
                                                 chatId = id
                                                 chatSearchQuery = null
                                                 navRoute = "chat"
                                             }
-                                        )
-                                    } ?: androidx.compose.foundation.layout.Box(
-                                        Modifier.fillMaxSize()
+                                        },
+                                        onBack = { navRoute = "new-group" }
                                     )
                                     "settings" -> if (useNewUi) SettingsScreen(
                                         vm = vm,
