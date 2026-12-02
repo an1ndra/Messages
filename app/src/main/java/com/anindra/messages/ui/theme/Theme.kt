@@ -290,11 +290,26 @@ val ColorScheme.onSelectedBubble: Color get() = onPrimary
 
 /**
  * The band behind a picked contact in the group picker: Google Messages paints
- * #CBDBF2 in the light theme, a touch deeper than this palette's
- * secondaryContainer.
+ * #CBDBF2 in the light theme and #343A43 in the dark one, both a touch off this
+ * palette's secondaryContainer.
  */
 val ColorScheme.groupPickSelected: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else secondaryContainer
+    get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else Color(0xFF343A43)
+
+/**
+ * Start-chat surfaces, measured on both schemes. In light they are the white
+ * card; in dark Google Messages keeps the To field on the page colour, the
+ * result rows a step darker than it, and the Add group name field a step
+ * lighter.
+ */
+val ColorScheme.startChatField: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
+
+val ColorScheme.startChatListRow: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surface
+
+val ColorScheme.groupNameField: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHighest
 
 /** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
 val ColorScheme.startChatAction: Color

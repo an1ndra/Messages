@@ -50,6 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -58,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupPickSelected
+import com.anindra.messages.ui.theme.startChatField
+import com.anindra.messages.ui.theme.startChatListRow
 
 /**
  * Google Messages' New group step. The title turns into "New group MMS" once a
@@ -118,7 +125,7 @@ fun NewGroupScreen(
         Box(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    color = MaterialTheme.colorScheme.startChatField,
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -181,8 +188,7 @@ fun NewGroupScreen(
                             chosen.forEach { address ->
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
-                                    shape = CircleShape,
-                                    modifier = Modifier.clickable { chosen = chosen - address }
+                                    shape = CircleShape
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -228,6 +234,19 @@ fun NewGroupScreen(
                                 modifier = Modifier
                                     .width(140.dp)
                                     .focusRequester(fieldFocus)
+                                    // Google Messages drops the last chip on
+                                    // backspace when the field is empty.
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            event.key == Key.Backspace &&
+                                            query.isEmpty() && chosen.isNotEmpty()
+                                        ) {
+                                            chosen = chosen.dropLast(1)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
                             )
                         }
                     }
@@ -251,7 +270,7 @@ fun NewGroupScreen(
                                 .animateItem()
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
-                                    else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    else MaterialTheme.colorScheme.startChatListRow,
                                     shape = if (picked) CircleShape else RoundedCornerShape(14.dp)
                                 )
                                 .clickable {
@@ -315,8 +334,7 @@ fun NewGroupScreen(
                     shadowElevation = 6.dp,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .imePadding()
-                        .padding(16.dp)
+                        .padding(end = 16.dp, bottom = keyboardClearance() + 21.dp)
                         .clickable { onCreate(chosen) }
                 ) {
                     Row(

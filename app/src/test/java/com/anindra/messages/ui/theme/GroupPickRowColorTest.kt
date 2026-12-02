@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * The band behind a picked contact in the group picker, measured off Google
  * Messages: #CBDBF2 in the light theme. Dark keeps the palette's
- * secondaryContainer until it is measured.
+ * #343A43 in the dark one.
  */
 class GroupPickRowColorTest {
 
@@ -23,8 +23,8 @@ class GroupPickRowColorTest {
     }
 
     @Test
-    fun darkFallsBackToThePalette() {
-        assertEquals(DarkColors.secondaryContainer, DarkColors.groupPickSelected)
-        assertEquals(AmoledColors.secondaryContainer, AmoledColors.groupPickSelected)
+    fun theDarkBandMatchesGoogleMessages() {
+        assertEquals("#343A43", hex(DarkColors.groupPickSelected))
+        assertEquals("#343A43", hex(AmoledColors.groupPickSelected))
     }
 }

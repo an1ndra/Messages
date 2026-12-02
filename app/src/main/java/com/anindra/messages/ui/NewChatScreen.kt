@@ -58,6 +58,8 @@ import com.anindra.messages.R
 import com.anindra.messages.data.AddressIdentity
 import com.anindra.messages.ui.theme.onStartChatAction
 import com.anindra.messages.ui.theme.startChatAction
+import com.anindra.messages.ui.theme.startChatField
+import com.anindra.messages.ui.theme.startChatListRow
 
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
 
@@ -142,7 +144,7 @@ fun NewChatScreen(
             Spacer(Modifier.height(0.dp))
 
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = MaterialTheme.colorScheme.startChatField,
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -215,7 +217,7 @@ fun NewChatScreen(
             } else {
                 Spacer(Modifier.height(10.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    color = MaterialTheme.colorScheme.startChatListRow,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()

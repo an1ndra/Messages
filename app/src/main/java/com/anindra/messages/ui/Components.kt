@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +103,18 @@ fun avatarColor(key: String): Color {
     var h = 0
     for (c in key) h = h * 31 + c.code
     return avatarColors[Math.abs(h) % avatarColors.size]
+}
+
+/**
+ * The keyboard's height without the navigation bar it swallows, so a floating
+ * pill sits 16dp above the keys like Google Messages' instead of a nav bar
+ * higher.
+ */
+@Composable
+fun keyboardClearance(): Dp {
+    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return (ime - nav).coerceAtLeast(0.dp)
 }
 
 /** First letter of a display name, the way Google Messages paints an avatar. */

@@ -52,20 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
+import com.anindra.messages.ui.theme.groupNameField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/**
- * The keyboard's height without the navigation bar it swallows, so the Done
- * pill sits 16dp above the keys like Google Messages' instead of a nav bar
- * higher.
- */
-@Composable
-private fun keyboardClearance(): Dp {
-    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return (ime - nav).coerceAtLeast(0.dp)
-}
 
 /** Google Messages caps a group name at 100 characters. */
 private const val GROUP_NAME_MAX = 100
@@ -162,7 +151,7 @@ fun GroupNameScreen(
                 Spacer(Modifier.height(24.dp))
 
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    color = MaterialTheme.colorScheme.groupNameField,
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier
                         .fillMaxWidth()
