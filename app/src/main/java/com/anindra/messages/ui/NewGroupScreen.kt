@@ -93,6 +93,10 @@ fun NewGroupScreen(
     // Google Messages keeps the cursor in the To field after a pick, so the
     // next name can be typed without tapping the field again.
     LaunchedEffect(chosen) {
+        // The field is rebuilt when the chips branch swaps in; wait for that
+        // node to be attached or requestFocus() is a no-op and the keyboard
+        // (and the typed query) goes nowhere.
+        androidx.compose.runtime.withFrameNanos { }
         runCatching { fieldFocus.requestFocus() }
     }
 

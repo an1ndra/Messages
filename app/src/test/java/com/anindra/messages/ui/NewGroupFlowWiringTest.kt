@@ -158,7 +158,7 @@ class NewGroupFlowWiringTest {
         )
         assertTrue(
             "the field loses focus after a pick",
-            Regex("""LaunchedEffect\(chosen\)[\s\S]{0,120}fieldFocus\.requestFocus""").containsMatchIn(newGroup)
+            Regex("""LaunchedEffect\(chosen\)[\s\S]{0,300}fieldFocus\.requestFocus""").containsMatchIn(newGroup)
         )
     }
 }
