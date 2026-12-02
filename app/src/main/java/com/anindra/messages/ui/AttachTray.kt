@@ -25,12 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.inputPill
 import com.anindra.messages.ui.theme.motionSpring
 
 /** One action the tray offers. */
@@ -67,8 +67,12 @@ internal object AttachTrayMetrics {
     const val TILE_ASPECT = 0.9f
     const val ICON_LIFT = 0.07f
     const val LABEL_INSET_FRACTION = 0.08f
-    const val ICON_FRACTION = 0.24f
-    const val RADIUS_FRACTION = 0.107f
+    // Material 3: a 24dp icon in a large (16dp) cornered card.
+    const val ICON_DP = 24f
+    const val CORNER_DP = 16f
+
+    /** Tiles stop growing past this, so a tablet keyboard is not a wall of cards. */
+    const val MAX_TILE_ASPECT = 1.35f
 
     fun sizes(
         contentWidthDp: Float,
@@ -77,8 +81,16 @@ internal object AttachTrayMetrics {
     ): AttachTraySizes {
         val column = (contentWidthDp - GAP_DP * (COLUMNS - 1)) / COLUMNS
         val tile = column.coerceAtLeast(1f)
-        val tileHeight = tile * TILE_ASPECT
+        var tileHeight = tile * TILE_ASPECT
         val natural = VERTICAL_PAD_DP * 2 + tileHeight * rows + GAP_DP * (rows - 1)
+        // The tray replaces the keyboard, so a taller slot grows the tiles to
+        // fill it. The cap keeps a tablet keyboard from turning them into
+        // portraits; the panel still fills the slot below them.
+        val target = targetHeightDp ?: natural
+        if (target > natural) {
+            val roomForRow = (target - VERTICAL_PAD_DP * 2 - GAP_DP * (rows - 1)) / rows
+            tileHeight = roomForRow.coerceAtMost(tile * MAX_TILE_ASPECT)
+        }
         return AttachTraySizes(
             tile = tile.dp,
             tileHeight = tileHeight.dp,
@@ -86,7 +98,9 @@ internal object AttachTrayMetrics {
             pagePad = PAGE_PAD_DP.dp,
             verticalPad = VERTICAL_PAD_DP.dp,
             rowHeight = tileHeight.dp,
-            height = (targetHeightDp?.coerceAtLeast(natural) ?: natural).dp
+            height = target.coerceAtLeast(
+                VERTICAL_PAD_DP * 2 + tileHeight * rows + GAP_DP * (rows - 1)
+            ).dp
         )
     }
 }
@@ -102,14 +116,13 @@ internal fun AttachTray(
     keyboardHeight: Dp? = null
 ) {
     val colors = MaterialTheme.colorScheme
-    val accents = listOf(colors.primary, colors.tertiary, colors.secondary)
     val tiles = listOf(AttachAction(cameraLabel, cameraIcon, onCamera)) + actions
     Column(
         modifier
             .fillMaxWidth()
             // The page's own colour: a container role made the tray a visible
             // band under the chat in the dark scheme.
-            .background(colors.background)
+            .background(colors.inputPill)
     ) {
         BoxWithConstraints(
             Modifier
@@ -128,14 +141,13 @@ internal fun AttachTray(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(sizes.gap)
                         ) {
-                            row.forEachIndexed { column, action ->
+                            row.forEach { action ->
                                 AttachTile(
                                     label = action.label,
                                     icon = action.icon,
                                     width = sizes.tile,
                                     height = sizes.tileHeight,
-                                    onClick = action.onClick,
-                                    iconTint = accents[(rowIndex * AttachTrayMetrics.COLUMNS + column) % accents.size]
+                                    onClick = action.onClick
                                 )
                             }
                         }
@@ -156,8 +168,7 @@ internal fun AttachTile(
     width: Dp,
     height: Dp,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    iconTint: Color = Color.Unspecified
+    modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val reduceMotion = LocalReduceMotion.current
@@ -179,8 +190,8 @@ internal fun AttachTile(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(width * AttachTrayMetrics.RADIUS_FRACTION),
-        color = colors.surfaceContainerHighest,
+        shape = RoundedCornerShape(AttachTrayMetrics.CORNER_DP.dp),
+        color = colors.inputPill,
         contentColor = colors.onSurface,
         interactionSource = interaction
     ) {
@@ -188,9 +199,9 @@ internal fun AttachTile(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (iconTint == Color.Unspecified) colors.onSurface else iconTint,
+                tint = colors.onSurfaceVariant,
                 modifier = Modifier
-                    .size(minOf(width, height) * AttachTrayMetrics.ICON_FRACTION)
+                    .size(AttachTrayMetrics.ICON_DP.dp)
                     .offset(y = -(height * AttachTrayMetrics.ICON_LIFT))
             )
             Text(

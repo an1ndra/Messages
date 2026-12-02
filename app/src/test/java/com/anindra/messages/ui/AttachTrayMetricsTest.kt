@@ -38,6 +38,10 @@ class AttachTrayMetricsTest {
         val sizes = AttachTrayMetrics.sizes(396f, targetHeightDp = 261f)
         assertEquals(261f, sizes.height.value, epsilon)
         assertTrue("the panel is taller than one row of tiles", sizes.rowHeight < sizes.height)
+        assertTrue(
+            "a taller slot grows the tiles",
+            AttachTrayMetrics.sizes(396f, targetHeightDp = 320f).tileHeight.value > sizes.tileHeight.value
+        )
     }
 
     @Test
@@ -45,6 +49,17 @@ class AttachTrayMetricsTest {
         val natural = AttachTrayMetrics.sizes(396f)
         val short = AttachTrayMetrics.sizes(396f, targetHeightDp = 120f)
         assertEquals(natural.height.value, short.height.value, epsilon)
+    }
+
+    @Test
+    fun aTallKeyboardKeepsTilesReadable() {
+        val sizes = AttachTrayMetrics.sizes(396f, targetHeightDp = 520f)
+        assertEquals(
+            AttachTrayMetrics.MAX_TILE_ASPECT,
+            sizes.tileHeight.value / sizes.tile.value,
+            epsilon
+        )
+        assertEquals(520f, sizes.height.value, epsilon)
     }
 
     @Test
