@@ -130,7 +130,16 @@ class NewGroupFlowWiringTest {
         )
         assertTrue(
             "the selected row is not a stadium",
-            Regex("""if \(picked\) MaterialTheme\.colorScheme\.groupPickSelected[\s\S]{0,220}if \(picked\) CircleShape""")
+            Regex("""picked -> CircleShape""").containsMatchIn(newGroup)
+        )
+        assertTrue(
+            "the first row does not round only its top corners",
+            Regex("""index == 0 -> RoundedCornerShape\([\s\S]{0,300}topStart = 14\.dp""")
+                .containsMatchIn(newGroup)
+        )
+        assertTrue(
+            "the last row does not round only its bottom corners",
+            Regex("""index == filtered\.lastIndex -> RoundedCornerShape\([\s\S]{0,300}bottomStart = 14\.dp""")
                 .containsMatchIn(newGroup)
         )
         assertTrue(

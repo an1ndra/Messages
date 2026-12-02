@@ -261,7 +261,7 @@ fun NewGroupScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    itemsIndexed(filtered, key = { _, contact -> contact.number }) { _, contact ->
+                    itemsIndexed(filtered, key = { _, contact -> contact.number }) { index, contact ->
                         val picked = contact.number in chosen
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -271,7 +271,26 @@ fun NewGroupScreen(
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
                                     else MaterialTheme.colorScheme.startChatListRow,
-                                    shape = if (picked) CircleShape else RoundedCornerShape(14.dp)
+                                    shape = when {
+                                        picked -> CircleShape
+                                        filtered.size == 1 -> RoundedCornerShape(14.dp)
+                                        // Google Messages rounds the group's outer
+                                        // corners only: the first card's top, the
+                                        // last card's bottom, and 2dp elsewhere.
+                                        index == 0 -> RoundedCornerShape(
+                                            topStart = 14.dp,
+                                            topEnd = 14.dp,
+                                            bottomStart = 2.dp,
+                                            bottomEnd = 2.dp
+                                        )
+                                        index == filtered.lastIndex -> RoundedCornerShape(
+                                            topStart = 2.dp,
+                                            topEnd = 2.dp,
+                                            bottomStart = 14.dp,
+                                            bottomEnd = 14.dp
+                                        )
+                                        else -> RoundedCornerShape(2.dp)
+                                    }
                                 )
                                 .clickable {
                                     if (picked) {
