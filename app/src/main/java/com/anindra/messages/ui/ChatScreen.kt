@@ -98,6 +98,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -1237,6 +1238,14 @@ fun ChatScreen(
         uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
     }
 
+    // Video keeps its own launcher: the gallery action is limited to pictures,
+    // and a clip travels as a video MMS part (#461).
+    val videoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+    }
+
     // Audio files are picked through the document picker: the photo picker only
     // offers images and video, and this has to reach music and recordings.
     val audioLauncher = rememberLauncherForActivityResult(
@@ -1888,15 +1897,38 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         pendingMedia.forEach { uri ->
+                            // A clip has no frame to draw without a video
+                            // decoder, so it shows a play tile instead of a
+                            // blank box.
+                            val isVideo = remember(uri) {
+                                context.contentResolver.getType(uri)?.startsWith("video/") == true
+                            }
                             Box(Modifier.size(72.dp)) {
-                                coil3.compose.AsyncImage(
-                                    model = uri,
-                                    contentDescription = stringResource(R.string.access_photo),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
+                                if (isVideo) {
+                                    Box(
+                                        Modifier
+                                            .matchParentSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(R.string.chat_media_video),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
+                                } else {
+                                    coil3.compose.AsyncImage(
+                                        model = uri,
+                                        contentDescription = stringResource(R.string.access_photo),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                }
                                 Box(
                                     Modifier
                                         .align(Alignment.TopEnd)
@@ -2093,6 +2125,17 @@ fun ChatScreen(
                                 launchOrExplain(R.string.chat_gallery_unavailable) {
                                     galleryLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            },
+                            AttachAction(
+                                label = stringResource(R.string.chat_media_video),
+                                icon = Icons.Rounded.Videocam
+                            ) {
+                                attachOpen = false
+                                launchOrExplain(R.string.chat_gallery_unavailable) {
+                                    videoLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                                     )
                                 }
                             },

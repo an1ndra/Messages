@@ -24,6 +24,7 @@
     <string name="chat_media_contact">連絡先</string>
     <string name="chat_media_audio">音声</string>
     <string name="chat_media_camera">カメラ</string>
+    <string name="chat_media_video">動画</string>
     <string name="chat_media_gallery">ギャラリー</string>
     <string name="chat_location_title">位置情報を共有</string>
     <string name="chat_location_body">現在地への Google マップのリンクがこのチャットに送信されます。</string>

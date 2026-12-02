@@ -24,6 +24,7 @@
     <string name="chat_media_contact">Контакт</string>
     <string name="chat_media_audio">Аудио</string>
     <string name="chat_media_camera">Камера</string>
+    <string name="chat_media_video">Видео</string>
     <string name="chat_media_gallery">Галерея</string>
     <string name="chat_location_title">Поделиться местоположением</string>
     <string name="chat_location_body">В этот чат будет отправлена ссылка Google Карт с вашим текущим местоположением.</string>

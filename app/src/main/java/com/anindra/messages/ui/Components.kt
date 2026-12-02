@@ -353,25 +353,38 @@ fun OwnerAvatar(
     }
 }
 
-private fun resolveContactPhoto(context: Context, number: String): String = try {
-    val lookupUri = Uri.withAppendedPath(
-        ContactsContract.AUTHORITY_URI, "phone_lookup/" + Uri.encode(number)
-    )
-    context.contentResolver.query(
-        lookupUri, arrayOf("photo_uri", "photo_id"), null, null, null
-    )?.use { c ->
-        if (!c.moveToFirst()) {
-            com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
-        } else {
-            com.anindra.messages.data.ContactPhotoStore.encode(
-                c.getString(0)?.ifBlank { null },
-                if (c.isNull(1)) null else c.getLong(1),
-                System.currentTimeMillis()
-            )
-        }
-    } ?: com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
-} catch (_: Exception) {
-    com.anindra.messages.data.ContactPhotoStore.encode(null, null, System.currentTimeMillis())
+private fun resolveContactPhoto(context: Context, number: String): String {
+    val now = System.currentTimeMillis()
+    // The normalised lookup first: the provider's phone_lookup rejects some
+    // spellings (a leading '+', a national form when the contact is stored in
+    // E.164), which is what made a saved contact show an initial on phones
+    // whose contacts are stored internationally.
+    val matched = runCatching {
+        com.anindra.messages.data.ContactLookup.avatarFor(context, number)
+    }.getOrNull()
+    if (matched != null) {
+        return com.anindra.messages.data.ContactPhotoStore.encode(matched.first, matched.second, now)
+    }
+    return try {
+        val lookupUri = Uri.withAppendedPath(
+            ContactsContract.AUTHORITY_URI, "phone_lookup/" + Uri.encode(number)
+        )
+        context.contentResolver.query(
+            lookupUri, arrayOf("photo_uri", "photo_id"), null, null, null
+        )?.use { c ->
+            if (!c.moveToFirst()) {
+                com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
+            } else {
+                com.anindra.messages.data.ContactPhotoStore.encode(
+                    c.getString(0)?.ifBlank { null },
+                    if (c.isNull(1)) null else c.getLong(1),
+                    now
+                )
+            }
+        } ?: com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
+    } catch (_: Exception) {
+        com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
+    }
 }
 
 /** Small briefcase glyph marking a contact that comes from the work profile. */
