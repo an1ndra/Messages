@@ -117,6 +117,79 @@ fun keyboardClearance(): Dp {
     return (ime - nav).coerceAtLeast(0.dp)
 }
 
+/**
+ * How Google Messages paints a conversation's avatar: a named group takes the
+ * group name's initial, an unnamed group stacks the first two members'
+ * initials, a saved contact takes its own initial, and a bare number keeps the
+ * silhouette.
+ */
+data class ConversationAvatarSpec(
+    val key: String,
+    val initials: List<String>,
+    val isGroup: Boolean
+)
+
+fun conversationAvatarSpec(
+    name: String,
+    address: String,
+    groupTitle: String
+): ConversationAvatarSpec {
+    // A generated group title is the members' names joined with ", "; a title
+    // the user typed is a single name.
+    val title = groupTitle.ifBlank { name }
+    val members = title.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
+    return when {
+        members.size > 1 ->
+            ConversationAvatarSpec(title, members.take(2).mapNotNull { avatarInitials(it) }, true)
+        groupTitle.isNotBlank() ->
+            ConversationAvatarSpec(groupTitle, listOfNotNull(avatarInitials(groupTitle)), true)
+        name != address ->
+            ConversationAvatarSpec(address, listOfNotNull(avatarInitials(name)), false)
+        else -> ConversationAvatarSpec(address, emptyList(), false)
+    }
+}
+
+/**
+ * The stacked two-circle avatar Google Messages gives an unnamed group: two
+ * 30dp initials in a 48dp slot, the second offset to the bottom-right.
+ */
+@Composable
+fun ConversationAvatar(
+    name: String,
+    address: String,
+    groupTitle: String = "",
+    size: Dp = 48.dp,
+    modifier: Modifier = Modifier,
+    photoModel: Any? = null
+) {
+    val spec = conversationAvatarSpec(name, address, groupTitle)
+    if (spec.initials.size == 2) {
+        val dot = size * 0.62f
+        Box(modifier.size(size)) {
+            PersonAvatar(
+                spec.key,
+                size = dot,
+                initials = spec.initials[0],
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+            PersonAvatar(
+                spec.key + spec.initials[1],
+                size = dot,
+                initials = spec.initials[1],
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+    } else {
+        PersonAvatar(
+            spec.key,
+            size = size,
+            modifier = modifier,
+            photoModel = photoModel,
+            initials = spec.initials.firstOrNull()
+        )
+    }
+}
+
 /** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
     name?.firstOrNull { it.isLetter() }?.uppercase()

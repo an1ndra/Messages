@@ -173,13 +173,14 @@ fun GroupNameScreen(
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             decorationBox = { inner ->
-                                if (name.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.group_name_field),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
+                                Box {
+                                    if (name.isEmpty()) {
+                                        Text(
+                                            stringResource(R.string.group_name_field),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     inner()
                                 }
                             },

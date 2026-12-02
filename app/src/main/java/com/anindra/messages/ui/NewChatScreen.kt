@@ -59,6 +59,7 @@ import com.anindra.messages.data.AddressIdentity
 import com.anindra.messages.ui.theme.onStartChatAction
 import com.anindra.messages.ui.theme.startChatAction
 import com.anindra.messages.ui.theme.startChatField
+import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
 
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
@@ -146,6 +147,9 @@ fun NewChatScreen(
             Surface(
                 color = MaterialTheme.colorScheme.startChatField,
                 shape = RoundedCornerShape(28.dp),
+                border = MaterialTheme.colorScheme.startChatFieldBorder?.let {
+                    androidx.compose.foundation.BorderStroke(1.dp, it)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -172,13 +176,16 @@ fun NewChatScreen(
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         decorationBox = { inner ->
-                            if (query.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.new_chat_hint),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
+                            // The hint sits behind the input so the caret is
+                            // still painted while the field is empty.
+                            Box {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.new_chat_hint),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 inner()
                             }
                         },

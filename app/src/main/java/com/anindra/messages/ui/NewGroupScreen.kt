@@ -64,6 +64,7 @@ import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupPickSelected
 import com.anindra.messages.ui.theme.startChatField
+import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
 
 /**
@@ -127,6 +128,9 @@ fun NewGroupScreen(
                 Surface(
                     color = MaterialTheme.colorScheme.startChatField,
                     shape = RoundedCornerShape(28.dp),
+                    border = MaterialTheme.colorScheme.startChatFieldBorder?.let {
+                        androidx.compose.foundation.BorderStroke(1.dp, it)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -155,15 +159,16 @@ fun NewGroupScreen(
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { inner ->
-                                    if (query.isEmpty()) {
-                                        Text(
-                                            stringResource(R.string.new_group_hint),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    } else {
+                                    Box {
+                                        if (query.isEmpty()) {
+                                            Text(
+                                                stringResource(R.string.new_group_hint),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         inner()
                                     }
                                 },
@@ -220,14 +225,15 @@ fun NewGroupScreen(
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 decorationBox = { inner ->
-                                    if (query.isEmpty() && chosen.isNotEmpty()) {
-                                        Text(
-                                            stringResource(R.string.new_group_anyone_else),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    } else {
+                                    Box {
+                                        if (query.isEmpty() && chosen.isNotEmpty()) {
+                                            Text(
+                                                stringResource(R.string.new_group_anyone_else),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
                                         inner()
                                     }
                                 },

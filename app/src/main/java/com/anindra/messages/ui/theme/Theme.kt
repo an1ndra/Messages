@@ -311,6 +311,13 @@ val ColorScheme.startChatListRow: Color
 val ColorScheme.groupNameField: Color
     get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHighest
 
+/**
+ * In light the To field reads as a white card; in dark it sits on the page
+ * colour, so it needs a hairline outline to stay visible.
+ */
+val ColorScheme.startChatFieldBorder: Color?
+    get() = if (surface.luminance() > 0.5f) null else outlineVariant
+
 /** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
 val ColorScheme.startChatAction: Color
     get() = if (surface.luminance() > 0.5f) Color(0xFFC2E7FF) else Color(0xFF004A77)

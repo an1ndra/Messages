@@ -2775,8 +2775,10 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable { onOpenDetails() }
             ) {
-                PersonAvatar(
-                    convo?.groupTitle?.ifBlank { convo.address } ?: "?",
+                ConversationAvatar(
+                    name = convo?.name ?: "?",
+                    address = convo?.address ?: "?",
+                    groupTitle = convo?.groupTitle.orEmpty(),
                     size = 36.dp,
                     photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() }
                 )
