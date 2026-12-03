@@ -25,15 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.ui.theme.LocalReduceMotion
-import com.anindra.messages.ui.theme.inputPill
 import com.anindra.messages.ui.theme.motionSpring
 
-/** One action the tray offers. */
+/** One action the tray offers, beside the camera tile. */
 internal data class AttachAction(
     val label: String,
     val icon: ImageVector,
@@ -42,8 +42,8 @@ internal data class AttachAction(
 
 /**
  * A 3x2 grid of rounded tiles, each with its icon above its label, in a panel
- * that takes the keyboard's place. Six actions fill the grid exactly — no
- * oversized camera column and no tile left alone on a final row.
+ * that takes the keyboard's place. Camera, Gallery, Video, Audio, Location and
+ * Contact fill the six slots exactly.
  */
 internal data class AttachTraySizes(
     val tile: Dp,
@@ -58,37 +58,45 @@ internal data class AttachTraySizes(
 internal object AttachTrayMetrics {
 
     const val COLUMNS = 3
-    const val GAP_DP = 8f
-    const val PAGE_PAD_DP = 16f
-    const val VERTICAL_PAD_DP = 12f
     const val ROWS = 2
+    const val GAP_DP = 8f
+    const val PAGE_PAD_DP = 8f
+    const val VERTICAL_PAD_DP = 8f
 
-    /** A tile is a little wider than it is tall, keeping the tray short. */
+    /** A tile is slightly wider than it is tall, keeping the tray short. */
     const val TILE_ASPECT = 0.9f
-    const val ICON_LIFT = 0.07f
-    const val LABEL_INSET_FRACTION = 0.08f
-    // Material 3: a 24dp icon in a large (16dp) cornered card.
-    const val ICON_DP = 24f
-    const val CORNER_DP = 16f
 
     /** Tiles stop growing past this, so a tablet keyboard is not a wall of cards. */
     const val MAX_TILE_ASPECT = 1.35f
+
+    /** Fraction of a tile's height the icon sits above its centre. */
+    const val ICON_LIFT = 0.07f
+
+    /** The label's distance from the tile's bottom edge, as a fraction of it. */
+    const val LABEL_INSET_FRACTION = 0.08f
+
+    /** Icon size and corner radius, as fractions of the tile they sit in. */
+    const val ICON_FRACTION = 0.24f
+    const val RADIUS_FRACTION = 0.107f
 
     fun sizes(
         contentWidthDp: Float,
         targetHeightDp: Float? = null,
         rows: Int = ROWS
     ): AttachTraySizes {
+        val rowCount = rows.coerceAtLeast(1)
         val column = (contentWidthDp - GAP_DP * (COLUMNS - 1)) / COLUMNS
         val tile = column.coerceAtLeast(1f)
         var tileHeight = tile * TILE_ASPECT
-        val natural = VERTICAL_PAD_DP * 2 + tileHeight * rows + GAP_DP * (rows - 1)
+        val natural = VERTICAL_PAD_DP * 2 +
+            tileHeight * rowCount + GAP_DP * (rowCount - 1)
         // The tray replaces the keyboard, so a taller slot grows the tiles to
         // fill it. The cap keeps a tablet keyboard from turning them into
         // portraits; the panel still fills the slot below them.
         val target = targetHeightDp ?: natural
         if (target > natural) {
-            val roomForRow = (target - VERTICAL_PAD_DP * 2 - GAP_DP * (rows - 1)) / rows
+            val roomForRow =
+                (target - VERTICAL_PAD_DP * 2 - GAP_DP * (rowCount - 1)) / rowCount
             tileHeight = roomForRow.coerceAtMost(tile * MAX_TILE_ASPECT)
         }
         return AttachTraySizes(
@@ -98,14 +106,21 @@ internal object AttachTrayMetrics {
             pagePad = PAGE_PAD_DP.dp,
             verticalPad = VERTICAL_PAD_DP.dp,
             rowHeight = tileHeight.dp,
-            height = target.coerceAtLeast(
-                VERTICAL_PAD_DP * 2 + tileHeight * rows + GAP_DP * (rows - 1)
+            height = maxOf(
+                target,
+                VERTICAL_PAD_DP * 2 + tileHeight * rowCount + GAP_DP * (rowCount - 1)
             ).dp
         )
     }
 }
 
-/** A grid of tiles in the chat's own column, with the conversation still on screen above. */
+/**
+ * The attachment tray that takes the keyboard's place.
+ *
+ * It is not a sheet: it sits at the bottom of the chat's own column, so the
+ * conversation above it stays on screen and undimmed while it is open. The
+ * tiles carry the approved design's one accent each, cycled from the scheme.
+ */
 @Composable
 internal fun AttachTray(
     onCamera: () -> Unit,
@@ -113,16 +128,22 @@ internal fun AttachTray(
     cameraIcon: ImageVector,
     actions: List<AttachAction>,
     modifier: Modifier = Modifier,
+    /** The height the keyboard last had, so the tray takes exactly its slot. */
     keyboardHeight: Dp? = null
 ) {
     val colors = MaterialTheme.colorScheme
+    // One accent per tile, cycled from the scheme's three so a dynamic palette
+    // keeps them related instead of turning the tray into a paint chart.
+    val accents = listOf(colors.primary, colors.tertiary, colors.secondary)
     val tiles = listOf(AttachAction(cameraLabel, cameraIcon, onCamera)) + actions
+    val rows = (tiles.size + AttachTrayMetrics.COLUMNS - 1) / AttachTrayMetrics.COLUMNS
     Column(
         modifier
             .fillMaxWidth()
-            // The page's own colour: a container role made the tray a visible
-            // band under the chat in the dark scheme.
-            .background(colors.inputPill)
+            // The page's own colour, which is what the composer already sits
+            // on: painting a container role here made the tray a visible band
+            // under the chat in the dark scheme.
+            .background(colors.background)
     ) {
         BoxWithConstraints(
             Modifier
@@ -132,7 +153,12 @@ internal fun AttachTray(
             val sizes = AttachTrayMetrics.sizes(
                 maxWidth.value,
                 keyboardHeight?.value,
-                rows = (tiles.size + AttachTrayMetrics.COLUMNS - 1) / AttachTrayMetrics.COLUMNS
+                rows = rows
+            )
+            android.util.Log.d(
+                "AttachTrayHeight",
+                "content=${maxWidth.value} target=${keyboardHeight?.value} " +
+                    "tray=${sizes.height.value} tile=${sizes.tileHeight.value} rows=$rows"
             )
             Column(Modifier.height(sizes.height)) {
                 tiles.chunked(AttachTrayMetrics.COLUMNS)
@@ -141,17 +167,25 @@ internal fun AttachTray(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(sizes.gap)
                         ) {
-                            row.forEach { action ->
+                            row.forEachIndexed { column, action ->
+                                val index =
+                                    rowIndex * AttachTrayMetrics.COLUMNS + column
                                 AttachTile(
                                     label = action.label,
                                     icon = action.icon,
                                     width = sizes.tile,
                                     height = sizes.tileHeight,
-                                    onClick = action.onClick
+                                    onClick = action.onClick,
+                                    iconTint = accents[index % accents.size]
                                 )
                             }
+                            // A final row with fewer tiles keeps their width
+                            // rather than stretching them across the panel.
+                            repeat(AttachTrayMetrics.COLUMNS - row.size) {
+                                Spacer(Modifier.size(width = sizes.tile, height = sizes.tileHeight))
+                            }
                         }
-                        if (rowIndex < tiles.size / AttachTrayMetrics.COLUMNS - 1) {
+                        if (rowIndex < rows - 1) {
                             Spacer(Modifier.height(sizes.gap))
                         }
                     }
@@ -160,7 +194,7 @@ internal fun AttachTray(
     }
 }
 
-/** One tile: a rounded surface with its icon above its label. */
+/** One tile: a Material surface with its icon above the label. */
 @Composable
 internal fun AttachTile(
     label: String,
@@ -168,10 +202,13 @@ internal fun AttachTile(
     width: Dp,
     height: Dp,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconTint: Color = Color.Unspecified
 ) {
     val colors = MaterialTheme.colorScheme
     val reduceMotion = LocalReduceMotion.current
+    // A pressed tile gives a little: the ripple alone is easy to miss on a
+    // surface this size, and this is what makes a tap feel answered.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -182,6 +219,7 @@ internal fun AttachTile(
         ),
         label = "attachTilePress"
     )
+
     Surface(
         onClick = onClick,
         modifier = modifier
@@ -190,8 +228,8 @@ internal fun AttachTile(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(AttachTrayMetrics.CORNER_DP.dp),
-        color = colors.inputPill,
+        shape = RoundedCornerShape(width * AttachTrayMetrics.RADIUS_FRACTION),
+        color = colors.surfaceContainerHighest,
         contentColor = colors.onSurface,
         interactionSource = interaction
     ) {
@@ -199,9 +237,9 @@ internal fun AttachTile(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
+                tint = if (iconTint == Color.Unspecified) colors.onSurface else iconTint,
                 modifier = Modifier
-                    .size(AttachTrayMetrics.ICON_DP.dp)
+                    .size(minOf(width, height) * AttachTrayMetrics.ICON_FRACTION)
                     .offset(y = -(height * AttachTrayMetrics.ICON_LIFT))
             )
             Text(
