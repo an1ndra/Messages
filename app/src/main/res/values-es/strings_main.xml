@@ -82,11 +82,6 @@
     <string name="suggestion_cant_make_it">No puedo ir</string>
     <string name="suggestion_hello">Hola</string>
     <string name="suggestion_got_it">Entendido</string>
-    <string name="notif_nudge_title">Esperando tu respuesta</string>
-    <string name="notif_nudge_title_to">¿Responder a %1$s?</string>
-    <string name="notif_nudge_private">Una conversación espera tu respuesta</string>
-    <string name="notif_nudge_channel_title">Recordatorios de respuesta</string>
-    <string name="notif_nudge_channel_desc">Recordatorios de un mensaje que dejaste sin respuesta</string>
     <string name="notif_scheduled_title">Mensaje programado</string>
     <string name="notif_scheduled_to">Para %1$s</string>
     <string name="notif_scheduled_private">En espera de envío</string>

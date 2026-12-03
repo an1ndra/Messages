@@ -78,11 +78,6 @@
     <string name="suggestion_cant_make_it">Schaffe es nicht</string>
     <string name="suggestion_hello">Hallo</string>
     <string name="suggestion_got_it">Verstanden</string>
-    <string name="notif_nudge_title">Warte auf deine Antwort</string>
-    <string name="notif_nudge_title_to">%1$s antworten?</string>
-    <string name="notif_nudge_private">Eine Konversation wartet auf Ihre Antwort</string>
-    <string name="notif_nudge_channel_title">Antwortstupps</string>
-    <string name="notif_nudge_channel_desc">Erinnerungen an eine unbeantwortete Nachricht</string>
     <!-- Scheduled messages (#475) -->
     <string name="notif_scheduled_title">Geplante Nachricht</string>
     <string name="notif_scheduled_to">An %1$s</string>

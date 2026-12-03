@@ -78,11 +78,6 @@
     <string name="suggestion_cant_make_it">نمی‌توانم بیایم</string>
     <string name="suggestion_hello">سلام</string>
     <string name="suggestion_got_it">متوجه شدم</string>
-    <string name="notif_nudge_title">منتظر پاسخ شماست</string>
-    <string name="notif_nudge_title_to">پاسخ به %1$s؟</string>
-    <string name="notif_nudge_private">گفتگویی منتظر پاسخ شماست</string>
-    <string name="notif_nudge_channel_title">یادآوری‌های پاسخ</string>
-    <string name="notif_nudge_channel_desc">یادآوری پیامی که بی‌پاسخ گذاشتید</string>
     <string name="notif_scheduled_title">پیام زمان‌بندی‌شده</string>
     <string name="notif_scheduled_to">به %1$s</string>
     <string name="notif_scheduled_private">در انتظار ارسال</string>

@@ -78,11 +78,6 @@
     <string name="suggestion_cant_make_it">Je ne pourrai pas venir</string>
     <string name="suggestion_hello">Salut</string>
     <string name="suggestion_got_it">Compris</string>
-    <string name="notif_nudge_title">En attente de votre réponse</string>
-    <string name="notif_nudge_title_to">Répondre à %1$s ?</string>
-    <string name="notif_nudge_private">Une conversation attend votre réponse</string>
-    <string name="notif_nudge_channel_title">Notifications de rappel</string>
-    <string name="notif_nudge_channel_desc">Rappels concernant un message auquel vous n\'avez pas encore répondu</string>
     <!-- Scheduled messages (#475) -->
     <string name="notif_scheduled_title">Messages planifiés</string>
     <string name="notif_scheduled_to">À %1$s</string>

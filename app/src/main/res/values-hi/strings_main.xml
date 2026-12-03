@@ -82,11 +82,6 @@
     <string name="suggestion_cant_make_it">मैं नहीं आ पाऊँगा</string>
     <string name="suggestion_hello">नमस्ते</string>
     <string name="suggestion_got_it">समझ गया</string>
-    <string name="notif_nudge_title">आपके जवाब का इंतज़ार</string>
-    <string name="notif_nudge_title_to">%1$s को जवाब दें?</string>
-    <string name="notif_nudge_private">एक बातचीत आपके जवाब का इंतज़ार कर रही है</string>
-    <string name="notif_nudge_channel_title">जवाब की याद</string>
-    <string name="notif_nudge_channel_desc">उस संदेश की याद जिसे आपने बिना जवाब छोड़ा</string>
     <string name="notif_scheduled_title">शीड्यूल किया गया संदेश</string>
     <string name="notif_scheduled_to">%1$s को</string>
     <string name="notif_scheduled_private">भेजने के लिए प्रतीक्षारत</string>
