@@ -1698,8 +1698,11 @@ fun ChatScreen(
     // without this it drops to the bottom of the window for a frame and climbs
     // back with the keyboard, which is the flicker this is here to stop.
     var keyboardSwap by remember { mutableStateOf(false) }
-    LaunchedEffect(imeBottom) {
-        if (imeBottom > 0.dp) keyboardSwap = false
+    LaunchedEffect(imeBottom, keyboardSlot) {
+        // Hold the vacated slot until the keyboard has actually arrived. Any
+        // positive inset is only the first frame of its animation, and clearing
+        // on it dropped the composer to a partial height on a tall tray.
+        if (imeBottom > 0.dp && imeBottom.value + 1f >= keyboardSlot) keyboardSwap = false
     }
     LaunchedEffect(keyboardSwap) {
         if (!keyboardSwap) return@LaunchedEffect

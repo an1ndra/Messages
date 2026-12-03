@@ -6,9 +6,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The attach tray is built from Material 3 roles rather than picked colours:
- * a surfaceContainer panel, cards one tonal step above it, onSurfaceVariant
- * icons and labels, and the M3 large corner / 24dp icon sizes.
+ * The tray is built from Material 3 roles rather than picked colours: the page
+ * colour behind it, surfaceContainerHighest cards, onSurfaceVariant labels and
+ * one accent per tile from the scheme's primary/tertiary/secondary.
  */
 class AttachTrayMaterialTest {
 
@@ -30,18 +30,23 @@ class AttachTrayMaterialTest {
 
     @Test
     fun theTonalLadderIsTheMaterialOne() {
-        // Panel and cards both use the composer pill's colour.
-        assertTrue(".background(colors.inputPill)" in source)
-        assertTrue("color = colors.inputPill" in source)
-        assertTrue("tint = colors.onSurfaceVariant" in source)
+        assertTrue(".background(colors.background)" in source)
+        assertTrue("color = colors.surfaceContainerHighest" in source)
         assertTrue("color = colors.onSurfaceVariant" in source)
+        assertTrue("colors.primary" in source)
+        assertTrue("colors.tertiary" in source)
+        assertTrue("colors.secondary" in source)
     }
 
     @Test
-    fun theShapesAreTheMaterialOnes() {
-        assertTrue("RoundedCornerShape(AttachTrayMetrics.CORNER_DP.dp)" in source)
-        assertTrue(".size(AttachTrayMetrics.ICON_DP.dp)" in source)
-        assertTrue("const val ICON_DP = 24f" in source)
-        assertTrue("const val CORNER_DP = 16f" in source)
+    fun theShapesAndIconsScaleWithTheirTile() {
+        assertTrue(
+            "RoundedCornerShape(width * AttachTrayMetrics.RADIUS_FRACTION)" in source
+        )
+        assertTrue(
+            ".size(minOf(width, height) * AttachTrayMetrics.ICON_FRACTION)" in source
+        )
+        assertTrue("const val ICON_FRACTION = 0.24f" in source)
+        assertTrue("const val RADIUS_FRACTION = 0.107f" in source)
     }
 }

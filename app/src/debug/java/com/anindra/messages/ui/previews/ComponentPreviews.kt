@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
@@ -679,6 +680,7 @@ private fun AttachTrayPreview() {
                 cameraIcon = Icons.Rounded.CameraAlt,
                 actions = listOf(
                     AttachAction("Gallery", Icons.Rounded.Image) {},
+                    AttachAction("Video", Icons.Rounded.Videocam) {},
                     AttachAction("Audio", Icons.Rounded.Audiotrack) {},
                     AttachAction("Location", Icons.Rounded.LocationOn) {},
                     AttachAction("Contact", Icons.Rounded.Person) {}
