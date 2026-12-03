@@ -2917,13 +2917,16 @@ class Repository(private val context: Context) {
      */
     fun replyNudgeRowsBlocking(): List<ReplyNudgeRow> {
         val out = mutableListOf<ReplyNudgeRow>()
+        // The policy owns the age ceiling; this only keeps a long history from
+        // being loaded to reach it.
+        val oldest = System.currentTimeMillis() - ReplyNudgePolicy.MAX_AGE_MILLIS
         db.readableDatabase.rawQuery(
             """SELECT id,address,snippet,timestamp,last_is_me,unread_count,archived,blocked,deleted_at
                  FROM conversations
                 WHERE deleted_at=0 AND archived=0 AND blocked=0
-                  AND unread_count=0 AND last_is_me=0
+                  AND unread_count=0 AND last_is_me=0 AND timestamp>=?
                 ORDER BY timestamp DESC""",
-            null
+            arrayOf(oldest.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 out.add(
@@ -3805,6 +3808,8 @@ class Repository(private val context: Context) {
                     return ImportResult.Error("Failed to replace database file", attempts)
                 }
                 db = Db(context)
+                // The swapped file carries its own blocklist.
+                blockedCache.clear()
                 // A restored backup should be fully visible: lift any
                 // conversations that were in the trash when the backup was made,
                 // and keep them out of the Archive for the same reason (#405).
@@ -3986,16 +3991,29 @@ class Repository(private val context: Context) {
             val convoMap = HashMap<Long, Long>()
             // Newest message per live conversation, refreshed only when merged rows are newer
             val newest = HashMap<Long, Triple<Long, String, Int>>()
-            // Restored incoming messages make the conversation unread (like a fresh receive)
-            val unreadBump = HashMap<Long, Int>()
+            // Merging rows into a conversation already on this device must not
+            // make the whole thread unread again (#604); RestoreUnread decides
+            // how much of the backup's unread count is still genuinely new.
+            val restoredUnread = HashMap<Long, Int>()
+            val createdConversations = HashSet<Long>()
+            val inboundAdded = HashMap<Long, Int>()
+            // Blocked conversations restored before the blocklist table existed
+            // still have to show up on the Blocklist screen.
+            val restoredBlocks = ArrayList<Pair<String, Long>>()
             target.beginTransaction()
             try {
-                backup.rawQuery(
-                    """SELECT id,address,name,snippet,timestamp,unread_count,last_is_me,
-                       archived,pinned,draft,draft_date,deleted_at FROM conversations""", null
-                ).use { c ->
+                val conversationColumns = mutableSetOf<String>()
+                backup.rawQuery("PRAGMA table_info(conversations)", null).use { columns ->
+                    while (columns.moveToNext()) conversationColumns.add(columns.getString(1))
+                }
+                val conversationQuery = LegacyBackupSchema.conversationsQuery(conversationColumns)
+                backup.rawQuery(conversationQuery, null).use { c ->
                     while (c.moveToNext()) {
                         val address = c.getString(1)
+                        val blocked = c.getInt(LegacyBackupSchema.BLOCKED_INDEX) == 1
+                        val blockedAt = c.getLong(LegacyBackupSchema.BLOCKED_AT_INDEX)
+                            .takeIf { it > 0 } ?: c.getLong(4)
+                        var isNew = false
                         val tId: Long =
                             if (existing.contains(address)) {
                                 conflicts.count(Conflict.CONVERSATION_MERGED)
@@ -4009,7 +4027,7 @@ class Repository(private val context: Context) {
                                     mergedId
                                 } else {
                                     existing.add(address)
-                                    target.insert(
+                                    val inserted = target.insert(
                                         "conversations", null,
                                         ContentValues().apply {
                                             put("address", address)
@@ -4024,12 +4042,23 @@ class Repository(private val context: Context) {
                                             put("draft_date", c.getLong(10))
                                             // 0: lift conversations trashed in the backup
                                             put("deleted_at", 0)
+                                            // Same: a restored blocked sender belongs
+                                            // under Spam & blocked, not in the inbox.
+                                            put("blocked", if (blocked) 1 else 0)
+                                            put("blocked_at", if (blocked) blockedAt else 0L)
                                         }
                                     )
+                                    if (inserted > 0) isNew = true
+                                    inserted
                                 }
                             }
                         if (tId == -1L) continue
                         convoMap[c.getLong(0)] = tId
+                        restoredUnread[tId] = c.getInt(5)
+                        if (isNew) {
+                            createdConversations.add(tId)
+                            if (blocked) restoredBlocks.add(address to blockedAt)
+                        }
                     }
                 }
 
@@ -4103,7 +4132,7 @@ class Repository(private val context: Context) {
                             conflicts.count(Conflict.RECORD_UNREADABLE)
                         }
                         if (isMe == 0) {
-                            unreadBump[tId] = (unreadBump[tId] ?: 0) + 1
+                            inboundAdded[tId] = (inboundAdded[tId] ?: 0) + 1
                         }
                         val snippet = when (m.getString(5)) {
                             "text" -> body
@@ -4124,20 +4153,34 @@ class Repository(private val context: Context) {
                     )
                 }
 
-                for ((tId, n) in unreadBump) {
+                for ((tId, incoming) in inboundAdded) {
+                    val extra = RestoreUnread.toAdd(
+                        conversationCreated = tId in createdConversations,
+                        backupUnread = restoredUnread[tId] ?: 0,
+                        incomingAdded = incoming
+                    )
+                    if (extra <= 0) continue
                     target.execSQL(
                         "UPDATE conversations SET unread_count=unread_count+? WHERE id=?",
-                        arrayOf<Any?>(n, tId)
+                        arrayOf<Any?>(extra, tId)
                     )
                 }
 
-                backup.rawQuery("SELECT number,timestamp FROM blocked_numbers", null).use { c ->
-                    while (c.moveToNext()) {
-                        target.execSQL(
-                            "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
-                            arrayOf(c.getString(0), c.getLong(1))
-                        )
+                if (backupHasTable(backup, "blocked_numbers")) {
+                    backup.rawQuery("SELECT number,timestamp FROM blocked_numbers", null).use { c ->
+                        while (c.moveToNext()) {
+                            target.execSQL(
+                                "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
+                                arrayOf(c.getString(0), c.getLong(1))
+                            )
+                        }
                     }
+                }
+                for ((address, at) in restoredBlocks) {
+                    target.execSQL(
+                        "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
+                        arrayOf(address, at)
+                    )
                 }
 
                 // conversation_notifications arrived after v8, so a backup from an
@@ -4178,6 +4221,9 @@ class Repository(private val context: Context) {
                 target.endTransaction()
             }
         }
+        // Blocked numbers can arrive from the backup; a cached "not blocked"
+        // would let the next message from one of them through.
+        blockedCache.clear()
         return MergeReport(added, conflicts)
     }
 
