@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * The attach tray is a 3x2 grid of rounded tiles, so all six actions — camera,
- * gallery, video, audio, location and contact — fit without an orphan row.
+ * gallery, video, audio, location and contact — fill it without an orphan row.
  */
 class AttachTrayMetricsTest {
 
@@ -23,24 +23,25 @@ class AttachTrayMetricsTest {
         val sizes = AttachTrayMetrics.sizes(396f)
 
         assertEquals(8f, sizes.gap.value, epsilon)
-        assertEquals(16f, sizes.pagePad.value, epsilon)
-        assertEquals(12f, sizes.verticalPad.value, epsilon)
+        assertEquals(8f, sizes.pagePad.value, epsilon)
+        assertEquals(8f, sizes.verticalPad.value, epsilon)
         val tile = (396f - 8f * 2) / 3
         assertEquals(tile, sizes.tile.value, epsilon)
         assertEquals(tile * 0.9f, sizes.tileHeight.value, epsilon)
         assertEquals(tile * 0.9f, sizes.rowHeight.value, epsilon)
         // Two rows, one gap between them and the panel padding.
-        assertEquals(12f * 2 + tile * 0.9f * 2 + 8f, sizes.height.value, epsilon)
+        assertEquals(8f * 2 + tile * 0.9f * 2 + 8f, sizes.height.value, epsilon)
     }
 
     @Test
     fun theTrayTakesTheKeyboardsSlot() {
-        val sizes = AttachTrayMetrics.sizes(396f, targetHeightDp = 261f)
-        assertEquals(261f, sizes.height.value, epsilon)
+        val sizes = AttachTrayMetrics.sizes(396f, targetHeightDp = 283f)
+        assertEquals(283f, sizes.height.value, epsilon)
         assertTrue("the panel is taller than one row of tiles", sizes.rowHeight < sizes.height)
         assertTrue(
             "a taller slot grows the tiles",
-            AttachTrayMetrics.sizes(396f, targetHeightDp = 320f).tileHeight.value > sizes.tileHeight.value
+            AttachTrayMetrics.sizes(396f, targetHeightDp = 320f).tileHeight.value >
+                sizes.tileHeight.value
         )
     }
 
@@ -63,13 +64,13 @@ class AttachTrayMetricsTest {
     }
 
     @Test
-    fun aNarrowScreenShrinksTheCirclesButKeepsThemTappable() {
-        val sizes = AttachTrayMetrics.sizes(120f)
-        val column = (120f - 8f * (AttachTrayMetrics.COLUMNS - 1)) / AttachTrayMetrics.COLUMNS
+    fun aNarrowScreenShrinksTheTilesButKeepsThemTappable() {
+        val sizes = AttachTrayMetrics.sizes(280f)
+        val column = (280f - 8f * (AttachTrayMetrics.COLUMNS - 1)) / AttachTrayMetrics.COLUMNS
         assertEquals(column, sizes.tile.value, epsilon)
         assertTrue(
             "even a narrow phone keeps a tappable tile",
-            AttachTrayMetrics.sizes(280f).tile.value >= 80f
+            sizes.tile.value >= 80f
         )
     }
 
