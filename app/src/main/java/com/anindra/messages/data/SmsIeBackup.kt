@@ -282,6 +282,33 @@ object LegacyBackupSchema {
     }
 
     /**
+     * Absent in backups older than the blocklist. Blocking arrived after soft
+     * delete, so a backup can have `deleted_at` and still no `blocked` — the
+     * reason the same literal trick is needed for conversations.
+     */
+    private val OPTIONAL_CONVERSATIONS = listOf("blocked" to "0", "blocked_at" to "0")
+
+    /** Every conversation column the merge reads, before the optional tail. */
+    private val REQUIRED_CONVERSATIONS = listOf(
+        "id", "address", "name", "snippet", "timestamp", "unread_count",
+        "last_is_me", "archived", "pinned", "draft", "draft_date", "deleted_at"
+    )
+
+    /**
+     * The conversation merge's SELECT, shaped the same way as [messagesQuery]:
+     * a missing optional column becomes a constant of the right type so the
+     * positional reads stay put.
+     */
+    fun conversationsQuery(available: Set<String>): String {
+        val select = (REQUIRED_CONVERSATIONS + OPTIONAL_CONVERSATIONS.map { it.first })
+            .joinToString(",") { column ->
+                if (column in available) column
+                else OPTIONAL_CONVERSATIONS.first { it.first == column }.second
+            }
+        return "SELECT $select FROM conversations"
+    }
+
+    /**
      * Provider ids are meaningful only on the device that issued them.
      *
      * A backup carries them, so restoring it on the *same* phone keeps working:
@@ -301,4 +328,8 @@ object LegacyBackupSchema {
     const val LOCKED_INDEX = 9
     const val SUB_ID_INDEX = 10
     const val TRANSPORT_INDEX = 11
+
+    /** Same, for [conversationsQuery]. */
+    const val BLOCKED_INDEX = 12
+    const val BLOCKED_AT_INDEX = 13
 }

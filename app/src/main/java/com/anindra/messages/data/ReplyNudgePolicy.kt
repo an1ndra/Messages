@@ -37,6 +37,17 @@ object ReplyNudgePolicy {
     /** A nudge per conversation per day at most, even if the thread stays open. */
     const val REPEAT_HOURS = 24L
 
+    /**
+     * Past this age the thread is history, not a reply still owed (#604).
+     *
+     * The rule above only says how long to wait before reminding, so without a
+     * ceiling every read-but-unanswered conversation ever — including one from
+     * three months ago — came due on the first run with the switch on.
+     */
+    const val MAX_AGE_HOURS = 24 * 7
+
+    val MAX_AGE_MILLIS: Long = MAX_AGE_HOURS * HOUR_MILLIS
+
     fun intervalMillis(hours: Int): Long =
         hours.coerceIn(1, 24 * 7).toLong() * HOUR_MILLIS
 
@@ -45,7 +56,8 @@ object ReplyNudgePolicy {
         muted: Boolean,
         lastNudgedAt: Long,
         now: Long,
-        intervalMillis: Long
+        intervalMillis: Long,
+        maxAgeMillis: Long = MAX_AGE_MILLIS
     ): Boolean {
         // A thread whose newest message is ours is answered by definition.
         if (row.lastIsMine) return false
@@ -55,6 +67,9 @@ object ReplyNudgePolicy {
         if (row.newest <= 0L) return false
         // Not old enough yet: the reply may still be on its way.
         if (now - row.newest < intervalMillis) return false
+        // Too old to be a reminder: the moment has passed, and a card for it is
+        // noise rather than a nudge.
+        if (now - row.newest > maxAgeMillis) return false
         if (lastNudgedAt > 0 && now - lastNudgedAt < REPEAT_HOURS * HOUR_MILLIS) return false
         return true
     }

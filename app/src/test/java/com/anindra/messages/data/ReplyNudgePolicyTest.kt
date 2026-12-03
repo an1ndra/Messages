@@ -58,6 +58,36 @@ class ReplyNudgePolicyTest {
     }
 
     @Test
+    fun aThreadFromMonthsAgoIsHistoryNotAReminder() {
+        val day = ReplyNudgePolicy.intervalMillis(24)
+        assertTrue(
+            "a week is still a reply the user meant to send",
+            ReplyNudgePolicy.shouldNudge(row(newest = now - 6 * 24 * hour), false, 0, now, day)
+        )
+        assertFalse(
+            "three months on, the message is history and a card for it is noise (#604)",
+            ReplyNudgePolicy.shouldNudge(row(newest = now - 90 * 24 * hour), false, 0, now, day)
+        )
+        assertTrue(
+            "the ceiling is a week",
+            ReplyNudgePolicy.MAX_AGE_MILLIS == 7 * 24 * hour
+        )
+    }
+
+    @Test
+    fun theQueryUsesTheSameCeilingAsThePolicy() {
+        val repo = src("java/com/anindra/messages/data/Repository.kt")
+        assertTrue(
+            "the prefilter must take its age from the policy, or the two drift",
+            repo.contains("ReplyNudgePolicy.MAX_AGE_MILLIS")
+        )
+        assertTrue(
+            "a conversation older than the ceiling cannot be a nudge candidate",
+            Regex("""timestamp>=\?""").containsMatchIn(repo)
+        )
+    }
+
+    @Test
     fun anAnsweredThreadIsNeverNudged() {
         assertFalse(
             "the newest message being ours is the definition of answered",

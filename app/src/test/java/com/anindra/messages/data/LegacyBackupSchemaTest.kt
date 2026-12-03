@@ -82,6 +82,34 @@ class LegacyBackupSchemaTest {
         }
     }
 
+    /** Conversations in a backup made before blocklisting existed: soft delete
+     *  is there, `blocked` and `blocked_at` are not. */
+    private val preBlockColumns = setOf(
+        "id", "address", "name", "snippet", "timestamp", "unread_count",
+        "last_is_me", "archived", "pinned", "draft", "draft_date", "deleted_at"
+    )
+
+    @Test
+    fun aPreBlocklistConversationsQueryUsesLiteralsAndKeepsItsShape() {
+        val q = LegacyBackupSchema.conversationsQuery(preBlockColumns)
+        assertFalse("must not select a column the file lacks: $q", "blocked" in q)
+        assertTrue("blocked falls back to 0: $q", q.endsWith(",0,0 FROM conversations"))
+
+        fun select(cols: Set<String>) = LegacyBackupSchema.conversationsQuery(cols)
+            .removePrefix("SELECT ").substringBefore(" FROM")
+            .split(",").map { it.trim() }
+
+        val old = select(preBlockColumns)
+        val now = select(preBlockColumns + setOf("blocked", "blocked_at"))
+        assertEquals("column count must be stable", 14, old.size)
+        assertEquals(14, now.size)
+        assertEquals("deleted_at keeps index 11", "deleted_at", old[11])
+        assertEquals("blocked lands at 12", "0", old[LegacyBackupSchema.BLOCKED_INDEX])
+        assertEquals("blocked_at lands at 13", "0", old[LegacyBackupSchema.BLOCKED_AT_INDEX])
+        assertEquals("blocked", now[LegacyBackupSchema.BLOCKED_INDEX])
+        assertEquals("blocked_at", now[LegacyBackupSchema.BLOCKED_AT_INDEX])
+    }
+
     @Test
     fun theGeneratedQueryActuallyRunsAgainstARealOldBackup() {
         // The real file is the user's, not part of the repo, so this only runs
