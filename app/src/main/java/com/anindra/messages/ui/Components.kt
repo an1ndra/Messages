@@ -48,10 +48,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -227,6 +229,50 @@ fun ConversationAvatar(
 fun avatarInitials(name: String?): String? =
     name?.firstOrNull { it.isLetter() }?.uppercase()
 
+/**
+ * The initial's text size for a circle of [size].
+ *
+ * Built from the circle's pixels rather than its dp value: an avatar is a
+ * fixed-size graphic, so raising the system font scale must not grow the letter
+ * out of its circle.
+ */
+internal fun avatarInitialTextSize(size: Dp, density: Density): TextUnit =
+    with(density) { (size.toPx() * 0.45f).toSp() }
+
+/**
+ * Cap height, in em, above the baseline — about 0.71 for Roboto and the bundled
+ * DM Sans/Inter/Figtree/Poppins. Used only by the probe below to turn a baseline
+ * into where the letter's ink actually sits.
+ */
+private const val AVATAR_CAP_HEIGHT_EM = 0.71f
+
+/**
+ * Logs where an initial's ink lands inside its circle, in dp from the circle's
+ * top.
+ *
+ * A letter that is vertically off-centre cannot be asserted from a UI dump, and
+ * the two-initial group dot is where it used to hide: this is what the avatar
+ * regression script reads. The value comes from the measured layout, not from a
+ * second copy of the centring rule.
+ */
+private fun avatarGlyphProbe(
+    key: String,
+    size: Dp,
+    density: Density,
+    result: TextLayoutResult
+) {
+    val circlePx = with(density) { size.toPx() }
+    val boxPx = result.size.height.toFloat()
+    val topPx = (circlePx - boxPx) / 2f
+    val baselinePx = topPx + result.firstBaseline
+    val glyphPx = with(density) { avatarInitialTextSize(size, density).toPx() }
+    val capCenterDp = (baselinePx - glyphPx * (AVATAR_CAP_HEIGHT_EM / 2f)) / density.density
+    android.util.Log.d(
+        "AvatarGlyph",
+        "key=$key circle=${size.value} box=${boxPx / density.density} cap=$capCenterDp"
+    )
+}
+
 /** Google-Messages style contact avatar: contact photo if available, else silhouette. */
 @Composable
 fun PersonAvatar(
@@ -281,12 +327,22 @@ fun PersonAvatar(
                 modifier = Modifier.size(size).clip(CircleShape)
             )
         } else if (initials != null) {
+            val density = LocalDensity.current
             Text(
                 text = initials,
                 color = glyphTint,
+                // titleLarge carries a 28sp line height. Overriding only the
+                // font size left the glyph at the bottom of that line box, so a
+                // letter on a small group dot sat on the circle's lower edge
+                // instead of its centre. Unspecified lets the box hug the
+                // glyph; the parent Box centres it.
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = with(LocalDensity.current) { (size.value * 0.45f).sp }
-                )
+                    fontSize = avatarInitialTextSize(size, density),
+                    lineHeight = TextUnit.Unspecified
+                ),
+                onTextLayout = { result ->
+                    avatarGlyphProbe(key, size, density, result)
+                }
             )
         } else {
             Icon(
