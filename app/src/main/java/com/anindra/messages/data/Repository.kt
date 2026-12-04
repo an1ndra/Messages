@@ -2738,7 +2738,7 @@ class Repository(private val context: Context) {
     fun unreadForRepostBlocking(): List<UnreadForRepost> = runOnIo {
         val out = mutableListOf<UnreadForRepost>()
         db.readableDatabase.rawQuery(
-            """SELECT address, snippet, id, timestamp FROM conversations
+            """SELECT address, snippet, id, timestamp, unread_count FROM conversations
                WHERE deleted_at=0 AND blocked=0 AND unread_count>0 AND snippet!=''
                ORDER BY timestamp DESC""",
             null
@@ -2749,7 +2749,8 @@ class Repository(private val context: Context) {
                         address = c.getString(0),
                         snippet = c.getString(1) ?: "",
                         conversationId = c.getLong(2),
-                        newest = c.getLong(3)
+                        newest = c.getLong(3),
+                        unread = c.getInt(4)
                     )
                 )
             }
@@ -2757,12 +2758,13 @@ class Repository(private val context: Context) {
         out
     }
 
-    /** One conversation worth re-posting after a boot or an app update. */
+    /** One conversation worth re-posting after a boot, an update or a restore. */
     data class UnreadForRepost(
         val address: String,
         val snippet: String,
         val conversationId: Long,
-        val newest: Long
+        val newest: Long,
+        val unread: Int
     )
 
     // A chat's notifications live in one place: whether it owns a channel of its
@@ -3720,8 +3722,23 @@ class Repository(private val context: Context) {
                 return ImportResult.Error("Invalid or corrupted backup file", attempts)
             }
 
-            if (mode == ImportMode.MERGE) {
-                when (val merge = TransferRetry.run { mergeDatabase(tempFile, onProgress) }) {
+            // A backup can be older (SQLite upgrades it), the same, or newer.
+            // A newer file must never be swapped in: SQLiteOpenHelper refuses to
+            // open it and the live database is left unopenable. The row-wise
+            // merge reads only the columns this build knows, so the messages
+            // still come back; "Restore (replace all)" empties the history first.
+            val backupVersion = BackupSchema.read(tempFile)
+            val relation = BackupSchema.relation(backupVersion, DB_VERSION)
+            Log.i(
+                TAG_IMPORT,
+                "backup schema v${backupVersion ?: "unknown"} app v$DB_VERSION ($relation)"
+            )
+
+            if (mode == ImportMode.MERGE || !BackupSchema.importsDirectly(relation)) {
+                val clearFirst = SmsIeBackupPolicy.clearsExisting(mode)
+                when (val merge = TransferRetry.run {
+                    mergeDatabase(tempFile, onProgress, clearFirst)
+                }) {
                     is TransferRetry.Result.Failure -> {
                         tempFile.delete()
                         val reason =
@@ -3738,9 +3755,15 @@ class Repository(private val context: Context) {
                         pushLocalMessagesToProvider()
                         reMigrateParticipants()
                         notifyChanged()
+                        val note = if (relation == BackupSchema.Relation.NEWER) {
+                            "Restored ${merged.added} message(s) from a newer backup " +
+                                "(v$backupVersion); fields this build does not know were skipped"
+                        } else {
+                            "Merged ${merged.added} message(s)"
+                        }
                         recordTransfer(
                             TransferOperation.IMPORT, format.name, mode.name, true,
-                            "Merged ${merged.added} message(s)", added = merged.added,
+                            note, added = merged.added,
                             attempts = attempts, conflicts = merged.conflicts
                         )
                         return ImportResult.Success(merged.added, attempts)
@@ -3912,7 +3935,11 @@ class Repository(private val context: Context) {
     /** Merges the backup DB's conversations and messages into the live DB, keeping
      *  existing rows and adding only backup rows not already present. Returns the
      *  number of messages written. */
-    private fun mergeDatabase(backupFile: File, onProgress: (Int) -> Unit): MergeReport {
+    private fun mergeDatabase(
+        backupFile: File,
+        onProgress: (Int) -> Unit,
+        clearFirst: Boolean = false
+    ): MergeReport {
         val target = db.writableDatabase
         var added = 0
         val conflicts = LinkedHashMap<String, Int>()
@@ -3944,8 +3971,10 @@ class Repository(private val context: Context) {
             }
 
             val existing = HashSet<String>()
-            target.rawQuery("SELECT address FROM conversations", null).use { c ->
-                while (c.moveToNext()) existing.add(c.getString(0))
+            if (!clearFirst) {
+                target.rawQuery("SELECT address FROM conversations", null).use { c ->
+                    while (c.moveToNext()) existing.add(c.getString(0))
+                }
             }
             val convoMap = HashMap<Long, Long>()
             // Newest message per live conversation, refreshed only when merged rows are newer
@@ -3961,6 +3990,20 @@ class Repository(private val context: Context) {
             val restoredBlocks = ArrayList<Pair<String, Long>>()
             target.beginTransaction()
             try {
+                if (clearFirst) {
+                    // "Restore (replace all)" from a file this build cannot open
+                    // in place. Inside the merge's own transaction: a failed
+                    // import rolls back to the untouched history instead of
+                    // leaving nothing behind.
+                    target.execSQL("DELETE FROM messages")
+                    target.execSQL("DELETE FROM conversations")
+                    target.execSQL("DELETE FROM participants")
+                    // Replace also owns the per-chat settings and the blocklist:
+                    // the backup's rows are what the restored database should
+                    // have, exactly as the file-swap path leaves them.
+                    target.execSQL("DELETE FROM conversation_notifications")
+                    target.execSQL("DELETE FROM blocked_numbers")
+                }
                 val conversationColumns = mutableSetOf<String>()
                 backup.rawQuery("PRAGMA table_info(conversations)", null).use { columns ->
                     while (columns.moveToNext()) conversationColumns.add(columns.getString(1))

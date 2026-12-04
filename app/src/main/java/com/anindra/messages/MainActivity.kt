@@ -1085,6 +1085,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A restore can bring back hundreds of unread threads that never had a
+     *  card here, and the replace modes swap the whole database, so the shade
+     *  still holds ids from the old one. Rebuild the badge from the database:
+     *  cancel the stale cards, then post one per unread conversation. */
+    private fun syncBadgeAfterImport(replaced: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            if (replaced) NotificationHelper.cancelAll(app)
+            NotificationHelper.repostUnread(app, onlyMissing = true)
+        }
+    }
+
     fun importDatabase(
         uri: Uri,
         pin: String?,
@@ -1105,6 +1117,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
@@ -1134,6 +1147,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+            if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
+            }
             onResult(result)
         }
     }
@@ -1156,6 +1172,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
