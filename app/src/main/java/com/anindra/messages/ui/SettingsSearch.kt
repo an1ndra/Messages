@@ -212,7 +212,6 @@ object SettingsSearch {
             R.string.settings_notif_action_mark_read_title,
             R.string.settings_notif_action_delete_title,
             R.string.settings_bubble_back_closes_title,
-            R.string.settings_reply_nudge_title,
             R.string.settings_suggested_replies_title,
             R.string.settings_notif_manage_channels)
         screen(Route.AUTO_DELETE, R.string.settings_retention_title,

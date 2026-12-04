@@ -82,11 +82,6 @@
     <string name="suggestion_cant_make_it">لا أستطيع الحضور</string>
     <string name="suggestion_hello">مرحبًا</string>
     <string name="suggestion_got_it">فهمت</string>
-    <string name="notif_nudge_title">في انتظار ردك</string>
-    <string name="notif_nudge_title_to">الرد على %1$s؟</string>
-    <string name="notif_nudge_private">محادثة تنتظر ردك</string>
-    <string name="notif_nudge_channel_title">تنبيهات الرد</string>
-    <string name="notif_nudge_channel_desc">تذكيرات برسالة تركتها بلا رد</string>
     <string name="notif_scheduled_title">رسالة مجدولة</string>
     <string name="notif_scheduled_to">إلى %1$s</string>
     <string name="notif_scheduled_private">في انتظار الإرسال</string>

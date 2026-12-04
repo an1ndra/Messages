@@ -79,11 +79,6 @@
     <string name="suggestion_cant_make_it">我去不了</string>
     <string name="suggestion_hello">你好</string>
     <string name="suggestion_got_it">知道了</string>
-    <string name="notif_nudge_title">等待你的回复</string>
-    <string name="notif_nudge_title_to">回复 %1$s？</string>
-    <string name="notif_nudge_private">有一个会话在等待你的回复</string>
-    <string name="notif_nudge_channel_title">回复提醒</string>
-    <string name="notif_nudge_channel_desc">关于尚未回复消息的提醒</string>
     <string name="notif_scheduled_title">计划消息</string>
     <string name="notif_scheduled_to">发送给 %1$s</string>
     <string name="notif_scheduled_private">等待发送</string>

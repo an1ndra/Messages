@@ -82,11 +82,6 @@
     <string name="suggestion_cant_make_it">못 갈 것 같아요</string>
     <string name="suggestion_hello">안녕</string>
     <string name="suggestion_got_it">알겠어</string>
-    <string name="notif_nudge_title">답장을 기다리는 중</string>
-    <string name="notif_nudge_title_to">%1$s에게 답장할까요?</string>
-    <string name="notif_nudge_private">답장을 기다리는 대화가 있습니다</string>
-    <string name="notif_nudge_channel_title">답장 알림</string>
-    <string name="notif_nudge_channel_desc">답장하지 않은 메시지에 대한 알림</string>
     <string name="notif_scheduled_title">예약된 메시지</string>
     <string name="notif_scheduled_to">%1$s에게</string>
     <string name="notif_scheduled_private">전송 대기 중</string>
