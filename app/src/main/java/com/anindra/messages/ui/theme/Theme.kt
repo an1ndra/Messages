@@ -270,14 +270,15 @@ internal fun contrastRatio(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-// The "Start chat" pill is the tinted accent container (#347), measured off
-// Google Messages on both schemes: #D3E3FD with #0842A0 content in the light
-// theme, #0842A0 with #D3E3FD content in the dark one. That is the scheme's
-// primaryContainer and whichever of its content roles reads on it — a solid
-// primary fill (round 2) turned into a dead grey slab under a wallpaper
-// palette, and secondaryContainer (round 1) was never the surface GM paints.
-// Defined once here so the FAB, the legacy screen and Diagnostics cannot
-// disagree.
+// The accent pill of the start-chat flow (#347): the Start chat FAB, the
+// "Create group" pill and "Next" all paint with this pair, so the flow cannot
+// grow a second accent (the Create group pill used to keep GM's fixed cyan and
+// ignore the wallpaper). Measured off Google Messages on both schemes:
+// #D3E3FD with #0B57D0 content in the light theme, #0842A0 with #D3E3FD in the
+// dark one. That is the scheme's primaryContainer and whichever of its content
+// roles reads on it — a solid primary fill (round 2) turned into a dead grey
+// slab under a wallpaper palette. Defined once here so the FAB, the buttons,
+// the legacy screen and Diagnostics cannot disagree.
 val ColorScheme.startChatContainer: Color get() = primaryContainer
 val ColorScheme.startChatContent: Color
     get() = if (primaryContainer.luminance() < 0.5f) onPrimaryContainer else primary
@@ -297,16 +298,21 @@ val ColorScheme.groupPickSelected: Color
     get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else Color(0xFF343A43)
 
 /**
- * Start-chat surfaces, measured on both schemes. In light they are the white
- * card; in dark Google Messages keeps the To field on the page colour, the
- * result rows a step darker than it, and the Add group name field a step
- * lighter.
+ * Start-chat surfaces. The flow opens on the same page role as the conversation
+ * list — not a lighter Settings-style surface — so the two screens read as one
+ * app under every scheme, wallpapers included.
+ *
+ * In light the To field and the result rows are the white card; in dark the
+ * field sits one step above the page and the rows share that step, with the page
+ * colour showing through the 2dp gaps between them.
  */
+val ColorScheme.startChatPage: Color get() = background
+
 val ColorScheme.startChatField: Color
     get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
 
 val ColorScheme.startChatListRow: Color
-    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surface
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
 
 val ColorScheme.groupNameField: Color
     get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHighest
@@ -320,18 +326,11 @@ val ColorScheme.startChatChip: Color
     get() = if (surface.luminance() > 0.5f) surfaceContainer else surfaceContainerHigh
 
 /**
- * In light the To field reads as a white card; in dark it sits on the page
- * colour, so it needs a hairline outline to stay visible.
+ * In light the To field reads as a white card; in dark it sits a step above the
+ * page, so the outline is only a softening edge.
  */
 val ColorScheme.startChatFieldBorder: Color?
     get() = if (surface.luminance() > 0.5f) null else outlineVariant
-
-/** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
-val ColorScheme.startChatAction: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFFC2E7FF) else Color(0xFF004A77)
-
-val ColorScheme.onStartChatAction: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFF001D35) else Color(0xFFC2E7FF)
 
 // Chat date separators and message times use the platform default typeface
 // at a slightly lighter weight than surrounding text.

@@ -187,6 +187,7 @@ object ContactLookup {
         synchronized(indexLock) {
             indexEntries?.let { return it }
             val out = mutableListOf<IndexEntry>()
+            var failed = false
             try {
                 context.contentResolver.query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -218,8 +219,13 @@ object ContactLookup {
                     }
                 }
             } catch (_: Exception) {
+                failed = true
             }
-            indexEntries = out
+            // A failed read (the permission is not granted yet, or the provider
+            // briefly refused) must not be remembered: the empty list it left
+            // made every avatar resolve to "no photo" for the rest of the
+            // process, even after the grant.
+            if (!failed) indexEntries = out
             return out
         }
     }
@@ -233,11 +239,78 @@ object ContactLookup {
         match(context, number)?.let { SavedContact(contactId = it.id, displayName = it.name) }
 
     /**
-     * The contact photo for [number] from the same index the name scan uses, so
-     * resolving an avatar is a list walk, not a second provider query.
+     * The picture for [number], whether or not only one contact owns it.
+     *
+     * The index is asked for every copy of the number (the same tail and
+     * compatibility test [match] uses), not only for an unambiguous one: a
+     * phone book normally keeps the same person twice — a synced copy, a merged
+     * raw contact — and requiring a single owner meant all of them stored "no
+     * photo" even when one copy had a picture.
+     *
+     * The provider's own lookup is only consulted for a tail that belongs to a
+     * number the comparison could not read: it resolves that spelling exactly,
+     * while asking it about every unseen address would put a provider query on
+     * every row of a long list.
      */
-    fun avatarFor(context: Context, number: String): Pair<String?, Long?>? =
-        match(context, number)?.let { it.photoUri to it.photoId }
+    fun photoFor(context: Context, number: String): Pair<String?, Long?>? {
+        val wantedTail = number.filter { it.isDigit() }.takeLast(MIN_MATCH_DIGITS)
+        if (wantedTail.length < MIN_MATCH_DIGITS) return null
+        val known = index(context).filter { it.digits.takeLast(MIN_MATCH_DIGITS) == wantedTail }
+        val same = known.filter { AddressIdentity.samePerson(it.number, number) }
+        same.firstOrNull { it.photoUri != null }?.let { return it.photoUri to it.photoId }
+        if (same.isNotEmpty()) return null
+        // A tail hit that compares as someone else is a spelling this scan
+        // cannot read (a foreign trunk prefix, an odd format). The provider
+        // matches the number itself, so it may still find the contact.
+        if (known.isEmpty()) return null
+        for (form in queryForms(number, canonical(number) ?: number)) {
+            providerPhoto(context, form)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * The provider's answer for one spelling of [query], or null when none of
+     * its rows has a photo. A duplicate contact with no picture must not hide
+     * the copy that has one, so every row is considered rather than the first.
+     */
+    private fun providerPhoto(context: Context, query: String): Pair<String?, Long?>? {
+        if (query.isBlank()) return null
+        val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, query)
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(
+                    ContactsContract.Contacts.PHOTO_URI,
+                    ContactsContract.Contacts.PHOTO_ID
+                ),
+                null, null, null
+            )?.use { c ->
+                val uriIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
+                if (uriIdx < 0) return null
+                val idIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
+                val rows = buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            c.getString(uriIdx)?.ifBlank { null } to
+                                if (idIdx >= 0 && !c.isNull(idIdx)) c.getLong(idIdx) else null
+                        )
+                    }
+                }
+                firstPhoto(rows)
+            }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: android.database.sqlite.SQLiteException) {
+            null
+        }
+    }
+
+    /** The first candidate that actually carries a picture. */
+    internal fun firstPhoto(rows: List<Pair<String?, Long?>>): Pair<String?, Long?>? =
+        rows.firstOrNull { it.first != null }
 
     private fun match(context: Context, number: String): IndexEntry? {
         val wanted = number.filter { it.isDigit() }
