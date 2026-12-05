@@ -641,13 +641,41 @@ class Repository(private val context: Context) {
         awaitClose { listeners.remove(update) }
     }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
+    /**
+     * A group's recipients in insertion order — the order `ensureGroupTitle`
+     * joined them into the generated name — so the composite avatar pairs each
+     * picture with the right initial. The unit separator cannot occur in an
+     * address.
+     */
+    private val MEMBERS_SQL =
+        "COALESCE((SELECT group_concat(address, char(31)) FROM " +
+            "(SELECT address FROM conversation_recipients r WHERE r.conversation_id=c.id " +
+            "ORDER BY rowid)), '')"
+
+    private fun memberList(value: String?): List<String> =
+        value.orEmpty().split('\u001F').filter { it.isNotBlank() }
+
+    /**
+     * The conversations the list has already read. A screen opened from it can
+     * then paint its header on the first frame: the by-id flow answers on the
+     * IO dispatcher, and until it did, the chat bar showed a placeholder
+     * silhouette and an empty title before swapping to the real conversation.
+     */
+    private val knownConversations = java.util.concurrent.ConcurrentHashMap<Long, Conversation>()
+
+    fun cachedConversation(id: Long): Conversation? = knownConversations[id]
+
+    private fun rememberConversations(rows: List<Conversation>) {
+        rows.forEach { knownConversations[it.id] = it }
+    }
+
     fun conversations(): Flow<List<Conversation>> = observe {
         val out = mutableListOf<Conversation>()
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.blocked,c.pinned,c.draft,c.draft_date,c.deleted_at,
                COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
-               c.category
+               c.category, $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.deleted_at=0 ORDER BY c.pinned DESC, c.timestamp DESC""",
@@ -672,11 +700,13 @@ class Repository(private val context: Context) {
                         display = c.getString(13),
                         groupTitle = c.getString(14).orEmpty(),
                         groupAvatar = c.getString(15).orEmpty(),
-                        category = c.getString(16).orEmpty()
+                        category = c.getString(16).orEmpty(),
+                        members = memberList(c.getString(17))
                     )
                 )
             }
         }
+        rememberConversations(out)
         out
     }
 
@@ -685,7 +715,8 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.pinned,c.draft,c.draft_date,c.deleted_at,
-               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar
+               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
+               $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.id=? AND c.deleted_at=0""",
@@ -707,10 +738,12 @@ class Repository(private val context: Context) {
                     deletedAt = c.getLong(11),
                     display = c.getString(12),
                     groupTitle = c.getString(13).orEmpty(),
-                    groupAvatar = c.getString(14).orEmpty()
+                    groupAvatar = c.getString(14).orEmpty(),
+                    members = memberList(c.getString(15))
                 )
             }
         }
+        out?.let { rememberConversations(listOf(it)) }
         out
     }
 
@@ -1215,7 +1248,8 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.pinned,c.draft,c.draft_date,
-               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar
+               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
+               $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.id=? AND c.deleted_at=0""",
@@ -1235,9 +1269,11 @@ class Repository(private val context: Context) {
                 draftDate = c.getLong(10),
                 display = c.getString(11),
                 groupTitle = c.getString(12).orEmpty(),
-                groupAvatar = c.getString(13).orEmpty()
+                groupAvatar = c.getString(13).orEmpty(),
+                members = memberList(c.getString(14))
             )
         }
+        found?.let { rememberConversations(listOf(it)) }
         found
     }
 
@@ -4438,7 +4474,9 @@ class Repository(private val context: Context) {
     /**
      * Fills the avatar store for [addresses] from the contact index in one pass.
      * The list screen calls this when its rows change, so no avatar in the list
-     * has to run its own Contacts query while composing.
+     * has to run its own Contacts query while composing. It uses the same
+     * resolver as an avatar composed on its own ([ContactLookup.photoFor]), so
+     * the batch cannot store "no photo" for a number that resolves elsewhere.
      */
     fun refreshContactPhotos(addresses: List<String>) {
         if (addresses.isEmpty()) return
@@ -4446,7 +4484,7 @@ class Repository(private val context: Context) {
             val now = System.currentTimeMillis()
             val values = LinkedHashMap<String, String>()
             for (address in addresses.distinct()) {
-                val photo = ContactLookup.avatarFor(context, address)
+                val photo = ContactLookup.photoFor(context, address)
                 values[address] = ContactPhotoStore.encode(photo?.first, photo?.second, now)
             }
             ContactPhotoStore.putAll(context, values)

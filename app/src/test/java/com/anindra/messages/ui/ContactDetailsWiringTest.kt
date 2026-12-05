@@ -251,6 +251,38 @@ class ContactDetailsWiringTest {
         )
     }
 
+    @Test
+    fun aGroupWaitsForItsMembersBeforeChoosingTheGroupLayout() {
+        // Tapping a group's name painted the primary member's 1:1 page first --
+        // avatar, number, Call/Contact, Block -- and swapped to the group page
+        // once the participant table answered. The recipient list starts
+        // unknown now, never as the conversation's address, and the body waits
+        // for it.
+        assertFalse(
+            "the recipients must not be seeded with the single primary address",
+            screen.contains("mutableStateOf(listOf(address))"),
+        )
+        assertTrue(
+            "the recipients must start unknown",
+            Regex("""mutableStateOf<List<String>\?>\(null\)""").containsMatchIn(screen),
+        )
+        val gate = screen.indexOf("if (recipients == null)")
+        assertTrue("the screen must wait for the recipient list", gate > 0)
+        assertTrue(
+            "the wait must come before isGroup decides the layout",
+            gate < screen.indexOf("val isGroup = recipients.size > 1"),
+        )
+        assertTrue(
+            "the wait must render the app bar instead of a body",
+            screen.substringAfter("if (recipients == null)").substringBefore("}")
+                .contains("DetailsLoading(onBack)"),
+        )
+        assertTrue(
+            "the regression script reads the resolved shape from this line",
+            Regex("""ContactDetails[\s\S]{0,200}?group=\${'$'}isGroup""").containsMatchIn(screen),
+        )
+    }
+
     private fun locate(relative: String): String {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null) {

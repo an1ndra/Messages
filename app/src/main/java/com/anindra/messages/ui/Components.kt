@@ -1,8 +1,6 @@
 package com.anindra.messages.ui
 
 import android.content.Context
-import android.net.Uri
-import android.provider.ContactsContract
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
@@ -152,10 +150,11 @@ fun conversationAvatarSpec(
 }
 
 /**
- * Google Messages gives an unnamed group its members' initials: two stacked
- * circles for a pair, a three-circle triangle for a trio (measured on the live
- * list: 26dp circles, top centred, the other two at the bottom corners), and a
- * 2x2 grid from four on.
+ * A group paints its members' own pictures when they have one, falling back to
+ * their initials: two stacked circles for a pair, a three-circle triangle for a
+ * trio (measured on the live list: 26dp circles, top centred, the other two at
+ * the bottom corners), and a 2x2 grid from four on. A picture the user chose for
+ * the group replaces the whole composite.
  */
 @Composable
 fun ConversationAvatar(
@@ -164,9 +163,21 @@ fun ConversationAvatar(
     groupTitle: String = "",
     size: Dp = 48.dp,
     modifier: Modifier = Modifier,
-    photoModel: Any? = null
+    photoModel: Any? = null,
+    /** The group's members, in the order their names build [name]. */
+    memberAddresses: List<String> = emptyList()
 ) {
     val spec = conversationAvatarSpec(name, address, groupTitle)
+    if (photoModel != null) {
+        PersonAvatar(
+            spec.key,
+            size = size,
+            modifier = modifier,
+            photoModel = photoModel,
+            initials = spec.initials.firstOrNull()
+        )
+        return
+    }
     if (spec.initials.size >= 3) {
         val dot = size * if (spec.initials.size == 3) 0.54f else 0.46f
         val rings = listOf(
@@ -178,7 +189,7 @@ fun ConversationAvatar(
             if (spec.initials.size == 3) {
                 rings.forEach { (place, index) ->
                     PersonAvatar(
-                        spec.key + spec.initials[index],
+                        groupSlotKey(spec, index, memberAddresses),
                         size = dot,
                         initials = spec.initials[index],
                         modifier = Modifier.align(place)
@@ -190,7 +201,7 @@ fun ConversationAvatar(
                     Alignment.BottomStart, Alignment.BottomEnd
                 ).forEachIndexed { index, place ->
                     PersonAvatar(
-                        spec.key + spec.initials[index],
+                        groupSlotKey(spec, index, memberAddresses),
                         size = dot,
                         initials = spec.initials[index],
                         modifier = Modifier.align(place)
@@ -202,13 +213,13 @@ fun ConversationAvatar(
         val dot = size * 0.62f
         Box(modifier.size(size)) {
             PersonAvatar(
-                spec.key,
+                groupSlotKey(spec, 0, memberAddresses),
                 size = dot,
                 initials = spec.initials[0],
                 modifier = Modifier.align(Alignment.TopStart)
             )
             PersonAvatar(
-                spec.key + spec.initials[1],
+                groupSlotKey(spec, 1, memberAddresses),
                 size = dot,
                 initials = spec.initials[1],
                 modifier = Modifier.align(Alignment.BottomEnd)
@@ -219,11 +230,25 @@ fun ConversationAvatar(
             spec.key,
             size = size,
             modifier = modifier,
-            photoModel = photoModel,
             initials = spec.initials.firstOrNull()
         )
     }
 }
+
+/**
+ * The key one slot of a group's composite avatar draws through: the member's
+ * address, so the slot can show that person's own picture and colour.
+ *
+ * Without a member list it keeps the original name-based keys, so an avatar
+ * can never be repainted just because the list was not supplied.
+ */
+internal fun groupSlotKey(
+    spec: ConversationAvatarSpec,
+    index: Int,
+    memberAddresses: List<String>
+): String = memberAddresses.getOrNull(index)
+    ?: if (index == 0 && spec.initials.size == 2) spec.key
+    else spec.key + spec.initials[index]
 
 /** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
@@ -355,7 +380,6 @@ fun PersonAvatar(
     }
 }
 
-/** Resolves the contact's photo URI via ContactsContract (no caching). */
 /**
  * The owner's own contact card photo, if they set one on the device. Android
  * keeps it on the profile row of the contacts provider, which is a different
@@ -411,36 +435,12 @@ fun OwnerAvatar(
 
 private fun resolveContactPhoto(context: Context, number: String): String {
     val now = System.currentTimeMillis()
-    // The normalised lookup first: the provider's phone_lookup rejects some
-    // spellings (a leading '+', a national form when the contact is stored in
-    // E.164), which is what made a saved contact show an initial on phones
-    // whose contacts are stored internationally.
+    // One resolver with the repository's batch (ContactLookup.photoFor), so an
+    // avatar composed before it and one resolved by it can never disagree.
     val matched = runCatching {
-        com.anindra.messages.data.ContactLookup.avatarFor(context, number)
+        com.anindra.messages.data.ContactLookup.photoFor(context, number)
     }.getOrNull()
-    if (matched != null) {
-        return com.anindra.messages.data.ContactPhotoStore.encode(matched.first, matched.second, now)
-    }
-    return try {
-        val lookupUri = Uri.withAppendedPath(
-            ContactsContract.AUTHORITY_URI, "phone_lookup/" + Uri.encode(number)
-        )
-        context.contentResolver.query(
-            lookupUri, arrayOf("photo_uri", "photo_id"), null, null, null
-        )?.use { c ->
-            if (!c.moveToFirst()) {
-                com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-            } else {
-                com.anindra.messages.data.ContactPhotoStore.encode(
-                    c.getString(0)?.ifBlank { null },
-                    if (c.isNull(1)) null else c.getLong(1),
-                    now
-                )
-            }
-        } ?: com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-    } catch (_: Exception) {
-        com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-    }
+    return com.anindra.messages.data.ContactPhotoStore.encode(matched?.first, matched?.second, now)
 }
 
 /** Small briefcase glyph marking a contact that comes from the work profile. */

@@ -446,6 +446,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun conversationById(id: Long): Flow<Conversation?> =
         repo.conversationByIdFlow(id)
 
+    /** The already-read copy of a conversation, for a header's first frame. */
+    fun cachedConversation(id: Long): Conversation? = repo.cachedConversation(id)
+
     fun markRead(id: Long) = scope.launch { repo.markReadSuspend(id) }
 
     fun setViewedConversation(id: Long) { repo.viewedConversationId = id }
@@ -1580,6 +1583,13 @@ open class MainActivity : FragmentActivity() {
             // the ViewModel's first read; without this the new-chat pickers stay
             // empty until a contacts change or a restart (#405 follow-up).
             if (grants[Manifest.permission.READ_CONTACTS] == true) {
+                // The list resolves avatars before this screen asks for the
+                // address book; a lookup that failed without the permission is
+                // not cached any more, but the successful reads before the
+                // grant still stored "no photo" for every row. Drop them so the
+                // grant is visible without a restart.
+                (application as com.anindra.messages.MessagesApplication)
+                    .repository.invalidateContactNames()
                 androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java].reloadContacts()
             }
             if (Build.VERSION.SDK_INT >= 33 &&
