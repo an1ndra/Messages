@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">संदेश हटाया गया</string>
     <string name="conversations_messages">संदेश</string>
     <string name="conversations_me">मैं</string>
+    <string name="owner_avatar_title">आपकी प्रोफ़ाइल फ़ोटो</string>
+    <string name="owner_avatar_body">ऊपरी पट्टी के अवतार पर दिखती है।</string>
+    <string name="owner_avatar_add">फ़ोटो जोड़ें</string>
+    <string name="owner_avatar_remove">फ़ोटो हटाएँ</string>
     <string name="conversations_allow_sms_access">SMS पहुँच अनुमति दें</string>
     <string name="conversations_sms_permission">Messages को आपके SMS पढ़ने की अनुमति की आवश्यकता है ताकि आपके संदर्भ यहाँ दिखें।</string>
 

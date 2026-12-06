@@ -33,6 +33,10 @@
     <string name="spam_message_deleted">訊息已刪除</string>
     <string name="conversations_messages">訊息</string>
     <string name="conversations_me">我</string>
+    <string name="owner_avatar_title">你的個人資料相片</string>
+    <string name="owner_avatar_body">顯示在頂端列的頭像上。</string>
+    <string name="owner_avatar_add">新增相片</string>
+    <string name="owner_avatar_remove">移除相片</string>
     <string name="conversations_allow_sms_access">允許 SMS 存取</string>
     <string name="conversations_sms_permission">訊息需要權限來讀取您的 SMS，以便在此顯示您的對話。</string>
 

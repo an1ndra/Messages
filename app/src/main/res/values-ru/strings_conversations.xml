@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">Сообщение удалено</string>
     <string name="conversations_messages">Сообщения</string>
     <string name="conversations_me">Я</string>
+    <string name="owner_avatar_title">Ваше фото профиля</string>
+    <string name="owner_avatar_body">Показывается на аватаре в верхней панели.</string>
+    <string name="owner_avatar_add">Добавить фото</string>
+    <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
 

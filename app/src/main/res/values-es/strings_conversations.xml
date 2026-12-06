@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">Mensaje eliminado</string>
     <string name="conversations_messages">Mensajes</string>
     <string name="conversations_me">Yo</string>
+    <string name="owner_avatar_title">Tu foto de perfil</string>
+    <string name="owner_avatar_body">Se muestra en el avatar de la barra superior.</string>
+    <string name="owner_avatar_add">Añadir foto</string>
+    <string name="owner_avatar_remove">Quitar foto</string>
     <string name="conversations_allow_sms_access">Permitir acceso a SMS</string>
     <string name="conversations_sms_permission">Messages necesita permiso para leer tus SMS para que tus conversaciones aparezcan aquí.</string>
 
