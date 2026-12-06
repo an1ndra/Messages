@@ -2610,7 +2610,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { android.net.Uri.parse(it) }
-        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size} to=$to")
+        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size} to=set")
         pendingOpenAddress = to
     }
 
