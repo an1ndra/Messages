@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">メッセージを削除しました</string>
     <string name="conversations_messages">メッセージ</string>
     <string name="conversations_me">自分</string>
+    <string name="owner_avatar_title">プロフィール写真</string>
+    <string name="owner_avatar_body">上部バーのアバターに表示されます。</string>
+    <string name="owner_avatar_add">写真を追加</string>
+    <string name="owner_avatar_remove">写真を削除</string>
     <string name="conversations_allow_sms_access">SMSアクセスを許可</string>
     <string name="conversations_sms_permission">メッセージにはSMSを読み取る権限が必要です。これにより会話がここに表示されます。</string>
 

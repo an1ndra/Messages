@@ -33,6 +33,10 @@
     <string name="spam_message_deleted">消息已删除</string>
     <string name="conversations_messages">消息</string>
     <string name="conversations_me">我</string>
+    <string name="owner_avatar_title">你的个人资料照片</string>
+    <string name="owner_avatar_body">显示在顶部栏的头像上。</string>
+    <string name="owner_avatar_add">添加照片</string>
+    <string name="owner_avatar_remove">移除照片</string>
     <string name="conversations_allow_sms_access">允许短信访问</string>
     <string name="conversations_sms_permission">消息需要权限来读取您的短信，以便在此显示您的对话。</string>
 

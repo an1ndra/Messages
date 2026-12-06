@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">Usunięto wiadomość</string>
     <string name="conversations_messages">Wiadomości</string>
     <string name="conversations_me">Ja</string>
+    <string name="owner_avatar_title">Twoje zdjęcie profilowe</string>
+    <string name="owner_avatar_body">Wyświetlane na awatarze na górnym pasku.</string>
+    <string name="owner_avatar_add">Dodaj zdjęcie</string>
+    <string name="owner_avatar_remove">Usuń zdjęcie</string>
     <string name="conversations_allow_sms_access">Zezwól na dostęp do SMS</string>
     <string name="conversations_sms_permission">Aplikacja Wiadomości wymaga uprawnień do odczytu Twoich wiadomości SMS, aby rozmowy pojawiały się tutaj.</string>
 

@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">메시지가 삭제되었습니다</string>
     <string name="conversations_messages">메시지</string>
     <string name="conversations_me">나</string>
+    <string name="owner_avatar_title">프로필 사진</string>
+    <string name="owner_avatar_body">상단 표시줄의 아바타에 표시됩니다.</string>
+    <string name="owner_avatar_add">사진 추가</string>
+    <string name="owner_avatar_remove">사진 삭제</string>
     <string name="conversations_allow_sms_access">SMS 접근 허용</string>
     <string name="conversations_sms_permission">대화가 여기에 표시되도록 Messages에 SMS 읽기 권한이 필요합니다.</string>
 

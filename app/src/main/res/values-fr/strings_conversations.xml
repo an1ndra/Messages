@@ -33,6 +33,10 @@
     <string name="spam_message_deleted">Message supprimé</string>
     <string name="conversations_messages">Messages</string>
     <string name="conversations_me">Moi</string>
+    <string name="owner_avatar_title">Votre photo de profil</string>
+    <string name="owner_avatar_body">Affichée sur l avatar de la barre supérieure.</string>
+    <string name="owner_avatar_add">Ajouter une photo</string>
+    <string name="owner_avatar_remove">Supprimer la photo</string>
     <string name="conversations_allow_sms_access">Autoriser l\'accès SMS</string>
     <string name="conversations_sms_permission">Messages a besoin de la permission pour lire vos SMS afin que vos conversations apparaissent ici.</string>
     <string name="convo_close_search">Fermer la recherche</string>

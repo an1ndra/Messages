@@ -385,7 +385,7 @@ fun PersonAvatar(
  * keeps it on the profile row of the contacts provider, which is a different
  * cursor from a phone-number lookup.
  */
-private fun resolveOwnerPhotoUri(context: Context): String? = try {
+internal fun resolveOwnerPhotoUri(context: Context): String? = try {
     context.contentResolver.query(
         android.provider.ContactsContract.Profile.CONTENT_URI,
         arrayOf(android.provider.ContactsContract.CommonDataKinds.Photo.PHOTO_URI),
@@ -411,10 +411,19 @@ fun OwnerAvatar(
     tint: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val context = LocalContext.current
-    val photo by produceState<String?>(initialValue = null) {
+    val store = remember { com.anindra.messages.data.OwnerAvatarStore.forContext(context) }
+    val revision = store.revision
+    val devicePhoto by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { resolveOwnerPhotoUri(context) }
     }
-    val uri = photo
+    // The picked photo wins over the device profile; both fall back to the
+    // silhouette, through the one precedence the store owns.
+    val uri = remember(revision, devicePhoto) {
+        com.anindra.messages.data.OwnerAvatarStore.resolve(
+            custom = store.custom(),
+            deviceProfile = devicePhoto,
+        )
+    }
     if (uri != null) {
         coil3.compose.AsyncImage(
             model = uri,

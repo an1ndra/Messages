@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">پیام حذف شد</string>
     <string name="conversations_messages">پیام‌ها</string>
     <string name="conversations_me">من</string>
+    <string name="owner_avatar_title">عکس نمایه شما</string>
+    <string name="owner_avatar_body">روی آواتار در نوار بالا نمایش داده می‌شود.</string>
+    <string name="owner_avatar_add">افزودن عکس</string>
+    <string name="owner_avatar_remove">حذف عکس</string>
     <string name="conversations_allow_sms_access">اجازه دسترسی به SMS</string>
     <string name="conversations_sms_permission">پیام‌ها برای نمایش گفتگوها در اینجا به اجازه خواندن پیامک‌های شما نیاز دارد.</string>
 

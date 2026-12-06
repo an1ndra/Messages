@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">Message deleted</string>
     <string name="conversations_messages">Messages</string>
     <string name="conversations_me">Me</string>
+    <string name="owner_avatar_title">Your profile photo</string>
+    <string name="owner_avatar_body">Shown on the avatar in the top bar.</string>
+    <string name="owner_avatar_add">Add photo</string>
+    <string name="owner_avatar_remove">Remove photo</string>
     <string name="conversations_allow_sms_access">Allow SMS access</string>
     <string name="conversations_sms_permission">Messages needs permission to read your SMS so your conversations appear here.</string>
 

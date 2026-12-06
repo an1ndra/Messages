@@ -34,6 +34,10 @@
     <string name="spam_message_deleted">تم حذف الرسالة</string>
     <string name="conversations_messages">الرسائل</string>
     <string name="conversations_me">أنا</string>
+    <string name="owner_avatar_title">صورة ملفك الشخصي</string>
+    <string name="owner_avatar_body">تظهر على الأفاتار في الشريط العلوي.</string>
+    <string name="owner_avatar_add">إضافة صورة</string>
+    <string name="owner_avatar_remove">إزالة الصورة</string>
     <string name="conversations_allow_sms_access">السماح بالوصول إلى الرسائل القصيرة</string>
     <string name="conversations_sms_permission">يحتاج التطبيق إلى إذن لقراءة رسائل SMS القصيرة حتى تظهر محادثاتك هنا.</string>
 
