@@ -21,6 +21,8 @@
     <string name="location_hint">Standortlink einfügen oder Ort eingeben</string>
     <string name="mms_download_title">Nachricht wird heruntergeladen</string>
     <string name="mms_download_text">Ihr Mobilfunkanbieter lädt es</string>
+    <string name="mms_download_failed_title">Nachricht konnte nicht heruntergeladen werden</string>
+    <string name="mms_download_failed_text">Ihr Mobilfunkanbieter hat einen Fehler gemeldet. Tippen, um es erneut zu versuchen.</string>
     <string name="chat_media_contact">Kontakt</string>
     <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Kamera</string>

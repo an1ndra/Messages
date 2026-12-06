@@ -21,6 +21,8 @@
     <string name="location_hint">پیوند موقعیت را بچسبان یا یک مکان بنویس</string>
     <string name="mms_download_title">در حال دانلود پیام</string>
     <string name="mms_download_text">اپراتور آن را دریافت می‌کند</string>
+    <string name="mms_download_failed_title">پیام دانلود نشد</string>
+    <string name="mms_download_failed_text">اپراتور شما خطایی گزارش کرد. برای تلاش دوباره ضربه بزنید.</string>
     <string name="chat_media_contact">مخاطب</string>
     <string name="chat_media_audio">صدا</string>
     <string name="chat_media_camera">دوربین</string>

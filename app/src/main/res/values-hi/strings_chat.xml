@@ -21,6 +21,8 @@
     <string name="location_hint">स्थान लिंक चिपकाएँ या जगह लिखें</string>
     <string name="mms_download_title">संदेश डाउनलोड हो रहा है</string>
     <string name="mms_download_text">आपका ऑपरेटर इसे ला रहा है</string>
+    <string name="mms_download_failed_title">संदेश डाउनलोड नहीं हो सका</string>
+    <string name="mms_download_failed_text">आपके ऑपरेटर ने त्रुटि की सूचना दी। फिर से कोशिश करने के लिए टैप करें।</string>
     <string name="chat_media_contact">संपर्क</string>
     <string name="chat_media_audio">ऑडियो</string>
     <string name="chat_media_camera">कैमरा</string>

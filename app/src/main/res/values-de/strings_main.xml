@@ -47,6 +47,10 @@
     <string name="time_yesterday">Gestern</string>
     <string name="link_warning_confirm">Bestätigen vor dem Öffnen externer Links</string>
     <string name="notification_channel_desc">Benachrichtigungen für neue Nachrichten</string>
+    <string name="notification_channel_mms_download_title">Nachrichten-Downloads</string>
+    <string name="notification_channel_mms_download_desc">Wird angezeigt, während eine Bild- oder Videonachricht heruntergeladen wird</string>
+    <string name="notification_channel_mms_download_failed_title">Fehlgeschlagene Downloads</string>
+    <string name="notification_channel_mms_download_failed_desc">Wird angezeigt, wenn eine Nachricht nicht vom Anbieter heruntergeladen werden konnte</string>
     <string name="notification_channel_direct_title">Direktnachrichten</string>
     <string name="notification_channel_group_title">Gruppennachrichten</string>
     <string name="notification_channel_unknown_title">Unbekannte Absender</string>

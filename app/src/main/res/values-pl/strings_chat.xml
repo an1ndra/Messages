@@ -21,6 +21,8 @@
     <string name="location_hint">Wklej link do lokalizacji lub wpisz miejsce</string>
     <string name="mms_download_title">Pobieranie wiadomości</string>
     <string name="mms_download_text">Operator pobiera ją</string>
+    <string name="mms_download_failed_title">Nie udało się pobrać wiadomości</string>
+    <string name="mms_download_failed_text">Operator zgłosił błąd. Dotknij, aby spróbować ponownie.</string>
     <string name="chat_media_contact">Kontakt</string>
     <string name="chat_media_audio">Dźwięk</string>
     <string name="chat_media_camera">Aparat</string>

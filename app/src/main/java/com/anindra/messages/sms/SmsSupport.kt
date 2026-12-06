@@ -257,6 +257,37 @@ object NotificationHelper {
                 .forEach { nm.deleteNotificationChannel(it) }
         }
         NotificationChannels.LEGACY_VARIANTS.forEach { nm.deleteNotificationChannel(it) }
+        ensureDownloadChannels(context)
+    }
+
+    /**
+     * Creates the two download channels (#613) with the message categories, so
+     * Android's notification settings offers the switch before the first notice
+     * is ever posted — a download that has not happened yet is exactly when the
+     * user cannot silence it.
+     *
+     * They stay separate channels because silencing "still fetching" is not the
+     * same request as silencing "this one failed": the spinner is what #613
+     * reported, while the failure notice is the part they asked for.
+     */
+    internal fun ensureDownloadChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        listOf(
+            NotificationChannels.MMS_DOWNLOAD to NotificationManager.IMPORTANCE_LOW,
+            NotificationChannels.MMS_DOWNLOAD_FAILED to NotificationManager.IMPORTANCE_DEFAULT,
+        ).forEach { (id, importance) ->
+            val failed = id == NotificationChannels.MMS_DOWNLOAD_FAILED
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    id,
+                    context.getString(NotificationChannels.downloadTitleRes(failed)),
+                    importance
+                ).apply {
+                    description = context.getString(NotificationChannels.downloadDescRes(failed))
+                    setShowBadge(false)
+                }
+            )
+        }
     }
 
     /**

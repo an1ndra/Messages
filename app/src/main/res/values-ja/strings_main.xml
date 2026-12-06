@@ -51,6 +51,10 @@
     <string name="time_yesterday">昨日</string>
     <string name="link_warning_confirm">外部リンクを開く前に確認する</string>
     <string name="notification_channel_desc">新しいメッセージの通知</string>
+    <string name="notification_channel_mms_download_title">メッセージのダウンロード</string>
+    <string name="notification_channel_mms_download_desc">写真や動画のメッセージをダウンロードしている間に表示されます</string>
+    <string name="notification_channel_mms_download_failed_title">ダウンロード失敗</string>
+    <string name="notification_channel_mms_download_failed_desc">通信事業者からメッセージをダウンロードできなかったときに表示されます</string>
     <string name="notification_channel_direct_title">ダイレクトメッセージ</string>
     <string name="notification_channel_group_title">グループメッセージ</string>
     <string name="notification_channel_unknown_title">不明な送信者</string>
