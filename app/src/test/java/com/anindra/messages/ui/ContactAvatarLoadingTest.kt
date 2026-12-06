@@ -25,18 +25,22 @@ class ContactAvatarLoadingTest {
 
     private val components = File(root, "app/src/main/java/com/anindra/messages/ui/Components.kt").readText()
     private val repository = File(root, "app/src/main/java/com/anindra/messages/data/Repository.kt").readText()
+    private val lookup = File(root, "app/src/main/java/com/anindra/messages/data/ContactLookup.kt").readText()
 
     @Test
     fun thePhotoLookupUsesTheNormalisedContactMatch() {
         val resolver = components.substringAfter("private fun resolveContactPhoto")
-            .substringBefore("private fun resolveOwnerPhotoUri")
+            .substringBefore("private fun ")
         assertTrue(
-            "the avatar must resolve through ContactLookup.avatarFor first",
-            resolver.contains("ContactLookup.avatarFor(context, number)")
+            "the avatar must resolve through ContactLookup.photoFor, or it can " +
+                "disagree with the list's batch",
+            resolver.contains("ContactLookup.photoFor(context, number)")
         )
         assertTrue(
-            "the direct phone_lookup stays as the fallback",
-            resolver.contains("phone_lookup/")
+            "the phone_lookup fallback moved into ContactLookup.photoFor",
+            lookup.substringAfter("fun photoFor(")
+                .substringBefore("private fun providerPhoto(")
+                .contains("providerPhoto(context, form)")
         )
     }
 

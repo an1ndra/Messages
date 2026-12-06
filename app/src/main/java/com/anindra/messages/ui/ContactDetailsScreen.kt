@@ -97,6 +97,32 @@ import com.anindra.messages.data.ContactLookup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+internal fun DetailsTopBar(onBack: () -> Unit) {
+    TopAppBar(
+        title = {},
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.icon_back))
+            }
+        }
+    )
+}
+
+/**
+ * The page while the participant table is still answering: the real app bar,
+ * so Back works and the tap does not land on a dead window, but no body. The
+ * body depends on whether this is a group, and guessing that from the primary
+ * address painted one member's 1:1 page first.
+ */
+@Composable
+internal fun DetailsLoading(onBack: () -> Unit) {
+    Scaffold(topBar = { DetailsTopBar(onBack) }) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun ContactDetailsScreen(
     vm: AppViewModel,
     conversationId: Long,
@@ -128,7 +154,7 @@ onBack: () -> Unit,
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
     if (convo == null) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+        DetailsLoading(onBack)
         return
     }
     val address = convo!!.address
@@ -162,11 +188,26 @@ onBack: () -> Unit,
     LaunchedEffect(address) { numberIsBlocked = vm.isNumberBlocked(address) }
 
     val membershipRevision by vm.membershipRevision.collectAsState()
-    var recipients by remember(address) { mutableStateOf(listOf(address)) }
-    LaunchedEffect(conversationId, membershipRevision) {
-        recipients = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
+    // Null until the participant table has answered. Seeding this with the
+    // conversation's primary address made a group render as that one person's
+    // 1:1 page for the first frame — avatar, number, Call/Contact, Block —
+    // before the real member list arrived and swapped the page.
+    var members by remember(conversationId, address) { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(conversationId, address, membershipRevision) {
+        members = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
+    }
+    val recipients = members
+    if (recipients == null) {
+        DetailsLoading(onBack)
+        return
     }
     val isGroup = recipients.size > 1
+    LaunchedEffect(conversationId, isGroup, recipients.size) {
+        android.util.Log.d(
+            "ContactDetails",
+            "conversation=$conversationId recipients=${recipients.size} group=$isGroup"
+        )
+    }
     val groupTitle = if (isGroup) {
         vm.conversationGroupTitle(conversationId)
             .ifBlank { ContactDetails.title(name, address, display) }
@@ -210,14 +251,7 @@ onBack: () -> Unit,
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.icon_back))
-                    }
-                }
-            )
+            DetailsTopBar(onBack)
         }
     ) { padding ->
         Column(
@@ -238,7 +272,8 @@ onBack: () -> Unit,
                         address = address,
                         groupTitle = if (isGroup) groupTitle else "",
                         size = 96.dp,
-                        photoModel = groupAvatar.takeIf { it.isNotBlank() }
+                        photoModel = groupAvatar.takeIf { it.isNotBlank() },
+                        memberAddresses = recipients
                     )
                     // Only a group can carry a picture; a 1:1 already draws the
                     // contact's own photo and Contacts owns that.

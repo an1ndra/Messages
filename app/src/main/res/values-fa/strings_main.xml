@@ -100,6 +100,7 @@
     <string name="crash_report_saved">در Downloads/Messages ذخیره شد</string>
     <string name="crash_report_clip_label">گزارش خرابی پیام‌ها</string>
     <string name="convo_moved_to_trash_count">%1$d گفتگو به سطل زباله منتقل شد</string>
+    <string name="convo_deleted_count">%1$d گفتگو حذف شد</string>
     <string name="convo_archived_count">%1$d گفتگو بایگانی شد</string>
     <string name="sheet_multi_select">انتخاب بیشتر</string>
 </resources>

@@ -35,11 +35,14 @@ class NotificationDismissTest {
     fun theRepostSkipsWhatTheUserCleared() {
         assertTrue(
             "a cleared conversation must not be re-posted",
-            support.contains("if (settings.notifClearedUpTo(row.conversationId) >= row.newest) continue")
+            support.contains("BadgePolicy.shouldRepost(") &&
+                read("src/main/java/com/anindra/messages/sms/BadgePolicy.kt")
+                    .contains("if (clearedUpTo >= newest) return false")
         )
         assertTrue(
-            "and the query must carry the id and the newest timestamp",
-            repo.contains("conversationId = c.getLong(2)") && repo.contains("newest = c.getLong(3)")
+            "and the query must carry the id, the newest timestamp and the count",
+            repo.contains("conversationId = c.getLong(2)") && repo.contains("newest = c.getLong(3)") &&
+                repo.contains("unread = c.getInt(4)")
         )
     }
 
