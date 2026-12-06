@@ -370,21 +370,29 @@ fun ConversationsScreen(
         selectedIds = com.anindra.messages.ui.ConversationSelection.toggle(selectedIds, convo.id)
     }
 
-    /** Bulk delete is always recoverable: it moves to Trash with one undo for the
-     *  whole batch. Permanent deletion stays a per-conversation choice. */
+    /** The batch follows the permanent-delete setting like any other delete, so
+     *  it may only offer an Undo when it really went to Trash (#610). */
     fun trashSelection() {
         val ids = com.anindra.messages.ui.ConversationSelection
             .trashTargets(selectedIds, displayed.map { it.id })
         if (ids.isEmpty()) return
         selectedIds = emptySet()
         ids.forEach { vm.deleteConversation(it) }
+        val undoable = com.anindra.messages.ui.BulkDelete
+            .undoable(vm.settings.permanentDeleteEnabled)
         scope.launch {
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(R.string.convo_moved_to_trash_count, ids.size),
-                actionLabel = context.getString(R.string.action_undo),
+                message = context.getString(
+                    if (undoable) R.string.convo_moved_to_trash_count
+                    else R.string.convo_deleted_count,
+                    ids.size
+                ),
+                actionLabel = if (undoable) context.getString(R.string.action_undo) else null,
                 duration = SnackbarDuration.Long
             )
-            if (result == SnackbarResult.ActionPerformed) ids.forEach { vm.restoreFromTrash(it) }
+            if (undoable && result == SnackbarResult.ActionPerformed) {
+                ids.forEach { vm.restoreFromTrash(it) }
+            }
         }
     }
 
