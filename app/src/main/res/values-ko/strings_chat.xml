@@ -21,6 +21,8 @@
     <string name="location_hint">위치 링크를 붙여넣거나 장소를 입력하세요</string>
     <string name="mms_download_title">메시지 다운로드 중</string>
     <string name="mms_download_text">통신사에서 가져오는 중입니다</string>
+    <string name="mms_download_failed_title">메시지를 다운로드할 수 없습니다</string>
+    <string name="mms_download_failed_text">통신사에서 오류를 보고했습니다. 탭하여 다시 시도하세요.</string>
     <string name="chat_media_contact">연락처</string>
     <string name="chat_media_audio">오디오</string>
     <string name="chat_media_camera">카메라</string>

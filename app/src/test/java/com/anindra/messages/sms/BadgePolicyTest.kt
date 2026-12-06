@@ -73,4 +73,69 @@ class BadgePolicyTest {
     fun blockingCancelsNothingWithoutAnythingToCancel() {
         assertTrue(BadgePolicy.idsToDismissOnBlock(emptyList(), null).isEmpty())
     }
+
+    @Test
+    fun everyUnreadConversationWithoutACardIsReposted() {
+        // The launcher badge only counts live notifications, so a thread with
+        // unread messages and no card (a restore, a shade the OS emptied) has
+        // to be posted on the app-start pass even though it is not new.
+        assertTrue(
+            BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = false, clearedUpTo = 0,
+                newest = 1_000, onlyMissing = true
+            )
+        )
+        assertTrue(
+            BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = false, clearedUpTo = 0,
+                newest = 1_000, onlyMissing = false
+            )
+        )
+    }
+
+    @Test
+    fun aLiveCardIsNotRePostedOnTheAppStartPass() {
+        assertTrue(
+            !BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = true, clearedUpTo = 0,
+                newest = 1_000, onlyMissing = true
+            )
+        )
+        // The boot/update pass posts everything: the shade is empty there.
+        assertTrue(
+            BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = true, clearedUpTo = 0,
+                newest = 1_000, onlyMissing = false
+            )
+        )
+    }
+
+    @Test
+    fun aDismissedCardStaysDismissed() {
+        // The dismissed-at stamp is the newest message the user had seen; the
+        // same thread stays gone on every later pass, whatever the mode.
+        assertTrue(
+            !BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = false, clearedUpTo = 1_000,
+                newest = 1_000, onlyMissing = false
+            )
+        )
+        // A message newer than the stamp earns a fresh card.
+        assertTrue(
+            BadgePolicy.shouldRepost(
+                unread = 3, liveNotification = false, clearedUpTo = 1_000,
+                newest = 1_001, onlyMissing = true
+            )
+        )
+    }
+
+    @Test
+    fun aReadConversationIsNeverPosted() {
+        assertTrue(
+            !BadgePolicy.shouldRepost(
+                unread = 0, liveNotification = false, clearedUpTo = 0,
+                newest = 1_000, onlyMissing = false
+            )
+        )
+    }
 }

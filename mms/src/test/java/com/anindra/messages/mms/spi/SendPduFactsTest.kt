@@ -143,7 +143,7 @@ class SendPduFactsTest {
             fields.keys.toList(),
         )
         assertEquals("insert-address-token", fields["from"])
-        assertEquals("+15551230000/TYPE=PLMN", fields["to"])
+        assertEquals("+***0000/TYPE=PLMN", fields["to"])
         assertTrue(fields.getValue("parts").startsWith("smil.xml/application/smil/cid=smil.xml/cl=smil.xml/"))
         assertTrue(fields.getValue("headers").startsWith("8c.98.8d.85.89.97."))
     }

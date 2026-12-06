@@ -50,6 +50,71 @@ object MmsRetry {
         else -> MANUAL_RETRY
     }
 
+    /**
+     * What went wrong, in words a user reading their own report can follow.
+     *
+     * The report is pasted into an issue by the person who saw the failure, so
+     * "result code 4, http status 504" has to come with the sentence that says
+     * what it means. The numbers stay in the line beside this text: they are
+     * what a maintainer greps for.
+     */
+    fun describeFailure(resultCode: Int, httpStatus: Int = 0): String = when (resultCode) {
+        SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS ->
+            "could not reach the carrier's MMS server"
+        SmsManager.MMS_ERROR_IO_ERROR ->
+            "the transfer broke part-way"
+        SmsManager.MMS_ERROR_RETRY ->
+            "the carrier asked the phone to try again"
+        SmsManager.MMS_ERROR_HTTP_FAILURE -> when (httpStatus) {
+            HTTP_NOT_FOUND -> "the carrier no longer has this message (HTTP 404)"
+            503 -> "the carrier's server is busy (HTTP 503)"
+            504 -> "the carrier's server timed out (HTTP 504)"
+            0 -> "the carrier's server answered with an error and no status"
+            else -> "the carrier's server answered HTTP $httpStatus"
+        }
+        SmsManager.MMS_ERROR_NO_DATA_NETWORK ->
+            "the phone had no mobile data"
+        SmsManager.MMS_ERROR_DATA_DISABLED ->
+            "mobile data is turned off"
+        SmsManager.MMS_ERROR_MMS_DISABLED_BY_CARRIER ->
+            "the carrier has MMS turned off for this line"
+        SmsManager.MMS_ERROR_INVALID_SUBSCRIPTION_ID,
+        SmsManager.MMS_ERROR_INACTIVE_SUBSCRIPTION ->
+            "the line this message arrived on is no longer active"
+        SmsManager.MMS_ERROR_UNSPECIFIED ->
+            "the phone reported an unspecified error"
+        else -> "the phone reported an error the app does not recognise (code $resultCode)"
+    }
+
+    /**
+     * A delay in words: a line that says "retrying in 30000ms" makes the reader
+     * do arithmetic the report should have done.
+     */
+    fun describeDelay(delayMs: Long): String {
+        if (delayMs <= 0L) return "right away"
+        val seconds = delayMs / 1_000L
+        return when {
+            seconds < 60L -> "$seconds second(s)"
+            seconds < 3_600L -> "${seconds / 60L} minute(s)"
+            else -> "${seconds / 3_600L} hour(s)"
+        }
+    }
+
+    /**
+     * What the app is doing about [outcome], in the same plain words.
+     *
+     * Kotlin's constants are not a report: "AUTO_RETRY" means nothing to the
+     * person attaching it, while "worth another try" does.
+     */
+    fun describeOutcome(outcome: Int): String = when (outcome) {
+        SUCCEEDED -> "downloaded"
+        AUTO_RETRY -> "a temporary problem, worth trying again"
+        WAIT_FOR_DATA -> "waiting for mobile data"
+        NO_RETRY -> "no point trying again"
+        MANUAL_RETRY -> "needs a manual retry"
+        else -> "unclassified"
+    }
+
     /** Backoff for [attempts] already made, doubling and capped at [MAX_DELAY_MS]. */
     fun delayFor(attempts: Int): Long {
         if (attempts <= 0) return 0L
@@ -58,20 +123,22 @@ object MmsRetry {
     }
 
     /**
-     * Only transient failures and the no-data case are retried. Past the attempt
-     * budget a transient failure is not abandoned — it is retried on the longest
-     * cooldown, so a condition that later clears is still picked up. Before, the
-     * map entry stayed at the limit and the row was never fetched again until
-     * the process died.
+     * Only transient failures and the no-data case are retried, and a transient
+     * failure is retried only while the budget lasts.
+     *
+     * The budget used to be a cooldown instead: past [MAX_AUTO_ATTEMPTS] the row
+     * was retried on the longest delay for as long as the process lived, and a
+     * carrier answering 504 is not the transient case that cooldown was sized
+     * for. A message that failed every attempt is given up on and reported,
+     * rather than re-requested — and re-announced — forever (#613).
+     *
+     * WAIT_FOR_DATA is deliberately outside the budget: nothing was attempted,
+     * the message is simply not fetchable until the user turns data back on.
      */
     fun shouldRetryNow(outcome: Int, attempts: Int, lastAttemptAt: Long, now: Long): Boolean {
         if (outcome != AUTO_RETRY && outcome != WAIT_FOR_DATA) return false
+        if (outcome == AUTO_RETRY && attempts >= MAX_AUTO_ATTEMPTS) return false
         if (lastAttemptAt <= 0L) return true
-        val delay = if (outcome == AUTO_RETRY && attempts >= MAX_AUTO_ATTEMPTS) {
-            MAX_DELAY_MS
-        } else {
-            delayFor(attempts)
-        }
-        return now - lastAttemptAt >= delay
+        return now - lastAttemptAt >= delayFor(attempts)
     }
 }

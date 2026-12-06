@@ -257,6 +257,37 @@ object NotificationHelper {
                 .forEach { nm.deleteNotificationChannel(it) }
         }
         NotificationChannels.LEGACY_VARIANTS.forEach { nm.deleteNotificationChannel(it) }
+        ensureDownloadChannels(context)
+    }
+
+    /**
+     * Creates the two download channels (#613) with the message categories, so
+     * Android's notification settings offers the switch before the first notice
+     * is ever posted — a download that has not happened yet is exactly when the
+     * user cannot silence it.
+     *
+     * They stay separate channels because silencing "still fetching" is not the
+     * same request as silencing "this one failed": the spinner is what #613
+     * reported, while the failure notice is the part they asked for.
+     */
+    internal fun ensureDownloadChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        listOf(
+            NotificationChannels.MMS_DOWNLOAD to NotificationManager.IMPORTANCE_LOW,
+            NotificationChannels.MMS_DOWNLOAD_FAILED to NotificationManager.IMPORTANCE_DEFAULT,
+        ).forEach { (id, importance) ->
+            val failed = id == NotificationChannels.MMS_DOWNLOAD_FAILED
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    id,
+                    context.getString(NotificationChannels.downloadTitleRes(failed)),
+                    importance
+                ).apply {
+                    description = context.getString(NotificationChannels.downloadDescRes(failed))
+                    setShowBadge(false)
+                }
+            )
+        }
     }
 
     /**
@@ -701,21 +732,37 @@ object NotificationHelper {
         }
     }
 
-    /** Re-materialise the notifications unread conversations should have: a
-     *  boot and an app update wipe the shade, and the launcher badge sums the
-     *  numbers of the app's live notifications, so unread messages that
-     *  survived in the database lost their badge with them (#345). One silent
-     *  re-post per unread conversation — [show]'s own guards still decide:
-     *  blocked senders and POST_NOTIFICATIONS opt out, and a chat whose channel
-     *  the user turned off in Android is dropped by the platform at notify(). */
-    fun repostUnread(context: Context) {
+    /** Re-materialise the notifications unread conversations should have.
+     *
+     *  The launcher badge is the sum of the numbers on the app's live
+     *  notifications, so a conversation with unread messages and no card does
+     *  not count: a boot or an update wipes the shade (#345), and a restore
+     *  brings back threads that never had a card here at all. [onlyMissing] is
+     *  the app-start pass, which posts only what the shade lost. [show]'s own
+     *  guards still decide: blocked senders and POST_NOTIFICATIONS opt out, and
+     *  a chat whose channel the user turned off in Android is dropped by the
+     *  platform at notify(). */
+    fun repostUnread(context: Context, onlyMissing: Boolean = false) {
         val app = context.applicationContext as com.anindra.messages.MessagesApplication
         val settings = app.repository.settings
+        if (!canPost(context)) return
+        // Cards that are already live need no repost on the app-start pass; the
+        // boot/update call has none, so it posts every one of them.
+        val live = NotificationManagerCompat.from(context).activeNotifications
+            .mapTo(HashSet()) { it.id }
         for (row in app.repository.unreadForRepostBlocking()) {
-            // A notification the user dismissed stays dismissed. Only a message
-            // newer than the moment they cleared it earns a fresh one.
-            if (settings.notifClearedUpTo(row.conversationId) >= row.newest) continue
-            show(context, row.address, row.snippet, silentRepost = true)
+            if (!BadgePolicy.shouldRepost(
+                    unread = row.unread,
+                    liveNotification = row.conversationId.toInt() in live,
+                    clearedUpTo = settings.notifClearedUpTo(row.conversationId),
+                    newest = row.newest,
+                    onlyMissing = onlyMissing
+                )
+            ) continue
+            show(
+                context, row.address, row.snippet, silentRepost = true,
+                conversationId = row.conversationId
+            )
         }
     }
 

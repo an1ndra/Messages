@@ -21,6 +21,8 @@
     <string name="location_hint">Вставьте ссылку или введите место</string>
     <string name="mms_download_title">Загрузка сообщения</string>
     <string name="mms_download_text">Оператор получает его</string>
+    <string name="mms_download_failed_title">Не удалось загрузить сообщение</string>
+    <string name="mms_download_failed_text">Оператор сообщил об ошибке. Нажмите, чтобы повторить.</string>
     <string name="chat_media_contact">Контакт</string>
     <string name="chat_media_audio">Аудио</string>
     <string name="chat_media_camera">Камера</string>
