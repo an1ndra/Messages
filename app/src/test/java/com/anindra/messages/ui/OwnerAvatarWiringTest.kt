@@ -1,6 +1,13 @@
 package com.anindra.messages.ui
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
+import com.anindra.messages.data.SettingsStore
+import com.anindra.messages.ui.theme.A11yOptions
+import com.anindra.messages.ui.theme.schemeFor
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -99,6 +106,51 @@ class OwnerAvatarWiringTest {
         assertFalse(
             "the actions must not be hardcoded English",
             sheet.contains("\"Add photo\"")
+        )
+    }
+
+    @Test
+    fun theSheetFollowsEveryThemeThroughThemeRoles() {
+        assertFalse(
+            "a literal colour here would ignore AMOLED, light and dynamic alike",
+            Regex("Color\\(0x|Color\\.(White|Black|Gray)").containsMatchIn(sheet)
+        )
+        assertTrue(
+            "the sheet surface must come from the scheme, not a fixed surface",
+            sheet.contains("MaterialTheme.colorScheme.surfaceContainerLow")
+        )
+    }
+
+    @Test
+    fun onAmoledTheSheetIsStillVisibleAgainstThePage() {
+        // AMOLED paints the page #000000; a sheet left on the same colour would
+        // be an invisible edge. The container roles step off black for exactly
+        // this reason.
+        val amoled = schemeFor(SettingsStore.THEME_AMOLED, A11yOptions.DISABLED, darkTheme = true)
+        assertEquals(Color(0xFF000000), amoled.background)
+        assertNotEquals(
+            "the sheet would disappear into the AMOLED page",
+            amoled.background,
+            amoled.surfaceContainerLow
+        )
+    }
+
+    @Test
+    fun dynamicColourComesFromTheWallpaperScheme() {
+        val wallpaper = darkColorScheme(
+            primary = Color(0xFF33691E),
+            surfaceContainerLow = Color(0xFF1B2A17),
+        )
+        val scheme = schemeFor(
+            SettingsStore.THEME_DYNAMIC,
+            A11yOptions.DISABLED,
+            darkTheme = true,
+            dynamic = wallpaper
+        )
+        assertEquals(
+            "the sheet must take the wallpaper's container, not the seeded palette",
+            wallpaper.surfaceContainerLow,
+            scheme.surfaceContainerLow
         )
     }
 }

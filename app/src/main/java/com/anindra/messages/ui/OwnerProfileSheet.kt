@@ -65,8 +65,10 @@ fun OwnerProfileSheetContent(
             PersonAvatar(
                 key = stringResource(R.string.conversations_me),
                 size = 112.dp,
-                backgroundColor = MaterialTheme.colorScheme.primaryContainer,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                // The same two roles the top bar's avatar uses, so the preview
+                // is the thing it previews rather than a second palette.
+                backgroundColor = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onPrimary
             )
         }
         Spacer(Modifier.height(20.dp))
