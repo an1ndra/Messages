@@ -1511,6 +1511,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             providerId = probe?.id ?: 0L,
             scanned = probe?.scanned ?: 20,
             parts = probe?.parts.orEmpty().map { "seq=${it.seq} ${it.mime}" },
+            downloads = runCatching {
+                com.anindra.messages.sms.MmsDownloader.describePending(app)
+            }.getOrElse {
+                listOf("The pending downloads could not be read: ${it.message}")
+            },
             groups = if (groups.chats == 0) "0 group chat(s)" else
                 "${groups.chats} group chat(s), newest thread #${groups.thread} " +
                 "with ${groups.members} member(s)" +

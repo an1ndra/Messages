@@ -91,7 +91,16 @@ data class MmsDetails(
      * writes, so a script can assert that a group MMS was recognised as a group
      * from a `uiautomator` dump instead of a screenshot.
      */
-    val groups: String = ""
+    val groups: String = "",
+    /**
+     * One sentence per announced MMS that has not been fetched yet (#613).
+     *
+     * The activity trace below says what each transfer reported; this says what
+     * it means: still trying, or stopped and why. Both come from the owners of
+     * that state — the provider rows and the download budget — so the report
+     * cannot describe a message the app has given up on as if it were in flight.
+     */
+    val downloads: List<String> = emptyList()
 ) {
     fun storeLine(): String =
         "$rows row(s), $multiPart from multi-part MMS" +
@@ -495,6 +504,13 @@ object DiagnosticsReport {
             appendLine("Imported: ${data.mms.storeLine()}")
             data.mms.providerLines().forEach { appendLine(it) }
             appendLine("Groups: ${data.mms.groupLine()}")
+            appendLine()
+            appendLine("--- MMS downloads ---")
+            if (data.mms.downloads.isEmpty()) {
+                appendLine("Nothing is waiting to be downloaded.")
+            } else {
+                data.mms.downloads.forEach { appendLine(it) }
+            }
             appendLine()
             appendLine("--- MMS activity ---")
             if (data.mmsTrace.isEmpty()) {

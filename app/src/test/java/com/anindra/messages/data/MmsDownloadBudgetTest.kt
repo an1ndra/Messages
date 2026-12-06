@@ -85,6 +85,28 @@ class MmsDownloadBudgetTest {
     }
 
     @Test
+    fun theLastFailureIsRememberedSoTheReportCanNameIt() {
+        val budget = store()
+        budget.recordAttempt(key)
+        budget.recordFailure(key, resultCode = 4, httpStatus = 504)
+        budget.fail(key)
+
+        val spend = store().state(key)
+        assertEquals(4, spend?.resultCode)
+        assertEquals(504, spend?.httpStatus)
+        assertTrue("giving up must not erase what went wrong", store().spent(key))
+    }
+
+    @Test
+    fun aSuccessForgetsTheFailureWithTheBudget() {
+        val budget = store()
+        budget.recordAttempt(key)
+        budget.recordFailure(key, resultCode = 4, httpStatus = 504)
+        budget.clear(key)
+        assertEquals(null, store().state(key))
+    }
+
+    @Test
     fun clearingForgetsARowSoTheNextDownloadStartsOver() {
         val budget = store()
         repeat(MmsRetry.MAX_AUTO_ATTEMPTS) { budget.recordAttempt(key) }

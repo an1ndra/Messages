@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.anindra.messages.data.MmsDownloadBudget
+import com.anindra.messages.data.MmsDownloadStatus
 import com.anindra.messages.data.MmsProviderReader
 import com.anindra.messages.data.MmsRecheckScheduler
 import com.anindra.messages.data.MmsRetry
@@ -203,6 +204,34 @@ internal object MmsDownloader {
     }
 
     /**
+     * One sentence per announced MMS, for the report.
+     *
+     * The trace says what each transfer reported; this says what it means for the
+     * person whose phone it is — whether the app is still trying, what the
+     * carrier said, and what to do when it has stopped. Reads the same rows and
+     * the same budget the downloader decides with, so it cannot describe a
+     * message the app is no longer requesting as if it were in progress.
+     */
+    fun describePending(context: Context): List<String> {
+        val rows = runCatching {
+            MmsProviderReader(context.contentResolver).pendingDownloads()
+        }.getOrElse {
+            return listOf("The announced messages could not be read: ${it.message}")
+        }
+        if (rows.isEmpty()) return emptyList()
+        val budget = budget(context)
+        val now = System.currentTimeMillis()
+        return rows.map { row ->
+            MmsDownloadStatus.describe(
+                rowId = row.id,
+                spend = budget.state(MmsSupport.messageContentUri(row.id)),
+                hasLocation = MmsSupport.downloadLocation(row.contentLocation) != null,
+                now = now,
+            )
+        }
+    }
+
+    /**
      * Asks the platform to fetch the announced MMS [row] from its
      * Content-Location. Refused while a previous attempt for the same message
      * is still inside its backoff window, once its budget is spent, and
@@ -310,16 +339,20 @@ internal object MmsDownloader {
         // The result code alone cannot separate "the network was down" from "the
         // carrier has thrown this message away": a discarded message reports 404,
         // and retrying it forever re-requests a URL that will never exist.
+        val outcome = MmsRetry.classify(resultCode, httpStatus)
         if (resultCode != android.app.Activity.RESULT_OK) {
             MmsTrace.w(
                 TAG,
-                "MMS $key download result code $resultCode, http status $httpStatus " +
-                    "-> ${MmsRetry.classify(resultCode, httpStatus)}"
+                "MMS $key: the transfer ended with result code $resultCode and HTTP $httpStatus" +
+                    " — ${MmsRetry.describeOutcome(outcome)}"
             )
         }
         MmsFacade.diagnostics.downloadCompleted(rowId, resultCode, httpStatus)
         val budget = budget(context)
-        when (MmsRetry.classify(resultCode, httpStatus)) {
+        if (outcome != MmsRetry.SUCCEEDED) {
+            budget.recordFailure(key, resultCode, httpStatus)
+        }
+        when (outcome) {
             MmsRetry.SUCCEEDED -> {
                 attempts.remove(key)
                 budget.clear(key)
@@ -340,7 +373,9 @@ internal object MmsDownloader {
                 attempts[key]?.lastAt = System.currentTimeMillis()
                 MmsTrace.i(
                     TAG,
-                    "MMS $key has no data network (code $resultCode); budget preserved, re-check armed"
+                    "MMS $key has no data network (code $resultCode): " +
+                        "${MmsRetry.describeFailure(resultCode, httpStatus)}. " +
+                        "Nothing was attempted, so it is still queued; a re-check is armed."
                 )
                 if (rowId > 0) MmsStaging.release(context, MmsStaging.nameFor(rowId))
                 MmsRecheckScheduler.start(context)
@@ -349,7 +384,8 @@ internal object MmsDownloader {
                 if (budget.spent(key)) {
                     MmsTrace.w(
                         TAG,
-                        "MMS $key failed (code $resultCode) with its attempt budget spent"
+                        "MMS $key failed (code $resultCode) with its attempt budget spent: " +
+                            MmsRetry.describeFailure(resultCode, httpStatus)
                     )
                     giveUp(context, key, rowId, budget, resultCode, httpStatus)
                     return
@@ -367,14 +403,24 @@ internal object MmsDownloader {
                     return
                 }
                 val delay = MmsDownloadProbe.delayOr(MmsRetry.delayFor(budget.attempts(key)))
-                MmsTrace.i(TAG, "MMS $key failed (code $resultCode), retrying in ${delay}ms")
+                MmsTrace.i(
+                    TAG,
+                    "MMS $key failed (code $resultCode)," +
+                        " retrying in ${MmsRetry.describeDelay(delay)}: " +
+                        "${MmsRetry.describeFailure(resultCode, httpStatus)}. " +
+                        "Attempt ${budget.attempts(key)} of ${MmsRetry.MAX_AUTO_ATTEMPTS}."
+                )
                 scheduleRetry(context, next, delay)
                 // The in-process handler dies with the process, so a transient
                 // failure also arms the deferred re-check for the closed-app case.
                 MmsRecheckScheduler.start(context)
             }
             MmsRetry.NO_RETRY -> {
-                MmsTrace.w(TAG, "MMS $key permanently failed (code $resultCode), not retrying")
+                MmsTrace.w(
+                    TAG,
+                    "MMS $key permanently failed (code $resultCode), not retrying: " +
+                        MmsRetry.describeFailure(resultCode, httpStatus)
+                )
                 giveUp(context, key, rowId, budget, resultCode, httpStatus)
             }
             else -> {
@@ -382,7 +428,11 @@ internal object MmsDownloader {
                 // and the failure is reported. Reading "the user decides" as "the
                 // next launch tries again" made an unknown result code retry once
                 // per launch forever, with a notice each time.
-                MmsTrace.w(TAG, "MMS $key needs manual retry (code $resultCode)")
+                MmsTrace.w(
+                    TAG,
+                    "MMS $key needs manual retry (code $resultCode): " +
+                        MmsRetry.describeFailure(resultCode, httpStatus)
+                )
                 giveUp(context, key, rowId, budget, resultCode, httpStatus)
             }
         }
@@ -407,8 +457,10 @@ internal object MmsDownloader {
         if (rowId > 0) MmsStaging.release(context, MmsStaging.nameFor(rowId))
         MmsTrace.w(
             TAG,
-            "MMS $key will not be fetched again after $made attempt(s), " +
-                "result code $resultCode, http status $httpStatus"
+            "MMS $key will not be fetched again after $made attempt(s): " +
+                "${MmsRetry.describeFailure(resultCode, httpStatus)}, " +
+                "result code $resultCode. " +
+                "Tap the \"Couldn't download message\" notification to try again."
         )
         MmsDownloadNotice.fail(context, rowId)
     }
