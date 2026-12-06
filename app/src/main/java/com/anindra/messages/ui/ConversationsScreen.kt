@@ -337,14 +337,15 @@ fun ConversationsScreen(
             showing?.cancelAndJoin()
             val entry = undoStack.peek() ?: continue
             showing = launch {
+                val undo = entry.undo
                 val result = snackbarHostState.showSnackbar(
                     message = entry.message,
-                    actionLabel = undoLabel,
+                    actionLabel = if (undo == null) null else undoLabel,
                     duration = SnackbarDuration.Long
                 )
-                if (result == SnackbarResult.ActionPerformed) {
+                if (undo != null && result == SnackbarResult.ActionPerformed) {
                     undoStack.pop()
-                    entry.undo()
+                    undo()
                     // Reveal the next entry so repeated Undo keeps walking back.
                     undoRequests.trySend(Unit)
                 } else {
@@ -356,6 +357,12 @@ fun ConversationsScreen(
 
     fun showUndo(message: String, undo: () -> Unit) {
         undoStack.push(UndoEntry(message, undo))
+        undoRequests.trySend(Unit)
+    }
+
+    /** Reports a result that has nothing to undo, so no action button is drawn. */
+    fun showNotice(message: String) {
+        undoStack.push(UndoEntry(message, null))
         undoRequests.trySend(Unit)
     }
 
@@ -468,16 +475,19 @@ fun ConversationsScreen(
         selectedIds = ConversationSelection.toggle(selectedIds, convo.id)
     }
 
-    /** Bulk delete is always recoverable: it moves to Trash with one undo for
-     *  the whole batch. Permanent deletion stays a per-conversation choice,
-     *  because its confirmation dialog names the single thread it will erase. */
+    /** The batch follows the permanent-delete setting like any other delete, so
+     *  it may only offer an Undo when it really went to Trash (#610). */
     fun trashSelection() {
         val ids = ConversationSelection.trashTargets(selectedIds, displayed.map { it.id })
         if (ids.isEmpty()) return
         selectedIds = emptySet()
         ids.forEach { vm.deleteConversation(it) }
-        showUndo(context.getString(R.string.convo_moved_to_trash_count, ids.size)) {
-            ids.forEach { vm.restoreFromTrash(it) }
+        if (BulkDelete.undoable(vm.settings.permanentDeleteEnabled)) {
+            showUndo(context.getString(R.string.convo_moved_to_trash_count, ids.size)) {
+                ids.forEach { vm.restoreFromTrash(it) }
+            }
+        } else {
+            showNotice(context.getString(R.string.convo_deleted_count, ids.size))
         }
     }
 
@@ -1489,8 +1499,8 @@ internal fun StartChatFab(
 }
 
 
-/** One recoverable inbox action; [message] is what the snackbar says it did. */
-private class UndoEntry(val message: String, val undo: () -> Unit)
+/** One inbox result; [undo] is null when the action cannot be taken back. */
+private class UndoEntry(val message: String, val undo: (() -> Unit)?)
 
 
 /** Home-search scopes (#394). All/Unread filter conversations; Starred lists
