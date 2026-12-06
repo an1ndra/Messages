@@ -11,6 +11,7 @@ import com.anindra.messages.data.MmsRecheckScheduler
 import com.anindra.messages.data.MmsRetry
 import com.anindra.messages.data.MmsSupport
 import com.anindra.messages.mms.WspMmsCodec
+import com.anindra.messages.mms.spi.MmsReportText
 import com.anindra.messages.mms.pdu.HeaderField
 import com.anindra.messages.mms.pdu.MessageType
 import com.anindra.messages.mms.pdu.PduParser
@@ -271,7 +272,8 @@ internal object MmsDownloader {
             // MMS_ERROR_IO_ERROR on every attempt, with nothing else to tell.
             MmsTrace.i(
                 TAG,
-                "MMS download requested for $key from $location (attempt $made)" +
+                "MMS download requested for $key" +
+                    " from ${MmsReportText.maskedContentLocation(location)} (attempt $made)" +
                     " into $destination"
             )
             if (injected) {

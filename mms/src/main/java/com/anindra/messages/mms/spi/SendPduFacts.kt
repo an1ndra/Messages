@@ -38,16 +38,19 @@ data class SendPduFacts(
      *
      * Both readers of this (the recorder behind the report and the logcat
      * mirror) format from here, so the line in logcat and the line in a bug
-     * report cannot say different things.
+     * report cannot say different things. Addresses and fetch URLs are masked
+     * by [MmsReportText] on the way out: the numbers a message went to are not
+     * this report's to publish.
      */
     fun fields(): Map<String, String> = linkedMapOf(
         "size" to pduSize.toString(),
-        "from" to from,
-        "to" to (recipients.joinToString(",").ifEmpty { "-" }),
+        "from" to MmsReportText.maskedAddress(from),
+        "to" to recipients.joinToString(",") { MmsReportText.maskedAddress(it) }.ifEmpty { "-" },
         "msgSize" to (declaredMessageSize?.toString() ?: "-"),
         "parts" to (parts.joinToString(";") { part ->
             "${part.name ?: "-"}/${part.contentType}" +
-                "/cid=${part.contentId ?: "-"}/cl=${part.contentLocation ?: "-"}/${part.bytes}B"
+                "/cid=${part.contentId ?: "-"}" +
+                "/cl=${MmsReportText.maskedContentLocation(part.contentLocation)}/${part.bytes}B"
         }.ifEmpty { "-" }),
         "headers" to headerCodes.joinToString(".") { "%02x".format(it) },
     )
