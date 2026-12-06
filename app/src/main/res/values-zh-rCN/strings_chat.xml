@@ -20,6 +20,8 @@
     <string name="location_hint">粘贴位置链接或输入地点</string>
     <string name="mms_download_title">正在下载信息</string>
     <string name="mms_download_text">运营商正在获取</string>
+    <string name="mms_download_failed_title">无法下载信息</string>
+    <string name="mms_download_failed_text">运营商报告了错误。点按重试。</string>
     <string name="chat_media_contact">联系人</string>
     <string name="chat_media_audio">音频</string>
     <string name="chat_media_camera">相机</string>

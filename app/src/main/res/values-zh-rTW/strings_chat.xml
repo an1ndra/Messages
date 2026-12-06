@@ -20,6 +20,8 @@
     <string name="location_hint">貼上位置連結或輸入地點</string>
     <string name="mms_download_title">正在下載訊息</string>
     <string name="mms_download_text">電信業者正在取得</string>
+    <string name="mms_download_failed_title">無法下載訊息</string>
+    <string name="mms_download_failed_text">電信業者回報錯誤。輕觸重試。</string>
     <string name="chat_media_contact">聯絡人</string>
     <string name="chat_media_audio">音訊</string>
     <string name="chat_media_camera">相機</string>

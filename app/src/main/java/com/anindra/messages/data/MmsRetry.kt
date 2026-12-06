@@ -58,20 +58,22 @@ object MmsRetry {
     }
 
     /**
-     * Only transient failures and the no-data case are retried. Past the attempt
-     * budget a transient failure is not abandoned — it is retried on the longest
-     * cooldown, so a condition that later clears is still picked up. Before, the
-     * map entry stayed at the limit and the row was never fetched again until
-     * the process died.
+     * Only transient failures and the no-data case are retried, and a transient
+     * failure is retried only while the budget lasts.
+     *
+     * The budget used to be a cooldown instead: past [MAX_AUTO_ATTEMPTS] the row
+     * was retried on the longest delay for as long as the process lived, and a
+     * carrier answering 504 is not the transient case that cooldown was sized
+     * for. A message that failed every attempt is given up on and reported,
+     * rather than re-requested — and re-announced — forever (#613).
+     *
+     * WAIT_FOR_DATA is deliberately outside the budget: nothing was attempted,
+     * the message is simply not fetchable until the user turns data back on.
      */
     fun shouldRetryNow(outcome: Int, attempts: Int, lastAttemptAt: Long, now: Long): Boolean {
         if (outcome != AUTO_RETRY && outcome != WAIT_FOR_DATA) return false
+        if (outcome == AUTO_RETRY && attempts >= MAX_AUTO_ATTEMPTS) return false
         if (lastAttemptAt <= 0L) return true
-        val delay = if (outcome == AUTO_RETRY && attempts >= MAX_AUTO_ATTEMPTS) {
-            MAX_DELAY_MS
-        } else {
-            delayFor(attempts)
-        }
-        return now - lastAttemptAt >= delay
+        return now - lastAttemptAt >= delayFor(attempts)
     }
 }

@@ -93,19 +93,19 @@ class MmsRetryTest {
     }
 
     @Test
-    fun pastTheBudgetATransientFailureRetriesOnTheLongestCooldown() {
+    fun pastTheBudgetATransientFailureIsNotRetriedAnymore() {
         val now = 1_700_000_000_000L
-        // Still inside the longest cooldown: not yet.
+        // Whatever the cooldown, a row that used its whole budget is given up on
+        // rather than retried forever: a carrier answering 504 is not the
+        // transient case the budget was sized for (#613).
+        assertFalse(
+            MmsRetry.shouldRetryNow(
+                MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - MmsRetry.MAX_DELAY_MS, now
+            )
+        )
         assertFalse(
             MmsRetry.shouldRetryNow(
                 MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - 1_000L, now
-            )
-        )
-        // Once it has elapsed the row is attempted again rather than abandoned
-        // for the life of the process, which is what the old rule did.
-        assertTrue(
-            MmsRetry.shouldRetryNow(
-                MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - MmsRetry.MAX_DELAY_MS, now
             )
         )
     }

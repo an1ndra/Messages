@@ -1636,6 +1636,7 @@ open class MainActivity : FragmentActivity() {
         applyBackupProbe(intent)
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
+        applyMmsDownloadProbe(intent)
         applyTransferLogProbe(intent)
         applyImeProbe(intent)
         enableEdgeToEdge()
@@ -2646,6 +2647,30 @@ onOpenAccessibility = { navRoute = "accessibility" },
         const val MMS_RECHECK_PROBE_ROW = 2_147_483_000L
     }
 
+    /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>
+     *  --ei mms_download_fail_next <n> [--ei mms_download_result <code>]
+     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]` makes the
+     *  next n downloads of that row report a failure instead of reaching the
+     *  platform, and shortens the retry so the give-up path — three attempts, then
+     *  a report instead of a fourth request — fits in one script. An emulator has
+     *  no MMSC and no line, so nothing else can produce a 504. */
+    private fun applyMmsDownloadProbe(intent: Intent) {
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) return
+        if (!intent.getBooleanExtra("mms_download_probe", false)) return
+        val rowId = intent.getIntExtra("mms_download_probe_row", 0).toLong()
+        val failures = intent.getIntExtra("mms_download_fail_next", 0)
+        if (rowId <= 0 || failures <= 0) return
+        com.anindra.messages.sms.MmsDownloadProbe.arm(
+            failures = failures,
+            rowId = rowId,
+            resultCode = intent.getIntExtra("mms_download_result", 4),
+            httpStatus = intent.getIntExtra("mms_download_http", 504),
+            retryDelayMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong(),
+        )
+    }
+
     /** Debug builds only: `--es sms_ie_probe <uri>` runs the sms-ie import so
      *  the end-to-end path can be asserted on an emulator (the SAF picker is
      *  not scriptable). */
@@ -2841,6 +2866,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
         applyBackupProbe(intent)
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
+        applyMmsDownloadProbe(intent)
         applyTransferLogProbe(intent)
         val vm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
         when (intent.getStringExtra("set_theme")) {

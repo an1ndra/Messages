@@ -21,6 +21,8 @@
     <string name="location_hint">الصق رابط موقع أو اكتب مكانًا</string>
     <string name="mms_download_title">تنزيل رسالة</string>
     <string name="mms_download_text">جارٍ إحضارها من مشغّلك</string>
+    <string name="mms_download_failed_title">تعذّر تنزيل الرسالة</string>
+    <string name="mms_download_failed_text">أبلغ مشغّلك عن خطأ. اضغط للمحاولة مرة أخرى.</string>
     <string name="chat_media_contact">جهة اتصال</string>
     <string name="chat_media_audio">صوت</string>
     <string name="chat_media_camera">الكاميرا</string>
