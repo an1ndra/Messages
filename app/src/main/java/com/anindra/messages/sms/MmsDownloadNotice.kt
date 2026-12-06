@@ -1,7 +1,5 @@
 package com.anindra.messages.sms
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -28,10 +26,6 @@ import com.anindra.messages.R
  */
 internal object MmsDownloadNotice {
 
-    private const val CHANNEL_ID = "mms_download"
-    private const val CHANNEL_NAME = "MMS downloads"
-    private const val FAILED_CHANNEL_ID = "mms_download_failed"
-    private const val FAILED_CHANNEL_NAME = "MMS download failures"
     private const val BASE_ID = 7_100
 
     /**
@@ -42,38 +36,17 @@ internal object MmsDownloadNotice {
      */
     fun idFor(rowId: Long): Int = BASE_ID + (rowId % 1_000).toInt()
 
-    private fun channel(
-        context: Context,
-        id: String,
-        name: String,
-        description: String,
-        importance: Int,
-    ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(id) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(id, name, importance).apply {
-                this.description = description
-                setShowBadge(false)
-            }
-        )
-    }
-
     fun show(context: Context, rowId: Long) {
-        channel(
-            context,
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            "Shown while a picture or video message is downloading",
-            NotificationManager.IMPORTANCE_LOW,
-        )
+        // Created with the other categories rather than here, so the switch in
+        // Android's notification settings exists before the first download does.
+        NotificationHelper.ensureDownloadChannels(context)
         val open = PendingIntent.getActivity(
             context,
             idFor(rowId),
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.MMS_DOWNLOAD)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(context.getString(R.string.mms_download_title))
             .setContentText(context.getString(R.string.mms_download_text))
@@ -98,13 +71,7 @@ internal object MmsDownloadNotice {
      */
     fun fail(context: Context, rowId: Long) {
         if (rowId <= 0) return
-        channel(
-            context,
-            FAILED_CHANNEL_ID,
-            FAILED_CHANNEL_NAME,
-            "Shown when a message could not be downloaded from the carrier",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        )
+        NotificationHelper.ensureDownloadChannels(context)
         val retry = PendingIntent.getBroadcast(
             context,
             idFor(rowId),
@@ -114,7 +81,7 @@ internal object MmsDownloadNotice {
                 .putExtra(MmsDownloadReceiver.EXTRA_MMS_ROW, rowId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(context, FAILED_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.MMS_DOWNLOAD_FAILED)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(context.getString(R.string.mms_download_failed_title))
             .setContentText(context.getString(R.string.mms_download_failed_text))
