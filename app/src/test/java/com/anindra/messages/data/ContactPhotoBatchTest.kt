@@ -32,8 +32,8 @@ class ContactPhotoBatchTest {
                 lookup.contains("ContactsContract.Contacts.PHOTO_ID")
         )
         assertTrue(
-            "there is no avatar lookup from the index",
-            Regex("""fun avatarFor\(context: Context, number: String\)""").containsMatchIn(lookup)
+            "there is no resolver that also survives a number saved twice",
+            Regex("""fun photoFor\(context: Context, number: String\)""").containsMatchIn(lookup)
         )
     }
 
@@ -45,8 +45,8 @@ class ContactPhotoBatchTest {
                 .containsMatchIn(repository)
         )
         assertTrue(
-            "the batch does not use the contact index",
-            Regex("""refreshContactPhotos[\s\S]{0,900}ContactLookup\.avatarFor""")
+            "the batch does not use the shared avatar resolver",
+            Regex("""refreshContactPhotos[\s\S]{0,900}ContactLookup\.photoFor""")
                 .containsMatchIn(repository)
         )
         assertTrue(
@@ -64,8 +64,9 @@ class ContactPhotoBatchTest {
         )
         assertTrue(
             "the batch is keyed on the message list instead of the addresses",
-            Regex("""val avatarAddresses = remember\(conversations\) \{ conversations\.map \{ it\.address \} \}""")
-                .containsMatchIn(list)
+            Regex(
+                """val avatarAddresses = remember\(conversations\) \{\s*conversations\.flatMap \{ listOf\(it\.address\) \+ it\.members \}\s*\}"""
+            ).containsMatchIn(list)
         )
     }
 }

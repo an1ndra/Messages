@@ -425,7 +425,9 @@ fun ConversationsScreen(
     LaunchedEffect(conversations) { vm.classifyInboxCategories(conversations) }
     // One Contacts pass for every row, so no avatar runs its own lookup while
     // composing. Keyed on the addresses: a new message must not re-scan.
-    val avatarAddresses = remember(conversations) { conversations.map { it.address } }
+    val avatarAddresses = remember(conversations) {
+        conversations.flatMap { listOf(it.address) + it.members }
+    }
     LaunchedEffect(avatarAddresses) { vm.refreshContactPhotos(avatarAddresses) }
     LaunchedEffect(vm.settings.inboxCategoriesEnabled) {
         if (!vm.settings.inboxCategoriesEnabled) vm.inboxCategory = null
@@ -1335,7 +1337,8 @@ internal fun ConversationRow(
                 name = convo.name,
                 address = convo.address,
                 groupTitle = convo.groupTitle,
-                photoModel = convo.groupAvatar.takeIf { it.isNotBlank() }
+                photoModel = convo.groupAvatar.takeIf { it.isNotBlank() },
+                memberAddresses = convo.members
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

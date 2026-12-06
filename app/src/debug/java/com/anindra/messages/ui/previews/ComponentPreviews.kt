@@ -269,6 +269,7 @@ private fun ConversationAvatarsPreview() {
             ConversationAvatar(
                 name = "Alex, Mom, Bank",
                 address = "+15551230001",
+                memberAddresses = listOf("+15551230001", "+15551230005", "+15551230006"),
                 modifier = Modifier.padding(end = 10.dp)
             )
             ConversationAvatar(
