@@ -56,11 +56,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.data.AddressIdentity
-import com.anindra.messages.ui.theme.onStartChatAction
-import com.anindra.messages.ui.theme.startChatAction
+import com.anindra.messages.ui.theme.startChatContainer
+import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.ui.theme.startChatField
 import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
+import com.anindra.messages.ui.theme.startChatPage
 
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
 
@@ -126,7 +127,7 @@ fun NewChatScreen(
     val canSendTo = isPhoneNumber(typed) && filtered.none { it.number == typed }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.startChatPage,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.new_chat_title)) },
@@ -136,7 +137,7 @@ fun NewChatScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.startChatPage
                 )
             )
         }
@@ -200,8 +201,8 @@ fun NewChatScreen(
                 Spacer(Modifier.height(15.dp))
                 Surface(
                     onClick = onNewGroup,
-                    color = MaterialTheme.colorScheme.startChatAction,
-                    contentColor = MaterialTheme.colorScheme.onStartChatAction,
+                    color = MaterialTheme.colorScheme.startChatContainer,
+                    contentColor = MaterialTheme.colorScheme.startChatContent,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -305,7 +306,7 @@ fun NewChatScreen(
                                     Modifier
                                         .fillMaxWidth()
                                         .height(2.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .background(MaterialTheme.colorScheme.startChatPage)
                                 )
                             }
                         }

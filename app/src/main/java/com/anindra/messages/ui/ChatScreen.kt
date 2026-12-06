@@ -849,7 +849,19 @@ fun ChatScreen(
     val toolbarSlide = motionSpring<IntOffset>(reduceMotion)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val convo by remember(conversationId) { vm.conversationById(conversationId) }.collectAsState(initial = null)
+    // Seeded from the conversation the list already read, so the header paints
+    // the real avatar and name on the first frame. Starting at null showed a
+    // placeholder silhouette and an empty title until the by-id flow answered.
+    var convo by remember(conversationId) {
+        mutableStateOf(vm.cachedConversation(conversationId))
+    }
+    LaunchedEffect(conversationId) {
+        android.util.Log.d(
+            "ChatHeader",
+            "conversation=$conversationId seeded=${convo != null}"
+        )
+        vm.conversationById(conversationId).collect { convo = it }
+    }
     val membershipRevision by vm.membershipRevision.collectAsState()
     var isGroupConversation by remember(conversationId, membershipRevision) {
         mutableStateOf(false)
@@ -2826,7 +2838,8 @@ internal fun ChatTopBar(
                     address = convo?.address ?: "?",
                     groupTitle = convo?.groupTitle.orEmpty(),
                     size = 36.dp,
-                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() }
+                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() },
+                    memberAddresses = convo?.members.orEmpty()
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f, fill = false)) {

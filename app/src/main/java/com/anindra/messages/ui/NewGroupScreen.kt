@@ -64,10 +64,12 @@ import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupPickSelected
 import com.anindra.messages.ui.theme.startChatChip
+import com.anindra.messages.ui.theme.startChatContainer
+import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.ui.theme.startChatField
-import com.anindra.messages.ui.theme.startChatChip
 import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
+import com.anindra.messages.ui.theme.startChatPage
 
 /**
  * Google Messages' New group step. The title turns into "New group MMS" once a
@@ -106,7 +108,7 @@ fun NewGroupScreen(
     val filtered = contacts.filter { contactMatchesQuery(it.name, it.number, query) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.startChatPage,
         topBar = {
             TopAppBar(
                 title = {
@@ -126,7 +128,7 @@ fun NewGroupScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.startChatPage
                 )
             )
         }
@@ -361,8 +363,8 @@ fun NewGroupScreen(
 
             if (chosen.size >= 2) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.startChatContainer,
+                    contentColor = MaterialTheme.colorScheme.startChatContent,
                     shape = CircleShape,
                     shadowElevation = 6.dp,
                     modifier = Modifier

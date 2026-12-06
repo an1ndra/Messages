@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupNameField
+import com.anindra.messages.ui.theme.startChatPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -87,7 +88,7 @@ fun GroupNameScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.startChatPage,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.group_name_title)) },
@@ -100,7 +101,7 @@ fun GroupNameScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.startChatPage
                 )
             )
         }
