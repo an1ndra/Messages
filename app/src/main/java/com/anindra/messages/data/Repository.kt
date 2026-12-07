@@ -5457,7 +5457,7 @@ class Repository(private val context: Context) {
             MmsTrace.w(TRACE, "MMS import stopped after $offered row(s); retry on next sync", e)
         }
         refreshed.forEach { refreshConversationSnippetFor(it) }
-        MmsTrace.i(TRACE, "MMS import done: $offered offered, $imported.size imported, $linked complete")
+        MmsTrace.i(TRACE, MmsSupport.importSummary(offered, imported.size, linked))
         return imported
     }
 
