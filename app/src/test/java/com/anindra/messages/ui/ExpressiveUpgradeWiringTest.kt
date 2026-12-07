@@ -110,7 +110,7 @@ class ExpressiveUpgradeWiringTest {
 
     @Test
     fun undoMirrorsUnderRtl() {
-        for ((name, screen) in listOf("Trash" to trash, "Spam & Blocked" to spam)) {
+        for ((name, screen) in listOf("Trash" to trash, "Blocked" to spam)) {
             assertTrue(
                 "$name does not use the mirrored Undo glyph",
                 screen.contains("Icons.AutoMirrored.Rounded.Undo")
