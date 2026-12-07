@@ -1604,6 +1604,9 @@ fun ChatScreen(
     // conversation alone meant a picture arriving seconds after the chat
     // settled found every window expired and left only its upper part showing.
     var userDraggedList by remember(conversationId) { mutableStateOf(false) }
+    // A reveal grows the row it belongs to; the follow effect below must not
+    // read that as "the user left the bottom" (ChatScrollFollow).
+    var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
             if (it is DragInteraction.Start) userDraggedList = true
@@ -1625,7 +1628,16 @@ fun ChatScreen(
             snapshotFlow { listState.bottomSnapshot() }.collect { snapshot ->
                 val info = listState.layoutInfo
                 if (snapshot.totalItems == 0) return@collect
-                if (!userDraggedList) {
+                val mayFollow = ChatScrollFollow.mayFollowBottom(
+                    android.os.SystemClock.uptimeMillis(), lastRevealAt
+                )
+                if (!mayFollow) {
+                    android.util.Log.d(
+                        "ChatScroll",
+                        "reveal changed the row height; bottom follow held back"
+                    )
+                }
+                if (!userDraggedList && mayFollow) {
                     val inset = info.viewportEndOffset - info.afterContentPadding
                     if (snapshot.lastRowShown && snapshot.bottomEdge <= inset + 1) {
                         hasScrolledToBottom = true
@@ -2299,8 +2311,15 @@ fun ChatScreen(
                             },
                             onTap = {
                                 if (selectionActive) toggleRowSelection(rowIds)
-                                else if (isRevealed) revealed.removeAll(rowIds.toSet())
-                                else revealed.addAll(rowIds)
+                                else {
+                                    lastRevealAt = android.os.SystemClock.uptimeMillis()
+                                    android.util.Log.d(
+                                        "ChatScroll",
+                                        "reveal toggled; bottom follow held back"
+                                    )
+                                    if (isRevealed) revealed.removeAll(rowIds.toSet())
+                                    else revealed.addAll(rowIds)
+                                }
                             },
                             // Selection still wins over the preview, otherwise a
                             // tap while selecting would open a full-screen view
