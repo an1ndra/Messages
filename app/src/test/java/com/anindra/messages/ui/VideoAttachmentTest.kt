@@ -43,7 +43,14 @@ class VideoAttachmentTest {
     @Test
     fun thePickedClipJoinsTheComposerTray() {
         val launcher = chat.substringAfter("val videoLauncher").substringBefore("val audioLauncher")
-        assertTrue("the uri is added to the pending media tray", launcher.contains("pendingMedia.add(uri)"))
+        assertTrue(
+            "the uri is added to the pending media tray",
+            launcher.contains("pendingMedia.add(it)")
+        )
+        assertTrue(
+            "a clip is checked against the tile before it is staged",
+            launcher.contains("AttachKind.VIDEO")
+        )
         assertTrue(
             "a clip cannot be decoded as a picture, so the tray draws a play tile",
             chat.contains("R.string.chat_media_video") && chat.contains("Icons.Rounded.PlayArrow")
