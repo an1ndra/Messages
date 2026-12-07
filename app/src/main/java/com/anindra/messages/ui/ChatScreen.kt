@@ -1244,10 +1244,25 @@ fun ChatScreen(
         }
     }
 
+    // Each picker is launched with a filter, and each result is checked against
+    // it: a provider may ignore the hint, and a tile that says "gallery" must
+    // not quietly attach a clip.
+    fun accept(uris: List<android.net.Uri>, kind: AttachKind): List<android.net.Uri> {
+        val (right, wrong) = uris.partition { uri ->
+            kind.accepts(context.contentResolver.getType(uri))
+        }
+        if (wrong.isNotEmpty()) {
+            Toast.makeText(context, context.getString(kind.rejection), Toast.LENGTH_SHORT).show()
+        }
+        return right
+    }
+
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
-        uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
+        accept(uris, AttachKind.IMAGE)
+            .filter { it !in pendingMedia }
+            .forEach { pendingMedia.add(it) }
     }
 
     // Video keeps its own launcher: the gallery action is limited to pictures,
@@ -1255,7 +1270,9 @@ fun ChatScreen(
     val videoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+        uri?.let { accept(listOf(it), AttachKind.VIDEO) }
+            ?.filter { it !in pendingMedia }
+            ?.forEach { pendingMedia.add(it) }
     }
 
     // Audio files are picked through the document picker: the photo picker only
@@ -1263,7 +1280,9 @@ fun ChatScreen(
     val audioLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+        uri?.let { accept(listOf(it), AttachKind.AUDIO) }
+            ?.filter { it !in pendingMedia }
+            ?.forEach { pendingMedia.add(it) }
     }
 
     // A contact leaves as a vCard attachment, so the receiving phone shows a

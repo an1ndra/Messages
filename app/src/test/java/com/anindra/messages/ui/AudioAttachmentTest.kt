@@ -52,6 +52,13 @@ class AudioAttachmentTest {
     @Test
     fun thePickedFileJoinsTheComposerTray() {
         val launcher = chat.substringAfter("val audioLauncher").substringBefore("fun leaveChat")
-        assertTrue("the uri is added to the pending media tray", launcher.contains("pendingMedia.add(uri)"))
+        assertTrue(
+            "the uri is added to the pending media tray",
+            launcher.contains("pendingMedia.add(it)")
+        )
+        assertTrue(
+            "an audio pick is checked against the tile before it is staged",
+            launcher.contains("AttachKind.AUDIO")
+        )
     }
 }

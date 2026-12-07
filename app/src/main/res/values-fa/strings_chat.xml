@@ -17,8 +17,14 @@
     <string name="chat_select_date">انتخاب تاریخ</string>
     <string name="chat_select_time">انتخاب زمان</string>
     <string name="chat_media_location">موقعیت</string>
-    <string name="location_use_mine">از موقعیت من استفاده کن</string>
-    <string name="location_hint">پیوند موقعیت را بچسبان یا یک مکان بنویس</string>
+    <string name="location_reload">دریافت موقعیت تازه</string>
+    <string name="location_locating">در حال یافتن موقعیت…</string>
+    <string name="location_waiting">در انتظار نشانه دقیق</string>
+    <string name="location_accuracy">دقت تا %1$s</string>
+    <string name="location_imprecise">هنوز دقیق نیست</string>
+    <string name="attach_wrong_image">این فایل تصویر نیست</string>
+    <string name="attach_wrong_video">این فایل ویدیو نیست</string>
+    <string name="attach_wrong_audio">این فایل فایل صوتی نیست</string>
     <string name="mms_download_title">در حال دانلود پیام</string>
     <string name="mms_download_text">اپراتور آن را دریافت می‌کند</string>
     <string name="mms_download_failed_title">پیام دانلود نشد</string>

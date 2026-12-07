@@ -17,8 +17,14 @@
     <string name="chat_select_date">日付を選択</string>
     <string name="chat_select_time">時間を選択</string>
     <string name="chat_media_location">位置情報</string>
-    <string name="location_use_mine">現在地を使う</string>
-    <string name="location_hint">位置情報のリンクを貼るか場所を入力</string>
+    <string name="location_reload">位置を再取得</string>
+    <string name="location_locating">位置を取得しています…</string>
+    <string name="location_waiting">精度の高い信号を待っています</string>
+    <string name="location_accuracy">精度 %1$s</string>
+    <string name="location_imprecise">まだあまり正確ではありません</string>
+    <string name="attach_wrong_image">このファイルは画像ではありません</string>
+    <string name="attach_wrong_video">このファイルは動画ではありません</string>
+    <string name="attach_wrong_audio">このファイルは音声ファイルではありません</string>
     <string name="mms_download_title">メッセージをダウンロード中</string>
     <string name="mms_download_text">通信事業者が取得しています</string>
     <string name="mms_download_failed_title">メッセージをダウンロードできませんでした</string>

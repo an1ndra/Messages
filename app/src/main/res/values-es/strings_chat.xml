@@ -17,8 +17,14 @@
     <string name="chat_select_date">Seleccionar fecha</string>
     <string name="chat_select_time">Seleccionar hora</string>
     <string name="chat_media_location">Ubicación</string>
-    <string name="location_use_mine">Usar mi ubicación</string>
-    <string name="location_hint">Pega un enlace de ubicación o escribe un lugar</string>
+    <string name="location_reload">Obtener una ubicación nueva</string>
+    <string name="location_locating">Obteniendo ubicación…</string>
+    <string name="location_waiting">Esperando una señal precisa</string>
+    <string name="location_accuracy">Precisión de %1$s</string>
+    <string name="location_imprecise">Todavía no es muy precisa</string>
+    <string name="attach_wrong_image">Ese archivo no es una imagen</string>
+    <string name="attach_wrong_video">Ese archivo no es un vídeo</string>
+    <string name="attach_wrong_audio">Ese archivo no es un archivo de audio</string>
     <string name="mms_download_title">Descargando mensaje</string>
     <string name="mms_download_text">Tu operador lo está obteniendo</string>
     <string name="mms_download_failed_title">No se pudo descargar el mensaje</string>
