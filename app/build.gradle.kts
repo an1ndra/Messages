@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "com.anindra.messages"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 2
 
     dependenciesInfo {
         includeInApk = false
@@ -16,8 +17,8 @@ android {
         applicationId = "com.anindra.messages"
         minSdk = 29
         targetSdk = 36
-        versionCode = 37
-        versionName = "1.0.34"
+        versionCode = 38
+        versionName = "1.0.35"
     }
 
     // RELEASE_KEYSTORE lets a throwaway key stand in for a side build without
@@ -77,7 +78,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.fragment:fragment-ktx:1.9.1")
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

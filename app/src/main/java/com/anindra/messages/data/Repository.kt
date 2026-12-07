@@ -641,13 +641,41 @@ class Repository(private val context: Context) {
         awaitClose { listeners.remove(update) }
     }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
+    /**
+     * A group's recipients in insertion order — the order `ensureGroupTitle`
+     * joined them into the generated name — so the composite avatar pairs each
+     * picture with the right initial. The unit separator cannot occur in an
+     * address.
+     */
+    private val MEMBERS_SQL =
+        "COALESCE((SELECT group_concat(address, char(31)) FROM " +
+            "(SELECT address FROM conversation_recipients r WHERE r.conversation_id=c.id " +
+            "ORDER BY rowid)), '')"
+
+    private fun memberList(value: String?): List<String> =
+        value.orEmpty().split('\u001F').filter { it.isNotBlank() }
+
+    /**
+     * The conversations the list has already read. A screen opened from it can
+     * then paint its header on the first frame: the by-id flow answers on the
+     * IO dispatcher, and until it did, the chat bar showed a placeholder
+     * silhouette and an empty title before swapping to the real conversation.
+     */
+    private val knownConversations = java.util.concurrent.ConcurrentHashMap<Long, Conversation>()
+
+    fun cachedConversation(id: Long): Conversation? = knownConversations[id]
+
+    private fun rememberConversations(rows: List<Conversation>) {
+        rows.forEach { knownConversations[it.id] = it }
+    }
+
     fun conversations(): Flow<List<Conversation>> = observe {
         val out = mutableListOf<Conversation>()
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.blocked,c.pinned,c.draft,c.draft_date,c.deleted_at,
                COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
-               c.category
+               c.category, $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.deleted_at=0 ORDER BY c.pinned DESC, c.timestamp DESC""",
@@ -672,11 +700,13 @@ class Repository(private val context: Context) {
                         display = c.getString(13),
                         groupTitle = c.getString(14).orEmpty(),
                         groupAvatar = c.getString(15).orEmpty(),
-                        category = c.getString(16).orEmpty()
+                        category = c.getString(16).orEmpty(),
+                        members = memberList(c.getString(17))
                     )
                 )
             }
         }
+        rememberConversations(out)
         out
     }
 
@@ -685,7 +715,8 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.pinned,c.draft,c.draft_date,c.deleted_at,
-               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar
+               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
+               $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.id=? AND c.deleted_at=0""",
@@ -707,10 +738,12 @@ class Repository(private val context: Context) {
                     deletedAt = c.getLong(11),
                     display = c.getString(12),
                     groupTitle = c.getString(13).orEmpty(),
-                    groupAvatar = c.getString(14).orEmpty()
+                    groupAvatar = c.getString(14).orEmpty(),
+                    members = memberList(c.getString(15))
                 )
             }
         }
+        out?.let { rememberConversations(listOf(it)) }
         out
     }
 
@@ -1138,6 +1171,38 @@ class Repository(private val context: Context) {
      *
      * Returns the new conversation id, or -1 if it could not be created.
      */
+    /**
+     * Creates a group from the New group picker: no 1:1 conversation exists
+     * yet, so the first address becomes the thread's primary and everyone else
+     * a recipient. A 1:1 with the first person is left untouched.
+     */
+    fun createGroup(addresses: List<String>): Long = runOnIo {
+        val wanted = addresses.map { canonical(it).ifEmpty { it.trim() } }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (wanted.size < 2) return@runOnIo -1L
+        val primary = wanted.first()
+        val cv = ContentValues().apply {
+            put("address", primary)
+            put("name", "")
+            put("snippet", "")
+            put("timestamp", System.currentTimeMillis())
+            put("last_is_me", 0)
+        }
+        val newId = db.writableDatabase.insert("conversations", null, cv)
+        if (newId <= 0) return@runOnIo -1L
+        for (a in wanted) {
+            upsertParticipant(db.writableDatabase, a)
+            db.writableDatabase.execSQL(
+                "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                arrayOf(newId, a)
+            )
+        }
+        ensureGroupTitle(newId)
+        notifyChanged()
+        newId
+    }
+
     fun createGroupFrom(conversationId: Long, addresses: List<String>): Long = runOnIo {
         val primaryRow = db.readableDatabase.rawQuery(
             "SELECT address, name FROM conversations WHERE id=?", arrayOf(conversationId.toString())
@@ -1183,7 +1248,8 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
                c.archived,c.pinned,c.draft,c.draft_date,
-               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar
+               COALESCE(p.display_destination, c.address), c.group_title, c.group_avatar,
+               $MEMBERS_SQL
                FROM conversations c
                LEFT JOIN participants p ON p.normalized_destination = c.address
                WHERE c.id=? AND c.deleted_at=0""",
@@ -1203,9 +1269,11 @@ class Repository(private val context: Context) {
                 draftDate = c.getLong(10),
                 display = c.getString(11),
                 groupTitle = c.getString(12).orEmpty(),
-                groupAvatar = c.getString(13).orEmpty()
+                groupAvatar = c.getString(13).orEmpty(),
+                members = memberList(c.getString(14))
             )
         }
+        found?.let { rememberConversations(listOf(it)) }
         found
     }
 
@@ -1862,9 +1930,6 @@ class Repository(private val context: Context) {
             "UPDATE conversations SET snippet=?,timestamp=?,unread_count=0,last_is_me=?,deleted_at=0 WHERE id=?",
             arrayOf<Any?>(snippet, ts, if (isMe) 1 else 0, conversationId)
         )
-        // A message of ours is the answer a nudge was waiting for (#484), and
-        // every send path ends here, so the card cannot outlive the reply.
-        if (isMe) com.anindra.messages.sms.ReplyNudge.cancel(context, conversationId)
         notifyChanged()
     }
 
@@ -2709,7 +2774,7 @@ class Repository(private val context: Context) {
     fun unreadForRepostBlocking(): List<UnreadForRepost> = runOnIo {
         val out = mutableListOf<UnreadForRepost>()
         db.readableDatabase.rawQuery(
-            """SELECT address, snippet, id, timestamp FROM conversations
+            """SELECT address, snippet, id, timestamp, unread_count FROM conversations
                WHERE deleted_at=0 AND blocked=0 AND unread_count>0 AND snippet!=''
                ORDER BY timestamp DESC""",
             null
@@ -2720,7 +2785,8 @@ class Repository(private val context: Context) {
                         address = c.getString(0),
                         snippet = c.getString(1) ?: "",
                         conversationId = c.getLong(2),
-                        newest = c.getLong(3)
+                        newest = c.getLong(3),
+                        unread = c.getInt(4)
                     )
                 )
             }
@@ -2728,12 +2794,13 @@ class Repository(private val context: Context) {
         out
     }
 
-    /** One conversation worth re-posting after a boot or an app update. */
+    /** One conversation worth re-posting after a boot, an update or a restore. */
     data class UnreadForRepost(
         val address: String,
         val snippet: String,
         val conversationId: Long,
-        val newest: Long
+        val newest: Long,
+        val unread: Int
     )
 
     // A chat's notifications live in one place: whether it owns a channel of its
@@ -2870,41 +2937,6 @@ class Repository(private val context: Context) {
                         timestamp = c.getLong(3),
                         conversationId = c.getLong(4),
                         subId = c.getInt(5)
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    /**
-     * Threads a nudge could apply to (#484): read, unanswered, and not archived,
-     * blocked or trashed. The age test and the once-a-day cap are
-     * [ReplyNudgePolicy]'s, so the rule is one function and not a SQL string.
-     * Read outside a flow — the nudge runs in a background worker.
-     */
-    fun replyNudgeRowsBlocking(): List<ReplyNudgeRow> {
-        val out = mutableListOf<ReplyNudgeRow>()
-        db.readableDatabase.rawQuery(
-            """SELECT id,address,snippet,timestamp,last_is_me,unread_count,archived,blocked,deleted_at
-                 FROM conversations
-                WHERE deleted_at=0 AND archived=0 AND blocked=0
-                  AND unread_count=0 AND last_is_me=0
-                ORDER BY timestamp DESC""",
-            null
-        ).use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    ReplyNudgeRow(
-                        conversationId = c.getLong(0),
-                        address = c.getString(1),
-                        snippet = c.getString(2) ?: "",
-                        newest = c.getLong(3),
-                        lastIsMine = c.getInt(4) == 1,
-                        unread = c.getInt(5),
-                        archived = c.getInt(6) == 1,
-                        blocked = c.getInt(7) == 1,
-                        deleted = c.getLong(8) != 0L
                     )
                 )
             }
@@ -3402,6 +3434,24 @@ class Repository(private val context: Context) {
             }
         }
 
+        // Existing groups, keyed by their participant set, so a merge import
+        // files straight back into the thread the user already has.
+        val groupIds = HashMap<String, Long>()
+        run {
+            val byConversation = HashMap<Long, MutableList<String>>()
+            database.rawQuery(
+                "SELECT conversation_id, address FROM conversation_recipients", null
+            ).use { c ->
+                while (c.moveToNext()) {
+                    byConversation.getOrPut(c.getLong(0)) { mutableListOf() } += c.getString(1)
+                }
+            }
+            byConversation.forEach { (id, people) ->
+                if (people.size > 1) groupIds.putIfAbsent(ImportGroups.key(people), id)
+            }
+        }
+        val ownNumbers = ownNumbersBlocking()
+
         val batch = ArrayList<SmsIeBackup.Message>(IMPORT_BATCH)
         var added = 0
         var seen = 0
@@ -3425,6 +3475,7 @@ class Repository(private val context: Context) {
             val baseConflicts = LinkedHashMap(conflicts)
             val baseKnown = HashSet(known)
             val baseByAddress = HashMap(byAddress)
+            val baseGroupIds = HashMap(groupIds)
             val outcome = TransferRetry.run {
                 added = baseAdded
                 skipped = baseSkipped
@@ -3434,12 +3485,50 @@ class Repository(private val context: Context) {
                 known.addAll(baseKnown)
                 byAddress.clear()
                 byAddress.putAll(baseByAddress)
+                groupIds.clear()
+                groupIds.putAll(baseGroupIds)
                 database.beginTransaction()
                 try {
                     for (msg in rows) {
                         val address = canonical(msg.address).ifEmpty { msg.address }
-                        var cid = byAddress[address] ?: byAddress[msg.address]
-                        if (cid == null) {
+                        val group = if (msg.isMms) {
+                            ImportGroups.members(msg.address, msg.recipients, ownNumbers)
+                        } else {
+                            emptyList()
+                        }
+                        val groupKey = if (group.size > 1) ImportGroups.key(group) else null
+                        val threadKey = if (groupKey != null && msg.threadId > 0) {
+                            "thread:${msg.threadId}"
+                        } else {
+                            null
+                        }
+                        var cid: Long? = if (groupKey != null) {
+                            groupIds[groupKey] ?: threadKey?.let { groupIds[it] }
+                        } else {
+                            byAddress[address] ?: byAddress[msg.address]
+                        }
+                        if (cid == null && groupKey != null) {
+                            // A thread from another phone has no usable address,
+                            // so the first member stands in for it; the group's
+                            // identity is the participant set.
+                            cid = database.insert("conversations", null, ContentValues().apply {
+                                put("address", group.first())
+                                put("name", "")
+                            })
+                            if (cid <= 0) {
+                                skipped++
+                                conflicts.count(Conflict.CONVERSATION_UNRESOLVED)
+                                continue
+                            }
+                            for (person in group) {
+                                database.execSQL(
+                                    "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                                    arrayOf(cid, person)
+                                )
+                                upsertParticipant(database, person)
+                            }
+                            ensureGroupTitle(cid)
+                        } else if (cid == null) {
                             cid = database.insert("conversations", null, ContentValues().apply {
                                 put("address", address)
                                 put("name", contactNameFor(address) ?: address)
@@ -3450,6 +3539,19 @@ class Repository(private val context: Context) {
                                 continue
                             }
                             byAddress[address] = cid
+                        } else if (groupKey != null) {
+                            // The thread may have gained a member since its first
+                            // message; keep the roster complete.
+                            for (person in group) {
+                                database.execSQL(
+                                    "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                                    arrayOf(cid, person)
+                                )
+                            }
+                        }
+                        if (groupKey != null) {
+                            groupIds[groupKey] = cid
+                            threadKey?.let { groupIds[it] = cid }
                         }
                         val transport = if (msg.isMms) MmsSupport.TRANSPORT_MMS else MmsSupport.TRANSPORT_SMS
                         val key = messageKey(address, msg.timestamp, msg.isMe, msg.body, transport)
@@ -3468,6 +3570,8 @@ class Repository(private val context: Context) {
                             put("transport", transport)
                             put("media_type", if (image != null) "image" else "text")
                             put("media_uri", if (image != null) storeImportedImage(image, msg) else "")
+                            // In a group bubble the sender is what labels it.
+                            if (groupKey != null && !msg.isMe) put("address", msg.address)
                         })
                         if (row <= 0) {
                             skipped++
@@ -3654,8 +3758,23 @@ class Repository(private val context: Context) {
                 return ImportResult.Error("Invalid or corrupted backup file", attempts)
             }
 
-            if (mode == ImportMode.MERGE) {
-                when (val merge = TransferRetry.run { mergeDatabase(tempFile, onProgress) }) {
+            // A backup can be older (SQLite upgrades it), the same, or newer.
+            // A newer file must never be swapped in: SQLiteOpenHelper refuses to
+            // open it and the live database is left unopenable. The row-wise
+            // merge reads only the columns this build knows, so the messages
+            // still come back; "Restore (replace all)" empties the history first.
+            val backupVersion = BackupSchema.read(tempFile)
+            val relation = BackupSchema.relation(backupVersion, DB_VERSION)
+            Log.i(
+                TAG_IMPORT,
+                "backup schema v${backupVersion ?: "unknown"} app v$DB_VERSION ($relation)"
+            )
+
+            if (mode == ImportMode.MERGE || !BackupSchema.importsDirectly(relation)) {
+                val clearFirst = SmsIeBackupPolicy.clearsExisting(mode)
+                when (val merge = TransferRetry.run {
+                    mergeDatabase(tempFile, onProgress, clearFirst)
+                }) {
                     is TransferRetry.Result.Failure -> {
                         tempFile.delete()
                         val reason =
@@ -3672,9 +3791,15 @@ class Repository(private val context: Context) {
                         pushLocalMessagesToProvider()
                         reMigrateParticipants()
                         notifyChanged()
+                        val note = if (relation == BackupSchema.Relation.NEWER) {
+                            "Restored ${merged.added} message(s) from a newer backup " +
+                                "(v$backupVersion); fields this build does not know were skipped"
+                        } else {
+                            "Merged ${merged.added} message(s)"
+                        }
                         recordTransfer(
                             TransferOperation.IMPORT, format.name, mode.name, true,
-                            "Merged ${merged.added} message(s)", added = merged.added,
+                            note, added = merged.added,
                             attempts = attempts, conflicts = merged.conflicts
                         )
                         return ImportResult.Success(merged.added, attempts)
@@ -3701,6 +3826,8 @@ class Repository(private val context: Context) {
                     return ImportResult.Error("Failed to replace database file", attempts)
                 }
                 db = Db(context)
+                // The swapped file carries its own blocklist.
+                blockedCache.clear()
                 // A restored backup should be fully visible: lift any
                 // conversations that were in the trash when the backup was made,
                 // and keep them out of the Archive for the same reason (#405).
@@ -3844,7 +3971,11 @@ class Repository(private val context: Context) {
     /** Merges the backup DB's conversations and messages into the live DB, keeping
      *  existing rows and adding only backup rows not already present. Returns the
      *  number of messages written. */
-    private fun mergeDatabase(backupFile: File, onProgress: (Int) -> Unit): MergeReport {
+    private fun mergeDatabase(
+        backupFile: File,
+        onProgress: (Int) -> Unit,
+        clearFirst: Boolean = false
+    ): MergeReport {
         val target = db.writableDatabase
         var added = 0
         val conflicts = LinkedHashMap<String, Int>()
@@ -3876,22 +4007,51 @@ class Repository(private val context: Context) {
             }
 
             val existing = HashSet<String>()
-            target.rawQuery("SELECT address FROM conversations", null).use { c ->
-                while (c.moveToNext()) existing.add(c.getString(0))
+            if (!clearFirst) {
+                target.rawQuery("SELECT address FROM conversations", null).use { c ->
+                    while (c.moveToNext()) existing.add(c.getString(0))
+                }
             }
             val convoMap = HashMap<Long, Long>()
             // Newest message per live conversation, refreshed only when merged rows are newer
             val newest = HashMap<Long, Triple<Long, String, Int>>()
-            // Restored incoming messages make the conversation unread (like a fresh receive)
-            val unreadBump = HashMap<Long, Int>()
+            // Merging rows into a conversation already on this device must not
+            // make the whole thread unread again (#604); RestoreUnread decides
+            // how much of the backup's unread count is still genuinely new.
+            val restoredUnread = HashMap<Long, Int>()
+            val createdConversations = HashSet<Long>()
+            val inboundAdded = HashMap<Long, Int>()
+            // Blocked conversations restored before the blocklist table existed
+            // still have to show up on the Blocklist screen.
+            val restoredBlocks = ArrayList<Pair<String, Long>>()
             target.beginTransaction()
             try {
-                backup.rawQuery(
-                    """SELECT id,address,name,snippet,timestamp,unread_count,last_is_me,
-                       archived,pinned,draft,draft_date,deleted_at FROM conversations""", null
-                ).use { c ->
+                if (clearFirst) {
+                    // "Restore (replace all)" from a file this build cannot open
+                    // in place. Inside the merge's own transaction: a failed
+                    // import rolls back to the untouched history instead of
+                    // leaving nothing behind.
+                    target.execSQL("DELETE FROM messages")
+                    target.execSQL("DELETE FROM conversations")
+                    target.execSQL("DELETE FROM participants")
+                    // Replace also owns the per-chat settings and the blocklist:
+                    // the backup's rows are what the restored database should
+                    // have, exactly as the file-swap path leaves them.
+                    target.execSQL("DELETE FROM conversation_notifications")
+                    target.execSQL("DELETE FROM blocked_numbers")
+                }
+                val conversationColumns = mutableSetOf<String>()
+                backup.rawQuery("PRAGMA table_info(conversations)", null).use { columns ->
+                    while (columns.moveToNext()) conversationColumns.add(columns.getString(1))
+                }
+                val conversationQuery = LegacyBackupSchema.conversationsQuery(conversationColumns)
+                backup.rawQuery(conversationQuery, null).use { c ->
                     while (c.moveToNext()) {
                         val address = c.getString(1)
+                        val blocked = c.getInt(LegacyBackupSchema.BLOCKED_INDEX) == 1
+                        val blockedAt = c.getLong(LegacyBackupSchema.BLOCKED_AT_INDEX)
+                            .takeIf { it > 0 } ?: c.getLong(4)
+                        var isNew = false
                         val tId: Long =
                             if (existing.contains(address)) {
                                 conflicts.count(Conflict.CONVERSATION_MERGED)
@@ -3905,7 +4065,7 @@ class Repository(private val context: Context) {
                                     mergedId
                                 } else {
                                     existing.add(address)
-                                    target.insert(
+                                    val inserted = target.insert(
                                         "conversations", null,
                                         ContentValues().apply {
                                             put("address", address)
@@ -3920,12 +4080,23 @@ class Repository(private val context: Context) {
                                             put("draft_date", c.getLong(10))
                                             // 0: lift conversations trashed in the backup
                                             put("deleted_at", 0)
+                                            // Same: a restored blocked sender belongs
+                                            // under Spam & blocked, not in the inbox.
+                                            put("blocked", if (blocked) 1 else 0)
+                                            put("blocked_at", if (blocked) blockedAt else 0L)
                                         }
                                     )
+                                    if (inserted > 0) isNew = true
+                                    inserted
                                 }
                             }
                         if (tId == -1L) continue
                         convoMap[c.getLong(0)] = tId
+                        restoredUnread[tId] = c.getInt(5)
+                        if (isNew) {
+                            createdConversations.add(tId)
+                            if (blocked) restoredBlocks.add(address to blockedAt)
+                        }
                     }
                 }
 
@@ -3999,7 +4170,7 @@ class Repository(private val context: Context) {
                             conflicts.count(Conflict.RECORD_UNREADABLE)
                         }
                         if (isMe == 0) {
-                            unreadBump[tId] = (unreadBump[tId] ?: 0) + 1
+                            inboundAdded[tId] = (inboundAdded[tId] ?: 0) + 1
                         }
                         val snippet = when (m.getString(5)) {
                             "text" -> body
@@ -4020,20 +4191,34 @@ class Repository(private val context: Context) {
                     )
                 }
 
-                for ((tId, n) in unreadBump) {
+                for ((tId, incoming) in inboundAdded) {
+                    val extra = RestoreUnread.toAdd(
+                        conversationCreated = tId in createdConversations,
+                        backupUnread = restoredUnread[tId] ?: 0,
+                        incomingAdded = incoming
+                    )
+                    if (extra <= 0) continue
                     target.execSQL(
                         "UPDATE conversations SET unread_count=unread_count+? WHERE id=?",
-                        arrayOf<Any?>(n, tId)
+                        arrayOf<Any?>(extra, tId)
                     )
                 }
 
-                backup.rawQuery("SELECT number,timestamp FROM blocked_numbers", null).use { c ->
-                    while (c.moveToNext()) {
-                        target.execSQL(
-                            "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
-                            arrayOf(c.getString(0), c.getLong(1))
-                        )
+                if (backupHasTable(backup, "blocked_numbers")) {
+                    backup.rawQuery("SELECT number,timestamp FROM blocked_numbers", null).use { c ->
+                        while (c.moveToNext()) {
+                            target.execSQL(
+                                "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
+                                arrayOf(c.getString(0), c.getLong(1))
+                            )
+                        }
                     }
+                }
+                for ((address, at) in restoredBlocks) {
+                    target.execSQL(
+                        "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
+                        arrayOf(address, at)
+                    )
                 }
 
                 // conversation_notifications arrived after v8, so a backup from an
@@ -4074,6 +4259,9 @@ class Repository(private val context: Context) {
                 target.endTransaction()
             }
         }
+        // Blocked numbers can arrive from the backup; a cached "not blocked"
+        // would let the next message from one of them through.
+        blockedCache.clear()
         return MergeReport(added, conflicts)
     }
 
@@ -4234,6 +4422,7 @@ class Repository(private val context: Context) {
     fun invalidateContactNames() {
         contactCache.invalidate()
         ContactLookup.invalidateIndex()
+        ContactPhotoStore.invalidate(context)
     }
 
     private fun lookupContactName(address: String): String? {
@@ -4282,8 +4471,33 @@ class Repository(private val context: Context) {
         }
     }
 
+    /**
+     * Fills the avatar store for [addresses] from the contact index in one pass.
+     * The list screen calls this when its rows change, so no avatar in the list
+     * has to run its own Contacts query while composing. It uses the same
+     * resolver as an avatar composed on its own ([ContactLookup.photoFor]), so
+     * the batch cannot store "no photo" for a number that resolves elsewhere.
+     */
+    fun refreshContactPhotos(addresses: List<String>) {
+        if (addresses.isEmpty()) return
+        Thread({
+            val now = System.currentTimeMillis()
+            val values = LinkedHashMap<String, String>()
+            for (address in addresses.distinct()) {
+                val photo = ContactLookup.photoFor(context, address)
+                values[address] = ContactPhotoStore.encode(photo?.first, photo?.second, now)
+            }
+            ContactPhotoStore.putAll(context, values)
+            Log.d("ContactPhotos", "batch=${values.size}")
+        }, "contact-photos").start()
+    }
+
     /** Re-resolves display names from ContactsContract for all conversations. */
     fun refreshContactNames() {
+        // A photo changed while the app was closed raises no ContentObserver
+        // event, so a resume re-resolves every URI. The old entries are kept
+        // until the fresh batch lands: expiring them first made every avatar
+        // fall back to its initial for as long as the batch took.
         Thread {
             try {
                 val ids = mutableListOf<Long>()
@@ -5243,7 +5457,7 @@ class Repository(private val context: Context) {
             MmsTrace.w(TRACE, "MMS import stopped after $offered row(s); retry on next sync", e)
         }
         refreshed.forEach { refreshConversationSnippetFor(it) }
-        MmsTrace.i(TRACE, "MMS import done: $offered offered, $imported.size imported, $linked complete")
+        MmsTrace.i(TRACE, MmsSupport.importSummary(offered, imported.size, linked))
         return imported
     }
 

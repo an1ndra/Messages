@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
@@ -45,6 +46,7 @@ import com.anindra.messages.ui.LocationDialog
 import com.anindra.messages.ui.MessageDetailsDialog
 import com.anindra.messages.ui.OwnerAvatar
 import com.anindra.messages.ui.ScheduleDialog
+import com.anindra.messages.ui.ConversationAvatar
 import com.anindra.messages.ui.PersonAvatar
 import com.anindra.messages.ui.ProvideShimmer
 import com.anindra.messages.ui.RowPosition
@@ -254,6 +256,34 @@ private fun AvatarsAndBadgesPreview() {
                 UnreadBadge(count = it, modifier = Modifier.padding(end = 10.dp))
             }
             WorkProfileBadge()
+        }
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Conversation avatars", showBackground = true, widthDp = 380)
+@Composable
+private fun ConversationAvatarsPreview() {
+    Stage() {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ConversationAvatar(
+                name = "Alex, Mom, Bank",
+                address = "+15551230001",
+                memberAddresses = listOf("+15551230001", "+15551230005", "+15551230006"),
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(
+                name = "Alex, Mom",
+                address = "+15551230002",
+                groupTitle = "Weekend",
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(
+                name = "Prize Team",
+                address = "+15551230003",
+                modifier = Modifier.padding(end = 10.dp)
+            )
+            ConversationAvatar(name = "+15551230004", address = "+15551230004")
         }
     }
 }
@@ -651,6 +681,7 @@ private fun AttachTrayPreview() {
                 cameraIcon = Icons.Rounded.CameraAlt,
                 actions = listOf(
                     AttachAction("Gallery", Icons.Rounded.Image) {},
+                    AttachAction("Video", Icons.Rounded.Videocam) {},
                     AttachAction("Audio", Icons.Rounded.Audiotrack) {},
                     AttachAction("Location", Icons.Rounded.LocationOn) {},
                     AttachAction("Contact", Icons.Rounded.Person) {}

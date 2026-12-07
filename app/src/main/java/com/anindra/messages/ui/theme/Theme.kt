@@ -6,7 +6,8 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -72,7 +73,7 @@ internal val LightColors = lightColorScheme(
     surfaceBright = Color(0xFFFCFCFE),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF2F3F9),
-    surfaceContainer = Color(0xFFECECF3),
+    surfaceContainer = Color(0xFFF0F4F9),
     surfaceContainerHigh = Color(0xFFE6E7ED),
     surfaceContainerHighest = Color(0xFFE1E2E8)
 )
@@ -201,7 +202,7 @@ internal val LightHighContrastColors = lightColorScheme(
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF2F3F9),
-    surfaceContainer = Color(0xFFECECF3),
+    surfaceContainer = Color(0xFFF0F4F9),
     surfaceContainerHigh = Color(0xFFE6E7ED),
     surfaceContainerHighest = Color(0xFFE1E2E8)
 )
@@ -269,14 +270,15 @@ internal fun contrastRatio(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-// The "Start chat" pill is the tinted accent container (#347), measured off
-// Google Messages on both schemes: #D3E3FD with #0842A0 content in the light
-// theme, #0842A0 with #D3E3FD content in the dark one. That is the scheme's
-// primaryContainer and whichever of its content roles reads on it — a solid
-// primary fill (round 2) turned into a dead grey slab under a wallpaper
-// palette, and secondaryContainer (round 1) was never the surface GM paints.
-// Defined once here so the FAB, the legacy screen and Diagnostics cannot
-// disagree.
+// The accent pill of the start-chat flow (#347): the Start chat FAB, the
+// "Create group" pill and "Next" all paint with this pair, so the flow cannot
+// grow a second accent (the Create group pill used to keep GM's fixed cyan and
+// ignore the wallpaper). Measured off Google Messages on both schemes:
+// #D3E3FD with #0B57D0 content in the light theme, #0842A0 with #D3E3FD in the
+// dark one. That is the scheme's primaryContainer and whichever of its content
+// roles reads on it — a solid primary fill (round 2) turned into a dead grey
+// slab under a wallpaper palette. Defined once here so the FAB, the buttons,
+// the legacy screen and Diagnostics cannot disagree.
 val ColorScheme.startChatContainer: Color get() = primaryContainer
 val ColorScheme.startChatContent: Color
     get() = if (primaryContainer.luminance() < 0.5f) onPrimaryContainer else primary
@@ -286,6 +288,49 @@ val ColorScheme.startChatContent: Color
 // The previous hard-coded blue never followed the wallpaper pair (#347).
 val ColorScheme.selectedBubble: Color get() = primary
 val ColorScheme.onSelectedBubble: Color get() = onPrimary
+
+/**
+ * The band behind a picked contact in the group picker: Google Messages paints
+ * #CBDBF2 in the light theme and #343A43 in the dark one, both a touch off this
+ * palette's secondaryContainer.
+ */
+val ColorScheme.groupPickSelected: Color
+    get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else Color(0xFF343A43)
+
+/**
+ * Start-chat surfaces. The flow opens on the same page role as the conversation
+ * list — not a lighter Settings-style surface — so the two screens read as one
+ * app under every scheme, wallpapers included.
+ *
+ * In light the To field and the result rows are the white card; in dark the
+ * field sits one step above the page and the rows share that step, with the page
+ * colour showing through the 2dp gaps between them.
+ */
+val ColorScheme.startChatPage: Color get() = background
+
+val ColorScheme.startChatField: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
+
+val ColorScheme.startChatListRow: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
+
+val ColorScheme.groupNameField: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHighest
+
+/**
+ * The recipient pill inside the To field: Google Messages paints the page
+ * colour in light; in dark that would vanish into the field, so it takes the
+ * next surface step up.
+ */
+val ColorScheme.startChatChip: Color
+    get() = if (surface.luminance() > 0.5f) surfaceContainer else surfaceContainerHigh
+
+/**
+ * In light the To field reads as a white card; in dark it sits a step above the
+ * page, so the outline is only a softening edge.
+ */
+val ColorScheme.startChatFieldBorder: Color?
+    get() = if (surface.luminance() > 0.5f) null else outlineVariant
 
 // Chat date separators and message times use the platform default typeface
 // at a slightly lighter weight than surrounding text.
@@ -416,8 +461,21 @@ fun MessagesTheme(
         LocalReduceMotion provides a11y.reduceMotionEnabled,
         LocalLargeTouchTargets provides a11y.largeTouchTargetsEnabled
     ) {
-        MaterialTheme(
+        // M3 1.5.0's expressive motion scheme. Reduce motion keeps the standard
+        // (slower, non-springy) scheme rather than switching motion off inside
+        // the components, so the app's own LocalReduceMotion still zeroes the
+        // animations it drives itself.
+        val motion = if (a11y.reduceMotionEnabled) MotionScheme.standard()
+        else MotionScheme.expressive()
+        SideEffect {
+            android.util.Log.d(
+                "ThemeMotion",
+                "scheme=${if (a11y.reduceMotionEnabled) "standard" else "expressive"}"
+            )
+        }
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = motion,
             typography = typography,
             content = content
         )

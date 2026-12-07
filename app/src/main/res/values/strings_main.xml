@@ -51,6 +51,10 @@
     <string name="time_yesterday">Yesterday</string>
     <string name="link_warning_confirm">Confirm before opening external links</string>
     <string name="notification_channel_desc">New message notifications</string>
+    <string name="notification_channel_mms_download_title">Message downloads</string>
+    <string name="notification_channel_mms_download_desc">Shown while a picture or video message is downloading</string>
+    <string name="notification_channel_mms_download_failed_title">Download failures</string>
+    <string name="notification_channel_mms_download_failed_desc">Shown when a message could not be downloaded from the carrier</string>
     <string name="notification_channel_direct_title">Direct messages</string>
     <string name="notification_channel_group_title">Group messages</string>
     <string name="notification_channel_unknown_title">Unknown senders</string>
@@ -82,11 +86,6 @@
     <string name="suggestion_cant_make_it">Can\'t make it</string>
     <string name="suggestion_hello">Hey</string>
     <string name="suggestion_got_it">Got it</string>
-    <string name="notif_nudge_title">Waiting for your reply</string>
-    <string name="notif_nudge_title_to">Reply to %1$s?</string>
-    <string name="notif_nudge_private">A conversation is waiting for your reply</string>
-    <string name="notif_nudge_channel_title">Reply nudges</string>
-    <string name="notif_nudge_channel_desc">Reminders about a message you left unanswered</string>
 
     <!-- Scheduled messages (#475) -->
     <string name="notif_scheduled_title">Scheduled message</string>
@@ -108,6 +107,7 @@
     <string name="crash_report_saved">Saved to Downloads/Messages</string>
     <string name="crash_report_clip_label">Messages crash report</string>
     <string name="convo_moved_to_trash_count">%1$d conversations moved to trash</string>
+    <string name="convo_deleted_count">%1$d conversations deleted</string>
     <string name="convo_archived_count">%1$d conversations archived</string>
     <string name="sheet_multi_select">Select more</string>
 </resources>

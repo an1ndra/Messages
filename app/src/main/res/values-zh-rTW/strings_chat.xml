@@ -16,13 +16,22 @@
     <string name="chat_select_date">選擇日期</string>
     <string name="chat_select_time">選擇時間</string>
     <string name="chat_media_location">位置</string>
-    <string name="location_use_mine">使用我的位置</string>
-    <string name="location_hint">貼上位置連結或輸入地點</string>
+    <string name="location_reload">重新取得位置</string>
+    <string name="location_locating">正在取得位置…</string>
+    <string name="location_waiting">等待精確訊號</string>
+    <string name="location_accuracy">精確度 %1$s</string>
+    <string name="location_imprecise">還不夠精確</string>
+    <string name="attach_wrong_image">該檔案不是圖片</string>
+    <string name="attach_wrong_video">該檔案不是影片</string>
+    <string name="attach_wrong_audio">該檔案不是音訊檔案</string>
     <string name="mms_download_title">正在下載訊息</string>
     <string name="mms_download_text">電信業者正在取得</string>
+    <string name="mms_download_failed_title">無法下載訊息</string>
+    <string name="mms_download_failed_text">電信業者回報錯誤。輕觸重試。</string>
     <string name="chat_media_contact">聯絡人</string>
     <string name="chat_media_audio">音訊</string>
     <string name="chat_media_camera">相機</string>
+    <string name="chat_media_video">影片</string>
     <string name="chat_media_gallery">相簿</string>
     <string name="chat_location_title">分享你的位置</string>
     <string name="chat_location_body">指向你目前位置的 Google 地圖連結將傳送到這個對話。</string>
@@ -48,8 +57,8 @@
 
     <string name="chat_voice_saved">語音訊息已儲存至 Music/Messages</string>
     <string name="chat_voice_save_failed">無法儲存語音訊息</string>
-    <string name="chat_save_contact">儲存聯絡人</string>
-    <string name="chat_add_to_contacts">新增至聯絡人</string>
+    <string name="chat_save_contact">儲存</string>
+    <string name="chat_add_to_contacts">新增</string>
     <string name="chat_contact_saved">聯絡人已儲存至 Downloads/Messages</string>
     <string name="chat_contact_save_failed">無法儲存聯絡人</string>
     <string name="chat_mms_disabled">MMS 已關閉 — 無法傳送照片和語音訊息</string>

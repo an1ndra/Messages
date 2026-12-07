@@ -90,7 +90,7 @@ class ContactCardWiringTest {
             cancel >= 0 && save >= 0 && add >= 0
         )
         assertTrue(
-            "left to right: Cancel, Save contact, Add to contacts",
+            "left to right: Cancel, Save, Add",
             cancel < save && save < add
         )
     }

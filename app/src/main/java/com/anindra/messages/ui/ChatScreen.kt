@@ -98,6 +98,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -848,7 +849,19 @@ fun ChatScreen(
     val toolbarSlide = motionSpring<IntOffset>(reduceMotion)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val convo by remember(conversationId) { vm.conversationById(conversationId) }.collectAsState(initial = null)
+    // Seeded from the conversation the list already read, so the header paints
+    // the real avatar and name on the first frame. Starting at null showed a
+    // placeholder silhouette and an empty title until the by-id flow answered.
+    var convo by remember(conversationId) {
+        mutableStateOf(vm.cachedConversation(conversationId))
+    }
+    LaunchedEffect(conversationId) {
+        android.util.Log.d(
+            "ChatHeader",
+            "conversation=$conversationId seeded=${convo != null}"
+        )
+        vm.conversationById(conversationId).collect { convo = it }
+    }
     val membershipRevision by vm.membershipRevision.collectAsState()
     var isGroupConversation by remember(conversationId, membershipRevision) {
         mutableStateOf(false)
@@ -1231,10 +1244,35 @@ fun ChatScreen(
         }
     }
 
+    // Each picker is launched with a filter, and each result is checked against
+    // it: a provider may ignore the hint, and a tile that says "gallery" must
+    // not quietly attach a clip.
+    fun accept(uris: List<android.net.Uri>, kind: AttachKind): List<android.net.Uri> {
+        val (right, wrong) = uris.partition { uri ->
+            kind.accepts(context.contentResolver.getType(uri))
+        }
+        if (wrong.isNotEmpty()) {
+            Toast.makeText(context, context.getString(kind.rejection), Toast.LENGTH_SHORT).show()
+        }
+        return right
+    }
+
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
-        uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
+        accept(uris, AttachKind.IMAGE)
+            .filter { it !in pendingMedia }
+            .forEach { pendingMedia.add(it) }
+    }
+
+    // Video keeps its own launcher: the gallery action is limited to pictures,
+    // and a clip travels as a video MMS part (#461).
+    val videoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { accept(listOf(it), AttachKind.VIDEO) }
+            ?.filter { it !in pendingMedia }
+            ?.forEach { pendingMedia.add(it) }
     }
 
     // Audio files are picked through the document picker: the photo picker only
@@ -1242,7 +1280,9 @@ fun ChatScreen(
     val audioLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+        uri?.let { accept(listOf(it), AttachKind.AUDIO) }
+            ?.filter { it !in pendingMedia }
+            ?.forEach { pendingMedia.add(it) }
     }
 
     // A contact leaves as a vCard attachment, so the receiving phone shows a
@@ -1564,6 +1604,9 @@ fun ChatScreen(
     // conversation alone meant a picture arriving seconds after the chat
     // settled found every window expired and left only its upper part showing.
     var userDraggedList by remember(conversationId) { mutableStateOf(false) }
+    // A reveal grows the row it belongs to; the follow effect below must not
+    // read that as "the user left the bottom" (ChatScrollFollow).
+    var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
             if (it is DragInteraction.Start) userDraggedList = true
@@ -1585,7 +1628,16 @@ fun ChatScreen(
             snapshotFlow { listState.bottomSnapshot() }.collect { snapshot ->
                 val info = listState.layoutInfo
                 if (snapshot.totalItems == 0) return@collect
-                if (!userDraggedList) {
+                val mayFollow = ChatScrollFollow.mayFollowBottom(
+                    android.os.SystemClock.uptimeMillis(), lastRevealAt
+                )
+                if (!mayFollow) {
+                    android.util.Log.d(
+                        "ChatScroll",
+                        "reveal changed the row height; bottom follow held back"
+                    )
+                }
+                if (!userDraggedList && mayFollow) {
                     val inset = info.viewportEndOffset - info.afterContentPadding
                     if (snapshot.lastRowShown && snapshot.bottomEdge <= inset + 1) {
                         hasScrolledToBottom = true
@@ -1689,8 +1741,11 @@ fun ChatScreen(
     // without this it drops to the bottom of the window for a frame and climbs
     // back with the keyboard, which is the flicker this is here to stop.
     var keyboardSwap by remember { mutableStateOf(false) }
-    LaunchedEffect(imeBottom) {
-        if (imeBottom > 0.dp) keyboardSwap = false
+    LaunchedEffect(imeBottom, keyboardSlot) {
+        // Hold the vacated slot until the keyboard has actually arrived. Any
+        // positive inset is only the first frame of its animation, and clearing
+        // on it dropped the composer to a partial height on a tall tray.
+        if (imeBottom > 0.dp && imeBottom.value + 1f >= keyboardSlot) keyboardSwap = false
     }
     LaunchedEffect(keyboardSwap) {
         if (!keyboardSwap) return@LaunchedEffect
@@ -1888,15 +1943,38 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         pendingMedia.forEach { uri ->
+                            // A clip has no frame to draw without a video
+                            // decoder, so it shows a play tile instead of a
+                            // blank box.
+                            val isVideo = remember(uri) {
+                                context.contentResolver.getType(uri)?.startsWith("video/") == true
+                            }
                             Box(Modifier.size(72.dp)) {
-                                coil3.compose.AsyncImage(
-                                    model = uri,
-                                    contentDescription = stringResource(R.string.access_photo),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
+                                if (isVideo) {
+                                    Box(
+                                        Modifier
+                                            .matchParentSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.PlayArrow,
+                                            contentDescription = stringResource(R.string.chat_media_video),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
+                                } else {
+                                    coil3.compose.AsyncImage(
+                                        model = uri,
+                                        contentDescription = stringResource(R.string.access_photo),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                }
                                 Box(
                                     Modifier
                                         .align(Alignment.TopEnd)
@@ -2097,6 +2175,17 @@ fun ChatScreen(
                                 }
                             },
                             AttachAction(
+                                label = stringResource(R.string.chat_media_video),
+                                icon = Icons.Rounded.Videocam
+                            ) {
+                                attachOpen = false
+                                launchOrExplain(R.string.chat_gallery_unavailable) {
+                                    videoLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                    )
+                                }
+                            },
+                            AttachAction(
                                 label = stringResource(R.string.chat_media_audio),
                                 icon = Icons.Rounded.Audiotrack
                             ) {
@@ -2222,8 +2311,15 @@ fun ChatScreen(
                             },
                             onTap = {
                                 if (selectionActive) toggleRowSelection(rowIds)
-                                else if (isRevealed) revealed.removeAll(rowIds.toSet())
-                                else revealed.addAll(rowIds)
+                                else {
+                                    lastRevealAt = android.os.SystemClock.uptimeMillis()
+                                    android.util.Log.d(
+                                        "ChatScroll",
+                                        "reveal toggled; bottom follow held back"
+                                    )
+                                    if (isRevealed) revealed.removeAll(rowIds.toSet())
+                                    else revealed.addAll(rowIds)
+                                }
                             },
                             // Selection still wins over the preview, otherwise a
                             // tap while selecting would open a full-screen view
@@ -2775,10 +2871,13 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable { onOpenDetails() }
             ) {
-                PersonAvatar(
-                    convo?.groupTitle?.ifBlank { convo.address } ?: "?",
+                ConversationAvatar(
+                    name = convo?.name ?: "?",
+                    address = convo?.address ?: "?",
+                    groupTitle = convo?.groupTitle.orEmpty(),
                     size = 36.dp,
-                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() }
+                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() },
+                    memberAddresses = convo?.members.orEmpty()
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f, fill = false)) {
@@ -3124,6 +3223,10 @@ fun formatPhoneNumber(
         // A dial string is not a phone number: libphonenumber reads the digits
         // of "*21*2258#" as 212258 and would paint "021 2258".
         if (raw.any { it == '*' || it == '#' || it == ',' || it == ';' }) raw
+        // Short codes are not phone numbers either: 198 is one number, not
+        // "1 98", which is what the short-number metadata produced. Google
+        // Messages paints the digits alone, so join them.
+        else if (raw.count { it.isDigit() } < 7) raw.filter { it.isDigit() || it == '+' }
         else com.anindra.messages.data.PhoneNumberUtils.displayFor(raw, region)
     )
 

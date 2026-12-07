@@ -7,21 +7,37 @@
     <string name="conversations_press_back_exit">再度戻るを押して終了</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">名前または電話番号を入力</string>
+    <string name="new_group_mms_title">新しい MMS グループ</string>
+    <string name="new_group_anyone_else">他に追加しますか？</string>
+    <string name="new_group_title">新しいグループ会話</string>
     <string name="new_chat_title">新しい会話</string>
+    <string name="group_name_title">グループ名を追加</string>
+    <string name="group_name_field">グループ名（任意）</string>
+    <string name="group_name_visibility">このグループ名はあなただけに表示されます</string>
+    <string name="group_name_clear">テキストを消去</string>
+    <string name="group_name_remaining">残り %1$s 文字</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">モバイル %s</string>
+    <string name="new_chat_to">宛先:</string>
     <string name="new_chat_hint">名前または電話番号を入力</string>
     <string name="new_chat_only_phone">メッセージを送信できるのは電話番号のみです</string>
-    <string name="new_chat_send_to">「%s」に送信</string>
+    <string name="new_chat_send_to">%s に送信</string>
     <string name="text_placeholder">テキストメッセージ</string>
     <string name="conversations_archived">アーカイブ</string>
-    <string name="conversations_spam_blocked">迷惑メールとブロック</string>
+    <string name="conversations_spam_blocked">ブロック済み</string>
     <string name="conversations_back_to_top">一番上へ</string>
-    <string name="conversations_spam_blocked_empty">迷惑メールまたはブロックされた会話はありません</string>
+    <string name="conversations_spam_blocked_empty">ブロックされた会話はありません</string>
     <string name="spam_tab_conversations">会話</string>
     <string name="spam_tab_messages">メッセージ</string>
     <string name="spam_blocked_messages_empty">ブロックされたメッセージはありません</string>
     <string name="spam_message_deleted">メッセージを削除しました</string>
     <string name="conversations_messages">メッセージ</string>
     <string name="conversations_me">自分</string>
+    <string name="owner_avatar_title">プロフィール写真</string>
+    <string name="owner_avatar_body">上部バーのアバターに表示されます。</string>
+    <string name="owner_avatar_add">写真を追加</string>
+    <string name="owner_avatar_remove">写真を削除</string>
     <string name="conversations_allow_sms_access">SMSアクセスを許可</string>
     <string name="conversations_sms_permission">メッセージにはSMSを読み取る権限が必要です。これにより会話がここに表示されます。</string>
 

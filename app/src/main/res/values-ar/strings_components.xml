@@ -7,6 +7,7 @@
     <string name="common_delete">حذف</string>
     <string name="common_open">فتح</string>
     <string name="common_close">إغلاق</string>
+    <string name="common_done">تم</string>
     <string name="common_next">التالي</string>
     <!-- Time formatting -->
     <string name="time_now">الآن</string>

@@ -18,9 +18,11 @@ class ConversationPreviewTest {
     private fun text(
         c: Conversation,
         hideLinks: Boolean = false,
-        scheduled: String? = null
+        scheduled: String? = null,
+        draftsShown: Boolean = true
     ) = ConversationPreview.text(
         c, hideLinks, scheduled, "D: ", "S: ", "You: ",
+        draftsShown = draftsShown,
         redact = { it.replace(Regex("https?://\\S+"), "[link]").trim() }
     )
 
@@ -59,6 +61,19 @@ class ConversationPreviewTest {
         assertEquals(
             "D: go [link]",
             text(convo(draft = "go https://example.com"), hideLinks = true)
+        )
+    }
+
+    @Test
+    fun withDraftsOffTheLastMessageIsShownInstead() {
+        // The Drafts switch used to be read by nothing in the redesigned list,
+        // so a draft kept winning the preview whatever the setting said.
+        assertEquals("hello", text(convo(draft = "half a sentence"), draftsShown = false))
+        assertEquals("D: half a sentence", text(convo(draft = "half a sentence")))
+        assertEquals(
+            "a scheduled message still wins: it is not a draft",
+            "S: trip",
+            text(convo(draft = "half a sentence"), scheduled = "trip", draftsShown = false)
         )
     }
 }

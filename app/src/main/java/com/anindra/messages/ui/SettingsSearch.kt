@@ -184,6 +184,8 @@ object SettingsSearch {
             R.string.swipe_right_title,
             R.string.settings_unread_top_title,
             R.string.settings_delivery_reports_title,
+            R.string.settings_drafts_title,
+            R.string.settings_sim_indicator,
             R.string.settings_pinch_zoom_title,
             R.string.settings_forwarding_title,
             R.string.settings_advanced_emoji_button,
@@ -212,7 +214,6 @@ object SettingsSearch {
             R.string.settings_notif_action_mark_read_title,
             R.string.settings_notif_action_delete_title,
             R.string.settings_bubble_back_closes_title,
-            R.string.settings_reply_nudge_title,
             R.string.settings_suggested_replies_title,
             R.string.settings_notif_manage_channels)
         screen(Route.AUTO_DELETE, R.string.settings_retention_title,

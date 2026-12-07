@@ -48,6 +48,10 @@
     <string name="time_yesterday">昨天</string>
     <string name="link_warning_confirm">打开外部链接前确认</string>
     <string name="notification_channel_desc">新消息通知</string>
+    <string name="notification_channel_mms_download_title">信息下载</string>
+    <string name="notification_channel_mms_download_desc">在下载图片或视频信息时显示</string>
+    <string name="notification_channel_mms_download_failed_title">下载失败</string>
+    <string name="notification_channel_mms_download_failed_desc">无法从运营商下载信息时显示</string>
     <string name="notification_channel_direct_title">直接消息</string>
     <string name="notification_channel_group_title">群组消息</string>
     <string name="notification_channel_unknown_title">未知发件人</string>
@@ -79,11 +83,6 @@
     <string name="suggestion_cant_make_it">我去不了</string>
     <string name="suggestion_hello">你好</string>
     <string name="suggestion_got_it">知道了</string>
-    <string name="notif_nudge_title">等待你的回复</string>
-    <string name="notif_nudge_title_to">回复 %1$s？</string>
-    <string name="notif_nudge_private">有一个会话在等待你的回复</string>
-    <string name="notif_nudge_channel_title">回复提醒</string>
-    <string name="notif_nudge_channel_desc">关于尚未回复消息的提醒</string>
     <string name="notif_scheduled_title">计划消息</string>
     <string name="notif_scheduled_to">发送给 %1$s</string>
     <string name="notif_scheduled_private">等待发送</string>
@@ -102,6 +101,7 @@
     <string name="crash_report_saved">已保存到 Downloads/Messages</string>
     <string name="crash_report_clip_label">Messages 崩溃报告</string>
     <string name="convo_moved_to_trash_count">%1$d 个对话已移至回收站</string>
+    <string name="convo_deleted_count">%1$d 个对话已删除</string>
     <string name="convo_archived_count">%1$d 个对话已封存</string>
     <string name="sheet_multi_select">选择更多</string>
 </resources>

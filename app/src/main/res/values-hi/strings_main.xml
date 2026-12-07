@@ -51,6 +51,10 @@
     <string name="time_yesterday">कल</string>
     <string name="link_warning_confirm">बाहरी लिंक खोलने से पहले पुष्टि करें</string>
     <string name="notification_channel_desc">नए संदेश सूचनाएँ</string>
+    <string name="notification_channel_mms_download_title">संदेश डाउनलोड</string>
+    <string name="notification_channel_mms_download_desc">फ़ोटो या वीडियो संदेश डाउनलोड होने के दौरान दिखता है</string>
+    <string name="notification_channel_mms_download_failed_title">विफल डाउनलोड</string>
+    <string name="notification_channel_mms_download_failed_desc">जब ऑपरेटर से संदेश डाउनलोड न हो सके तब दिखता है</string>
     <string name="notification_channel_direct_title">सीधे संदेश</string>
     <string name="notification_channel_group_title">समूह संदेश</string>
     <string name="notification_channel_unknown_title">अज्ञात प्रेषक</string>
@@ -82,11 +86,6 @@
     <string name="suggestion_cant_make_it">मैं नहीं आ पाऊँगा</string>
     <string name="suggestion_hello">नमस्ते</string>
     <string name="suggestion_got_it">समझ गया</string>
-    <string name="notif_nudge_title">आपके जवाब का इंतज़ार</string>
-    <string name="notif_nudge_title_to">%1$s को जवाब दें?</string>
-    <string name="notif_nudge_private">एक बातचीत आपके जवाब का इंतज़ार कर रही है</string>
-    <string name="notif_nudge_channel_title">जवाब की याद</string>
-    <string name="notif_nudge_channel_desc">उस संदेश की याद जिसे आपने बिना जवाब छोड़ा</string>
     <string name="notif_scheduled_title">शीड्यूल किया गया संदेश</string>
     <string name="notif_scheduled_to">%1$s को</string>
     <string name="notif_scheduled_private">भेजने के लिए प्रतीक्षारत</string>
@@ -106,6 +105,7 @@
     <string name="crash_report_saved">Downloads/Messages में सहेजा गया</string>
     <string name="crash_report_clip_label">Messages क्रैश रिपोर्ट</string>
     <string name="convo_moved_to_trash_count">%1$d संवाद कूड़े में ले जाए गए</string>
+    <string name="convo_deleted_count">%1$d संवाद हटाए गए</string>
     <string name="convo_archived_count">%1$d संवाद संग्रहीत किए गए</string>
     <string name="sheet_multi_select">और चुनें</string>
 </resources>
