@@ -112,6 +112,8 @@ fun InboxSettingsScreen(
     var rightAction by remember(revision) { mutableStateOf(vm.settings.swipeRightAction) }
     var showSwipeActions by remember { mutableStateOf(false) }
     var deliveryReports by remember(revision) { mutableStateOf(vm.settings.deliveryReportsEnabled) }
+    var drafts by remember(revision) { mutableStateOf(vm.settings.draftsEnabled) }
+    var simIndicator by remember(revision) { mutableStateOf(vm.settings.showSimIndicator) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
     var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
@@ -243,6 +245,20 @@ fun InboxSettingsScreen(
                         R.string.settings_blocked_numbers_count, blockedNumbers.size
                     ),
                     onClick = { showBlocked = true }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_drafts_title),
+                    subtitle = stringResource(R.string.settings_drafts_subtitle),
+                    checked = drafts,
+                    onChecked = { drafts = it; vm.settings.draftsEnabled = it }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_sim_indicator),
+                    subtitle = stringResource(R.string.settings_sim_indicator_desc),
+                    checked = simIndicator,
+                    onChecked = { simIndicator = it; vm.settings.showSimIndicator = it }
                 )
                 SettingsRow(
                     position = if (delayed) RowPosition.MIDDLE else RowPosition.LAST,

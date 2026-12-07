@@ -184,6 +184,8 @@ object SettingsSearch {
             R.string.swipe_right_title,
             R.string.settings_unread_top_title,
             R.string.settings_delivery_reports_title,
+            R.string.settings_drafts_title,
+            R.string.settings_sim_indicator,
             R.string.settings_pinch_zoom_title,
             R.string.settings_forwarding_title,
             R.string.settings_advanced_emoji_button,
