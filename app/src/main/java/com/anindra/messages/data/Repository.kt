@@ -1123,7 +1123,7 @@ class Repository(private val context: Context) {
             """SELECT c.id FROM conversations c
                WHERE c.address=? AND c.deleted_at=0
                  ${if (privateOnly) "AND $singleRecipient " else ""}
-               ORDER BY $singleRecipient DESC, c.id ASC
+               ORDER BY $ROW_FOR_ADDRESS_ORDER
                LIMIT 1""",
             arrayOf(target)
         ).use { c -> if (c.moveToFirst()) convoId = c.getLong(0) }
@@ -1607,6 +1607,21 @@ class Repository(private val context: Context) {
     }
 
     /**
+     * How rows that share an address are ranked when one has to be chosen.
+     *
+     * A 1:1 outranks a group started from it, which is what the recipient count
+     * was for. It cannot separate them when the group has only one *other*
+     * member: you and that person is a group of two, and its count is 1 exactly
+     * like a private chat's. Then age used to decide, and the older row is the
+     * group — a text from that one contact was filed into the group and
+     * notified on it (#524 follow-up). A row with no group title wins that tie,
+     * and only then does age decide.
+     */
+    private val ROW_FOR_ADDRESS_ORDER =
+        "(SELECT count(*) FROM conversation_recipients r WHERE r.conversation_id=c.id)=1 DESC, " +
+            "(COALESCE(c.group_title,'')='') DESC, c.id ASC"
+
+    /**
      * The conversation [address] names, or null when there is none.
      *
      * A group started from a 1:1 shares its primary contact's address, so this
@@ -1619,8 +1634,7 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery(
             """SELECT c.id FROM conversations c
                WHERE c.address=? AND c.deleted_at=0
-               ORDER BY (SELECT count(*) FROM conversation_recipients r
-                          WHERE r.conversation_id=c.id)=1 DESC, c.id ASC
+               ORDER BY $ROW_FOR_ADDRESS_ORDER
                LIMIT 1""",
             arrayOf(address)
         ).use { c -> if (c.moveToFirst()) id = c.getLong(0) }

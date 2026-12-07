@@ -105,12 +105,23 @@ class GroupStartsEmptyTest {
         // A new chat and an inbound SMS must both pick the 1:1 over the group
         // that happens to share the contact, or the two threads steal each
         // other's messages.
+        // The ordering now lives in one value both queries use, because the
+        // count alone cannot separate a 1:1 from a group of two (#524).
+        val inbound = repo
+            .substringAfter("private fun conversationIdForAddressBlocking(address: String): Long?")
+            .substringBefore("\n    }")
         assertTrue(
-            "the inbound lookup must prefer the single-recipient thread",
-            Regex(
-                "ORDER BY \\(SELECT count\\(\\*\\) FROM conversation_recipients r\\s*" +
-                    "WHERE r\\.conversation_id=c\\.id\\)=1 DESC, c\\.id ASC"
-            ).containsMatchIn(repo),
+            "the inbound lookup must use the shared address ordering",
+            inbound.contains("ORDER BY \$ROW_FOR_ADDRESS_ORDER"),
+        )
+        val rule = repo.substringAfter("private val ROW_FOR_ADDRESS_ORDER").substringBefore("\n\n")
+        assertTrue(
+            "the single-recipient thread must still come first",
+            rule.contains(")=1 DESC"),
+        )
+        assertTrue(
+            "and the row that is not a group must win the tie the count cannot break",
+            rule.contains("(COALESCE(c.group_title,'')='') DESC"),
         )
         // The new-chat lookup additionally refuses a group outright: ordering
         // groups last is not enough, because LIMIT 1 still takes one when the
