@@ -197,7 +197,18 @@ onBack: () -> Unit,
         members = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
     }
     val recipients = members
-    if (recipients == null) {
+    // Already in Contacts? Then the action opens that person instead of
+    // offering to add them a second time. Asked alongside the participant query,
+    // and the page waits for both: painting the body first meant drawing
+    // "Contact" — the add action — for a saved contact until the answer landed.
+    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
+    var contactsLoaded by remember(address) { mutableStateOf(false) }
+    LaunchedEffect(address) {
+        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
+        contactsLoaded = true
+    }
+
+    if (recipients == null || !contactsLoaded) {
         DetailsLoading(onBack)
         return
     }
@@ -238,15 +249,6 @@ onBack: () -> Unit,
     // typing inserts into the middle of it.
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
-    // Already in Contacts? Then the action opens that person instead of
-    // offering to add them a second time.
-    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
-    var contactsLoaded by remember(address) { mutableStateOf(false) }
-    LaunchedEffect(address) {
-        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
-        contactsLoaded = true
-    }
-
     BackHandler(onBack = onBack)
 
     Scaffold(
@@ -268,7 +270,12 @@ onBack: () -> Unit,
             ) {
                 Box(contentAlignment = Alignment.BottomEnd) {
                     ConversationAvatar(
-                        name = groupTitle,
+                        // The conversation's own name, not the title painted
+                        // below it: for an alphanumeric sender the title is the
+                        // formatted address, which reads as a different string
+                        // and yields an initial ("V" for VK-HDFC-T) where the
+                        // list and the chat header draw the silhouette.
+                        name = name,
                         address = address,
                         groupTitle = if (isGroup) groupTitle else "",
                         size = 96.dp,
@@ -432,8 +439,8 @@ onBack: () -> Unit,
                         // Saved contacts get a plain profile icon and an "Info"
                         // label, matching Google Messages: the person already
                         // exists, so there is nothing to add.
-                        if (contactsLoaded && savedContact != null) {
-                            DetailActionButton(
+                        when {
+                            savedContact != null -> DetailActionButton(
                                 icon = Icons.Rounded.Person,
                                 label = stringResource(R.string.action_info),
                                 onClick = {
@@ -442,8 +449,7 @@ onBack: () -> Unit,
                                     )
                                 }
                             )
-                        } else {
-                            DetailActionButton(
+                            else -> DetailActionButton(
                                 // Same plain profile icon as the saved case: only the
                                 // label says whether this adds or opens the contact.
                                 icon = Icons.Rounded.Person,
