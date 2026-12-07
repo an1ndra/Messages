@@ -2663,15 +2663,18 @@ onOpenAccessibility = { navRoute = "accessibility" },
     /** Debug builds only: `--ei mms_recheck_probe <resultCode>` hands the MMS
      *  downloader a synthetic completion result, so the no-data classification
      *  and the deferred re-check can be asserted on an emulator, which has no
-     *  MMSC to produce a real one. */
+     *  MMSC to produce a real one. `[--ei mms_recheck_probe_row <pdu id>]` aims it
+     *  at a real row, for a late completion after the row was given up on (#613). */
     private fun applyMmsRecheckProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) return
         val code = intent.getIntExtra("mms_recheck_probe", 0)
         if (code == 0) return
+        val row = intent.getIntExtra("mms_recheck_probe_row", 0).toLong()
+            .takeIf { it > 0 } ?: MMS_RECHECK_PROBE_ROW
         com.anindra.messages.sms.MmsDownloader.onComplete(
-            this, "content://mms/$MMS_RECHECK_PROBE_ROW", code, 0, -1
+            this, "content://mms/$row", code, 0, -1
         )
     }
 

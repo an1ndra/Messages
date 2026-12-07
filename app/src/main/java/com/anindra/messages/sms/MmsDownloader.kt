@@ -54,6 +54,11 @@ internal object MmsDownloader {
 
     private val attempts = ConcurrentHashMap<String, Attempt>()
 
+    /** The pending in-process retry per row, so a dismissal can cancel it. */
+    private val retries = ConcurrentHashMap<String, Runnable>()
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
     private fun budget(context: Context) = MmsDownloadBudget.forContext(context)
 
     /**
@@ -173,8 +178,9 @@ internal object MmsDownloader {
         val rows = try {
             MmsProviderReader(context.contentResolver).pendingDownloads()
         } catch (t: Throwable) {
+            // Prune would forget every give-up and retry the message again (#613).
             MmsTrace.w(TAG, "pending MMS query failed: ${t.message}")
-            emptyList()
+            return
         }
         // The count is the first thing to check when nothing arrives: a WAP push
         // that produced no pending row never reached the download path at all.
@@ -355,6 +361,7 @@ internal object MmsDownloader {
         when (outcome) {
             MmsRetry.SUCCEEDED -> {
                 attempts.remove(key)
+                cancelRetry(key)
                 budget.clear(key)
                 if (rowId > 0 && !storeRetrieved(context, rowId, subscriptionId)) {
                     // Success with nothing readable behind it: leave the announcement
@@ -453,8 +460,13 @@ internal object MmsDownloader {
     ) {
         val made = budget.attempts(key)
         attempts.remove(key)
-        budget.fail(key)
+        cancelRetry(key)
         if (rowId > 0) MmsStaging.release(context, MmsStaging.nameFor(rowId))
+        // A late or repeated completion must not re-post what the user dismissed.
+        if (!budget.fail(key)) {
+            MmsTrace.i(TAG, "MMS $key was already reported as failed; not notifying again")
+            return
+        }
         MmsTrace.w(
             TAG,
             "MMS $key will not be fetched again after $made attempt(s): " +
@@ -463,6 +475,23 @@ internal object MmsDownloader {
                 "Tap the \"Couldn't download message\" notification to try again."
         )
         MmsDownloadNotice.fail(context, rowId)
+    }
+
+    /**
+     * The user swiped the failure notice away: stop the automatic loop, cancel
+     * any scheduled retry, and leave the row closed (#613).
+     */
+    fun dismissed(context: Context, rowId: Long) {
+        if (rowId <= 0) return
+        val key = MmsSupport.messageContentUri(rowId)
+        cancelRetry(key)
+        attempts.remove(key)
+        budget(context).fail(key)
+        MmsStaging.release(context, MmsStaging.nameFor(rowId))
+        MmsTrace.i(
+            TAG,
+            "MMS $key: the failure notice was dismissed, so it will not be fetched again"
+        )
     }
 
     private fun pendingRow(context: Context, rowId: Long): MmsSupport.PendingDownload? =
@@ -481,6 +510,7 @@ internal object MmsDownloader {
     fun retryFailed(context: Context, rowId: Long) {
         if (rowId <= 0) return
         val key = MmsSupport.messageContentUri(rowId)
+        cancelRetry(key)
         budget(context).clear(key)
         attempts.remove(key)
         MmsDownloadNotice.finish(context, rowId)
@@ -499,9 +529,18 @@ internal object MmsDownloader {
         delayMs: Long
     ) {
         val app = context.applicationContext
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        val key = MmsSupport.messageContentUri(row.id)
+        val retry = Runnable {
+            retries.remove(key)
             runCatching { request(app, row) }
                 .onFailure { MmsTrace.w(TAG, "scheduled retry failed: ${it.message}") }
-        }, delayMs)
+        }
+        retries.put(key, retry)?.let { handler.removeCallbacks(it) }
+        handler.postDelayed(retry, delayMs)
+    }
+
+    /** Drops the pending in-process retry for [key], if there is one. */
+    private fun cancelRetry(key: String) {
+        retries.remove(key)?.let { handler.removeCallbacks(it) }
     }
 }
