@@ -351,6 +351,9 @@ internal fun ChatBubble(
      */
     albumMessages: List<Message> = emptyList(),
     showTime: Boolean,
+    /** True when the meta belongs inside the bubble: a tap on an older message
+     *  must not change that row's height, or the list re-snaps to the bottom. */
+    revealInBubble: Boolean = false,
     senderName: String? = null,
     onTap: () -> Unit,
     onImageTap: (Message) -> Unit = {},
@@ -468,6 +471,22 @@ internal fun ChatBubble(
         }
     }
 
+    val metaLabel = if (showTime || revealInBubble) {
+        val statusText = if (msg.isMe) {
+            when (MessageDetails.meta(msg.status, deliveryReports)) {
+                MessageDetails.Meta.DELIVERED -> stringResource(R.string.status_delivered)
+                MessageDetails.Meta.SENDING -> stringResource(R.string.message_status_sending)
+                MessageDetails.Meta.KIND ->
+                    com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
+            }
+        } else ""
+        val simLabel = remember(msg.subId, showSimIndicator, simCard) {
+            simMessageSuffix(context, simCard, msg.subId, showSimIndicator)
+        }
+        val time = formatTimeOnly(msg.timestamp, is24HourFormat(context))
+        if (msg.isMe) "$time \u2022 $statusText$simLabel" else "$time$simLabel"
+    } else ""
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -580,6 +599,21 @@ internal fun ChatBubble(
                         )
                     }
                 }
+                if (revealInBubble) {
+                    Text(
+                        text = metaLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 6.dp, bottom = 4.dp)
+                            .background(
+                                cs.surface.copy(alpha = 0.86f),
+                                RoundedCornerShape(6.dp)
+                            )
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
                 if (msg.starred) {
                     StarBadge(
                         modifier = Modifier
@@ -650,26 +684,8 @@ internal fun ChatBubble(
                     )
                 }
             } else if (showTime) {
-                // Google shows the type only on your own messages.
-                val statusText = if (msg.isMe) {
-                    when (MessageDetails.meta(msg.status, deliveryReports)) {
-                        MessageDetails.Meta.DELIVERED -> stringResource(R.string.status_delivered)
-                        MessageDetails.Meta.SENDING -> stringResource(R.string.message_status_sending)
-                        MessageDetails.Meta.KIND ->
-                            com.anindra.messages.data.MmsSupport.outgoingKind(msg.mediaType, msg.transport)
-                    }
-                } else ""
-                val simLabel = remember(msg.subId, showSimIndicator, simCard) {
-                    simMessageSuffix(context, simCard, msg.subId, showSimIndicator)
-                }
-                val time = formatTimeOnly(msg.timestamp, is24HourFormat(context))
-                val label = if (msg.isMe) {
-                    "$time \u2022 $statusText$simLabel"
-                } else {
-                    "$time$simLabel"
-                }
                 Text(
-                    text = label,
+                    text = metaLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = ChatMetaWeight
                     ),
@@ -2288,7 +2304,8 @@ fun ChatScreen(
                         ChatBubble(
                             msg = msg,
                             albumMessages = albumMessages,
-                            showTime = isLastMessage || isRevealed,
+                            showTime = isLastMessage,
+                            revealInBubble = isRevealed && !isLastMessage,
                             // Only a group needs a sender: in a 1:1 chat there is
                             // only one other person and the header names them.
                             senderName = if (isGroupConversation && !msg.isMe) {
