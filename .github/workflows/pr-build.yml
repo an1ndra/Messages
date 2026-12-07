@@ -30,6 +30,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The issue bot validates a marker on the first line of its reply and
+      # stops commenting when it is missing, which is how issues #613-#617 went
+      # unanswered. Its own test is one second and needs no network, so a pull
+      # request that rewrites the reply fails here instead of silently disabling
+      # the bot after merge.
+      - name: Issue bot self-check
+        run: bash .github/issue-bot/test.sh
+
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

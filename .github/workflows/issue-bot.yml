@@ -11,6 +11,16 @@ name: Issue bot
 on:
   issues:
     types: [opened]
+  # The reply's first line is a marker the job below validates. Rewording the
+  # text is normal, and commit 666d2217 dropped that line while doing it, so
+  # every run since issue #613 failed and five issues got no reply. A push that
+  # touches the bot now runs its own test, which puts the red X here instead of
+  # on the next issue.
+  push:
+    branches: [main, Develop]
+    paths:
+      - ".github/issue-bot/**"
+      - ".github/workflows/issue-bot.yml"
   workflow_dispatch:
     inputs:
       issue:
@@ -22,12 +32,31 @@ permissions:
   issues: write
 
 concurrency:
-  group: issue-bot-${{ github.event.issue.number || inputs.issue }}
+  group: issue-bot-${{ github.event.issue.number || inputs.issue || github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # The bot's own test, with no token and no network: a fresh issue gets one
+  # comment, an issue that already carries the marker gets none, and reply.md
+  # starts with the marker the script looks for.
+  self-check:
+    name: Self-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The bot's own test
+        run: bash .github/issue-bot/test.sh
+
   comment:
     name: Post the standard reply
+    needs: self-check
+    # A push only runs the check above; there is no issue to comment on.
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

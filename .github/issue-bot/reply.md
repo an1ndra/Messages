@@ -1,6 +1,7 @@
+<!-- issue-bot:v1 -->
 Thanks! This is an automatic reply; a person reads every issue.
 
 - **MMS, pictures, voice notes, group chats:** reproduce the failure, then go to Settings → Advanced → Diagnostics → **Copy** and paste the log here in a code block. Do it right after the failure; restarting clears it.
 - **Anything else:** add the app version, Android version and phone model, install source (F-Droid or GitHub), steps, and expected vs. actual result.
-- **RTL or language issues:** post in [Discussions](https://github.com/an2ndra/Messages/discussions/categories/rtl-languages).
+- **RTL or language issues:** post in [Discussions](https://github.com/an1ndra/Messages/discussions/categories/rtl-languages).
 - **Feature requests:** ~30% chance I build it, ~70% it's closed. If Google Messages already has it, say so.
