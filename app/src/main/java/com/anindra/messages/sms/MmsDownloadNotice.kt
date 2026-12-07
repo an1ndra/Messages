@@ -81,11 +81,23 @@ internal object MmsDownloadNotice {
                 .putExtra(MmsDownloadReceiver.EXTRA_MMS_ROW, rowId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        // A swipe is the user answering the notice; without this the app never
+        // learns about it and a pending retry puts the notice back (#613).
+        val dismiss = PendingIntent.getBroadcast(
+            context,
+            idFor(rowId),
+            Intent(MmsDownloadReceiver.ACTION_DISMISS)
+                .setPackage(context.packageName)
+                .setComponent(ComponentName(context, MmsDownloadReceiver::class.java))
+                .putExtra(MmsDownloadReceiver.EXTRA_MMS_ROW, rowId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val notification = NotificationCompat.Builder(context, NotificationChannels.MMS_DOWNLOAD_FAILED)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(context.getString(R.string.mms_download_failed_title))
             .setContentText(context.getString(R.string.mms_download_failed_text))
             .setContentIntent(retry)
+            .setDeleteIntent(dismiss)
             .setAutoCancel(true)
             .setSilent(true)
             .setShowWhen(false)
