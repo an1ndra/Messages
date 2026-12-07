@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -650,7 +651,9 @@ internal fun DetailActionButton(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .width(48.dp)
+            .clickable(onClick = onClick)
     ) {
         Box(
             Modifier
@@ -669,7 +672,14 @@ internal fun DetailActionButton(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // A label wider than the icon must not widen the button: the two
+            // actions sit in a centred row, so any width change moves both
+            // icons (Contact vs Info, or a label that arrives late).
+            modifier = Modifier.wrapContentWidth(
+                Alignment.CenterHorizontally,
+                unbounded = true
+            )
         )
     }
 }
