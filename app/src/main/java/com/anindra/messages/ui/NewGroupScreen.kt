@@ -287,26 +287,10 @@ fun NewGroupScreen(
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
                                     else MaterialTheme.colorScheme.startChatListRow,
-                                    shape = when {
-                                        picked -> CircleShape
-                                        filtered.size == 1 -> RoundedCornerShape(14.dp)
-                                        // Google Messages rounds the group's outer
-                                        // corners only: the first card's top, the
-                                        // last card's bottom, and 2dp elsewhere.
-                                        index == 0 -> RoundedCornerShape(
-                                            topStart = 14.dp,
-                                            topEnd = 14.dp,
-                                            bottomStart = 2.dp,
-                                            bottomEnd = 2.dp
-                                        )
-                                        index == filtered.lastIndex -> RoundedCornerShape(
-                                            topStart = 2.dp,
-                                            topEnd = 2.dp,
-                                            bottomStart = 14.dp,
-                                            bottomEnd = 14.dp
-                                        )
-                                        else -> RoundedCornerShape(2.dp)
-                                    }
+                                    // One decision, shared with the new-chat
+                                    // list so the two pickers cannot drift.
+                                    shape = if (picked) CircleShape
+                                    else startChatRowShape(index, filtered.size)
                                 )
                                 .clickable {
                                     if (picked) {
