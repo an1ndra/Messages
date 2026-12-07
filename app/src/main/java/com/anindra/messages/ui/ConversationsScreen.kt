@@ -299,6 +299,7 @@ fun ConversationsScreen(
     val rowSettings = remember(settingsRevision) {
         RowSettings(
             pinnedEnabled = vm.settings.pinnedEnabled,
+            draftsEnabled = vm.settings.draftsEnabled,
             archivingEnabled = vm.settings.archivingEnabled,
             blockingEnabled = vm.settings.blockingEnabled,
             swipeEnabled = leftSwipe || rightSwipe,
@@ -1341,7 +1342,7 @@ internal fun ConversationRow(
     val senderLabel = ContactDetails.listLabel(
         convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
     )
-    val hasDraft = convo.draft.isNotBlank()
+    val hasDraft = settings.draftsEnabled && convo.draft.isNotBlank()
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
     val previewLabel = ConversationPreview.text(
         convo,
@@ -1349,7 +1350,8 @@ internal fun ConversationRow(
         scheduledLabel,
         context.getString(R.string.chat_draft_prefix),
         context.getString(R.string.chat_scheduled_prefix),
-        context.getString(R.string.convo_your_prefix)
+        context.getString(R.string.convo_your_prefix),
+        draftsShown = settings.draftsEnabled
     )
     val a11yLabel = A11y.describe(
         senderLabel,
