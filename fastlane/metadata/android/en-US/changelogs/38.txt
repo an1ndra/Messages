@@ -1,0 +1,8 @@
+New in 1.0.35:
+• Send video, with a 3x2 attachment tray.
+• New conversation and group screens match Google Messages.
+• Restore keeps read state and blocked numbers; newer backups import.
+• The app icon badge follows unread messages.
+• MMS a carrier cannot serve gives up, and a dismissed notice stays gone.
+• Bulk delete reports permanent deletes correctly.
+• Fixes for contact photos, avatars, import counts and start chat.
