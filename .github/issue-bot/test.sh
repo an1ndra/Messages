@@ -85,4 +85,22 @@ else
   echo "FAIL: reply.md does not start with <!-- issue-bot:v1 -->"; fail=1
 fi
 
+# Every link into this repo has to name the owner this checkout came from. A
+# reworded reply shipped one to github.com/an2ndra, which 404s from every comment
+# the bot posts, and nothing caught it. Read from the origin remote, so the check
+# needs no network and no hardcoded account name.
+remote_owner=$(git config --get remote.origin.url \
+  | sed -E 's#.*[:/]([^/]+)/[^/]+(\.git)?$#\1#')
+bad_links=""
+for owner in $(grep -oE 'github\.com/[A-Za-z0-9_.-]+/Messages' "$reply" \
+  | sed 's#github\.com/##;s#/Messages##' | sort -u); do
+  [ "$owner" = "$remote_owner" ] || bad_links="$bad_links $owner"
+done
+if [ -z "$bad_links" ]; then
+  echo "PASS: every repo link names this repository's owner ($remote_owner)"
+else
+  echo "FAIL: reply.md links to a different owner:$bad_links (expected $remote_owner)"
+  fail=1
+fi
+
 exit "$fail"
