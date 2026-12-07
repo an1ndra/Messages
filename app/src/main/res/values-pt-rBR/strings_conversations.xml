@@ -25,9 +25,9 @@
     <string name="new_chat_send_to">Enviar para %s</string>
     <string name="text_placeholder">Mensagem de texto</string>
     <string name="conversations_archived">Arquivadas</string>
-    <string name="conversations_spam_blocked">Spam e bloqueadas</string>
+    <string name="conversations_spam_blocked">Bloqueadas</string>
     <string name="conversations_back_to_top">Voltar ao topo</string>
-    <string name="conversations_spam_blocked_empty">Nenhuma conversa de spam ou bloqueada</string>
+    <string name="conversations_spam_blocked_empty">Nenhuma conversa bloqueada</string>
     <string name="spam_tab_conversations">Conversas</string>
     <string name="spam_tab_messages">Mensagens</string>
     <string name="spam_blocked_messages_empty">Nenhuma mensagem bloqueada</string>
