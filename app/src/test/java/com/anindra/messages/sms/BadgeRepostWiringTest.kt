@@ -68,8 +68,11 @@ class BadgeRepostWiringTest {
             Regex("""if \(!silentRepost && !channelMuted && shouldWake\(""").containsMatchIn(sms)
         )
         assertTrue(
-            "the re-post feeds from the unread summaries, silently",
-            Regex("""show\(context, row\.address, row\.snippet, silentRepost = true\)""").containsMatchIn(sms)
+            "the re-post feeds from the unread summaries, silently, on the row's own conversation",
+            Regex(
+                """show\(\s*context, row\.address, row\.snippet, silentRepost = true,\s*""" +
+                    """conversationId = row\.conversationId\s*\)"""
+            ).containsMatchIn(sms)
         )
     }
 

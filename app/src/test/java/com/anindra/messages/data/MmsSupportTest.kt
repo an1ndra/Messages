@@ -543,4 +543,32 @@ class MmsSupportTest {
         assertTrue(MmsSupport.isVCard("text/x-vcard"))
         assertFalse(MmsSupport.isVCard("text/plain"))
     }
+
+    @Test
+    fun theImportSummaryCountsInsteadOfNamingTheMessages() {
+        // The line used to interpolate the list itself, so every report where an
+        // import brought new messages carried sender numbers and message text.
+        // #613's reporter pasted one, and #525's report shows another.
+        val line = MmsSupport.importSummary(offered = 2, imported = 2, complete = 31)
+        assertEquals("MMS import done: 2 offered, 2 imported, 31 complete", line)
+        assertFalse(line.contains("InboundMms"))
+        assertFalse("no address may appear", line.contains("+1"))
+    }
+
+    @Test
+    fun theImportLineGoesThroughThatSummary() {
+        val repo = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .map { java.io.File(it, "app/src/main/java/com/anindra/messages/data/Repository.kt") }
+            .firstOrNull { it.isFile }
+            ?.readText()
+            ?: error("Repository.kt not found")
+        assertTrue(
+            "the import summary is not used, so the line can drift back to printing the list",
+            repo.contains("MmsSupport.importSummary(offered, imported.size, linked)")
+        )
+        assertFalse(
+            "an unbraced interpolation of the list prints it whole",
+            Regex("[$]imported[.]").containsMatchIn(repo)
+        )
+    }
 }

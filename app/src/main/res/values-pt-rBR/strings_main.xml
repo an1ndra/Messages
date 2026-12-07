@@ -51,6 +51,10 @@
     <string name="time_yesterday">Ontem</string>
     <string name="link_warning_confirm">Confirmar antes de abrir links externos</string>
     <string name="notification_channel_desc">Notificações de mensagens novas</string>
+    <string name="notification_channel_mms_download_title">Downloads de mensagens</string>
+    <string name="notification_channel_mms_download_desc">Mostrado enquanto uma mensagem com foto ou vídeo é baixada</string>
+    <string name="notification_channel_mms_download_failed_title">Falhas de download</string>
+    <string name="notification_channel_mms_download_failed_desc">Mostrado quando não foi possível baixar uma mensagem da operadora</string>
     <string name="notification_channel_direct_title">Mensagens diretas</string>
     <string name="notification_channel_group_title">Mensagens de grupo</string>
     <string name="notification_channel_unknown_title">Remetentes desconhecidos</string>
@@ -82,11 +86,6 @@
     <string name="suggestion_cant_make_it">Não vou conseguir</string>
     <string name="suggestion_hello">Oi</string>
     <string name="suggestion_got_it">Entendi</string>
-    <string name="notif_nudge_title">Aguardando sua resposta</string>
-    <string name="notif_nudge_title_to">Responder para %1$s?</string>
-    <string name="notif_nudge_private">Uma conversa aguarda sua resposta</string>
-    <string name="notif_nudge_channel_title">Lembretes de resposta</string>
-    <string name="notif_nudge_channel_desc">Lembretes sobre uma mensagem sem resposta</string>
     <string name="notif_scheduled_title">Mensagem agendada</string>
     <string name="notif_scheduled_to">Para %1$s</string>
     <string name="notif_scheduled_private">Aguardando envio</string>
@@ -106,6 +105,7 @@
     <string name="crash_report_saved">Salvo em Downloads/Messages</string>
     <string name="crash_report_clip_label">Relatório de falha do Messages</string>
     <string name="convo_moved_to_trash_count">%1$d conversas movidas para a lixeira</string>
+    <string name="convo_deleted_count">%1$d conversas excluídas</string>
     <string name="convo_archived_count">%1$d conversas arquivadas</string>
     <string name="sheet_multi_select">Selecionar mais</string>
 </resources>

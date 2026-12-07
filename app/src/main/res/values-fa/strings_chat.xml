@@ -17,13 +17,22 @@
     <string name="chat_select_date">انتخاب تاریخ</string>
     <string name="chat_select_time">انتخاب زمان</string>
     <string name="chat_media_location">موقعیت</string>
-    <string name="location_use_mine">از موقعیت من استفاده کن</string>
-    <string name="location_hint">پیوند موقعیت را بچسبان یا یک مکان بنویس</string>
+    <string name="location_reload">دریافت موقعیت تازه</string>
+    <string name="location_locating">در حال یافتن موقعیت…</string>
+    <string name="location_waiting">در انتظار نشانه دقیق</string>
+    <string name="location_accuracy">دقت تا %1$s</string>
+    <string name="location_imprecise">هنوز دقیق نیست</string>
+    <string name="attach_wrong_image">این فایل تصویر نیست</string>
+    <string name="attach_wrong_video">این فایل ویدیو نیست</string>
+    <string name="attach_wrong_audio">این فایل فایل صوتی نیست</string>
     <string name="mms_download_title">در حال دانلود پیام</string>
     <string name="mms_download_text">اپراتور آن را دریافت می‌کند</string>
+    <string name="mms_download_failed_title">پیام دانلود نشد</string>
+    <string name="mms_download_failed_text">اپراتور شما خطایی گزارش کرد. برای تلاش دوباره ضربه بزنید.</string>
     <string name="chat_media_contact">مخاطب</string>
     <string name="chat_media_audio">صدا</string>
     <string name="chat_media_camera">دوربین</string>
+    <string name="chat_media_video">ویدیو</string>
     <string name="chat_media_gallery">گالری</string>
     <string name="chat_location_title">اشتراک‌گذاری مکان شما</string>
     <string name="chat_location_body">پیوند Google Maps از مکان فعلی شما به این گفتگو فرستاده می‌شود.</string>
@@ -49,8 +58,8 @@
 
     <string name="chat_voice_saved">پیام صوتی در Music/Messages ذخیره شد</string>
     <string name="chat_voice_save_failed">ذخیره پیام صوتی ممکن نشد</string>
-    <string name="chat_save_contact">ذخیره مخاطب</string>
-    <string name="chat_add_to_contacts">افزودن به مخاطبین</string>
+    <string name="chat_save_contact">ذخیره</string>
+    <string name="chat_add_to_contacts">افزودن</string>
     <string name="chat_contact_saved">مخاطب در Downloads/Messages ذخیره شد</string>
     <string name="chat_contact_save_failed">ذخیره مخاطب ممکن نشد</string>
     <string name="chat_mms_disabled">MMS خاموش است — عکس و پیام صوتی ارسال نمی‌شود</string>

@@ -37,16 +37,20 @@
     <string name="settings_pin_error_mismatch">Les PIN ne correspondent pas</string>
     <string name="convo_moved_to_trash">Conversation déplacée dans la corbeille</string>
     <string name="convo_archived">Conversation archivée</string>
-    <string name="archive_inbound_choice_title">Nouveaux messages dans les discussions archivées</string>
-    <string name="archive_inbound_choice_body">Un nouveau message ramène normalement une discussion archivée dans la boîte de réception. Choisissez ce qui doit se passer désormais. Ce choix est mémorisé.</string>
-    <string name="archive_inbound_choice_inbox">Ramener dans la boîte de réception</string>
-    <string name="archive_inbound_choice_archive">Garder archivée</string>
+    <string name="archive_inbound_choice_title">Nouveaux messages dans les conversations archivées</string>
+    <string name="archive_inbound_choice_body">Un nouveau message renvoie normalement une discussion archivée à la boîte de réception. Choisissez ce qui devrait se passer à partir de maintenant. Ce choix est mémorisé.</string>
+    <string name="archive_inbound_choice_inbox">Déplacer vers la boîte de réception</string>
+    <string name="archive_inbound_choice_archive">Garder archivé</string>
     <string name="action_undo">Annuler</string>
     <string name="lock_error_no_screen_lock">Le verrouillage de l\'application ne peut pas être utilisé car cet appareil n\'a pas de verrouillage d\'écran (empreinte digitale, visage ou PIN) pour vérifier votre identité.</string>
     <string name="sim_default">Par défaut</string>
     <string name="time_yesterday">Hier</string>
     <string name="link_warning_confirm">Confirmer avant d\'ouvrir les liens externes</string>
     <string name="notification_channel_desc">Notifications de nouveaux messages</string>
+    <string name="notification_channel_mms_download_title">Téléchargements de messages</string>
+    <string name="notification_channel_mms_download_desc">Affiché pendant le téléchargement d\'un message photo ou vidéo</string>
+    <string name="notification_channel_mms_download_failed_title">Échecs de téléchargement</string>
+    <string name="notification_channel_mms_download_failed_desc">Affiché lorsqu\'un message n\'a pas pu être téléchargé depuis l\'opérateur</string>
     <string name="notification_channel_direct_title">Messages directs</string>
     <string name="notification_channel_group_title">Messages de groupe</string>
     <string name="notification_channel_unknown_title">Expéditeurs inconnus</string>
@@ -78,11 +82,6 @@
     <string name="suggestion_cant_make_it">Je ne pourrai pas venir</string>
     <string name="suggestion_hello">Salut</string>
     <string name="suggestion_got_it">Compris</string>
-    <string name="notif_nudge_title">En attente de votre réponse</string>
-    <string name="notif_nudge_title_to">Répondre à %1$s ?</string>
-    <string name="notif_nudge_private">Une conversation attend votre réponse</string>
-    <string name="notif_nudge_channel_title">Notifications de rappel</string>
-    <string name="notif_nudge_channel_desc">Rappels concernant un message auquel vous n\'avez pas encore répondu</string>
     <!-- Scheduled messages (#475) -->
     <string name="notif_scheduled_title">Messages planifiés</string>
     <string name="notif_scheduled_to">À %1$s</string>
@@ -102,6 +101,7 @@
     <string name="crash_report_saved">Enregistré dans Downloads/Messages</string>
     <string name="crash_report_clip_label">Rapport d\'incident de Messages</string>
     <string name="convo_moved_to_trash_count">%1$d conversations déplacées dans la corbeille</string>
+    <string name="convo_deleted_count">%1$d conversations supprimées</string>
     <string name="convo_archived_count">%1$d conversations archivées</string>
     <string name="sheet_multi_select">Sélectionner plus</string>
 </resources>

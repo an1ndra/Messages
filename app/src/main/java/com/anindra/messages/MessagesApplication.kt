@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.content.Intent
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import com.anindra.messages.data.BackupHealth
 import com.anindra.messages.data.LockSession
 import com.anindra.messages.data.PhoneNumberUtils
@@ -13,11 +17,34 @@ import com.anindra.messages.data.RetentionPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
-class MessagesApplication : Application() {
+class MessagesApplication : Application(), SingletonImageLoader.Factory {
     lateinit var repository: Repository
         private set
+
+    /**
+     * One image loader for the whole app, with a disk cache and the
+     * provider-backed fetchers in [com.anindra.messages.data.MessageImageFetcher].
+     * Coil's default loader caches only network responses on disk, so contact
+     * photos and `content://mms/part/<id>` were re-read from their providers on
+     * every cold start and every memory-cache eviction.
+     */
+    override fun newImageLoader(context: android.content.Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(com.anindra.messages.data.MessageImageFetcher) }
+            .memoryCache {
+                MemoryCache.Builder().maxSizePercent(context, 0.25).build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(java.io.File(context.cacheDir, "image_cache").toOkioPath())
+                    .maxSizePercent(0.02)
+                    .build()
+            }
+            .build()
 
     /** Whether this build can open the database on the phone. */
     var database: com.anindra.messages.data.DatabaseCompatibility.State =
@@ -94,7 +121,9 @@ class MessagesApplication : Application() {
                 spamDays = s.retentionSpamDays
             )
             // skip until SMS access is granted; MainActivity re-imports then
-            if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            val syncing =
+                checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+            if (syncing) {
                 repository.syncFromSystem()
                 // Watch for changes made by other apps -- a wipe in SMS Import /
                 // Export has to be noticed without waiting for a restart.
@@ -103,6 +132,17 @@ class MessagesApplication : Application() {
                 // name until a resume clears the refresh gate (#317).
                 repository.observeContactChanges()
             }
+            // The badge is the sum of the app's live notifications, so unread
+            // threads with no card (a restore, or a shade the OS emptied) count
+            // for nothing. Post the missing ones on every cold start — a card
+            // the user dismissed stays gone (BadgePolicy.shouldRepost).
+            if (syncing && !repository.initialSyncDone.value) {
+                // A first run's provider import is asynchronous and finishes in
+                // its own finally, so wait for the threads it just found.
+                repository.initialSyncDone.first { it }
+            }
+            com.anindra.messages.sms.NotificationHelper
+                .repostUnread(this@MessagesApplication, onlyMissing = true)
             // The three category channels exist from the first launch, so the
             // app's notification settings are never empty on a fresh install.
             // No per-chat channel is created here — those are opt-in.
@@ -113,14 +153,17 @@ class MessagesApplication : Application() {
             // import the names may have changed — and drops those of chats that
             // are gone.
             com.anindra.messages.sms.NotificationHelper.syncNotificationChannels(this@MessagesApplication)
-            // The nudge's schedule has to follow its switch, and an app start is
-            // also the moment a nudge that became due while the app was closed
-            // gets posted (#484).
-            com.anindra.messages.data.ReplyNudgeScheduler.apply(
-                this@MessagesApplication, s.replyNudgeEnabled
-            )
-            if (s.replyNudgeEnabled) {
-                com.anindra.messages.data.ReplyNudgeScheduler.checkNow(this@MessagesApplication)
+            // Reply nudges were removed. An install that had them keeps the
+            // queued work, its card and its channel otherwise, and the worker
+            // class no longer exists to run it.
+            androidx.work.WorkManager.getInstance(this@MessagesApplication).apply {
+                cancelUniqueWork("messages-reply-nudge")
+                cancelUniqueWork("messages-reply-nudge-check")
+            }
+            getSystemService(android.app.NotificationManager::class.java)?.let { nm ->
+                nm.activeNotifications.filter { it.tag == "nudge" }
+                    .forEach { nm.cancel(it.tag, it.id) }
+                nm.deleteNotificationChannel("messages_nudge")
             }
             // A queued message's countdown card outlives neither a restart of
             // the app nor a killed shade entry, so the pending rows are

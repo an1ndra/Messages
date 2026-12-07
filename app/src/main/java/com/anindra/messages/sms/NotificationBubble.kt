@@ -44,9 +44,20 @@ object NotificationBubble {
      * shortcut is what lets a post tell an edited contact (new picture or
      * name) from the one the platform already holds (#441); the signature is
      * the drawn picture's fingerprint, so two different photos never collide.
+     *
+     * The picture marker stays readable (a report should still say whether a
+     * bubble drew a photo or a monogram); the name becomes a digest, because a
+     * chat with no saved contact is named by the sender's number and that name
+     * used to appear in the Diagnostics report users paste into public issues.
      */
     internal fun shortcutSignature(name: String, source: String, pixels: Int): String =
-        "$name|$source|${Integer.toHexString(pixels)}"
+        "$source:${fingerprint("$name|$pixels")}"
+
+    private fun fingerprint(value: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
 
     private fun publishedShortcuts(context: Context): List<ShortcutInfoCompat> =
         ShortcutManagerCompat.getShortcuts(
@@ -66,7 +77,25 @@ object NotificationBubble {
     internal fun publishedShortcutIcons(context: Context): List<String> =
         publishedShortcuts(context)
             .sortedBy { it.id }
-            .map { "${it.id} ${it.extras?.getString(EXTRA_SIGNATURE) ?: "unpublished"}" }
+            .map { shortcutLine(it.id, it.extras?.getString(EXTRA_SIGNATURE)) }
+
+    /**
+     * One Diagnostics line for a published shortcut: its id and a fingerprint of
+     * the signature it carries.
+     *
+     * The fingerprint is taken here, not just when the shortcut is published,
+     * because an install upgraded from a build that stored the name in the clear
+     * still holds that old value until the chat is next posted — and that value
+     * is what a report would print while the user is still on the broken build's
+     * shortcuts. Never print the stored text itself.
+     */
+    internal fun shortcutLine(id: String, storedSignature: String?): String {
+        val stored = storedSignature?.takeIf { it.isNotBlank() } ?: return "$id unpublished"
+        return "$id ${if (SAFE_SIGNATURE.matches(stored)) stored else fingerprint(stored)}"
+    }
+
+    /** What a signature looks like once it holds no name: the picture, then a digest. */
+    private val SAFE_SIGNATURE = Regex("(AVATAR|PHOTO):[0-9a-f]{16}")
 
     /**
      * Publishes or refreshes the conversation's shortcut. Returns whether the

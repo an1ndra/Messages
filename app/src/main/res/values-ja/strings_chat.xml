@@ -17,13 +17,22 @@
     <string name="chat_select_date">日付を選択</string>
     <string name="chat_select_time">時間を選択</string>
     <string name="chat_media_location">位置情報</string>
-    <string name="location_use_mine">現在地を使う</string>
-    <string name="location_hint">位置情報のリンクを貼るか場所を入力</string>
+    <string name="location_reload">位置を再取得</string>
+    <string name="location_locating">位置を取得しています…</string>
+    <string name="location_waiting">精度の高い信号を待っています</string>
+    <string name="location_accuracy">精度 %1$s</string>
+    <string name="location_imprecise">まだあまり正確ではありません</string>
+    <string name="attach_wrong_image">このファイルは画像ではありません</string>
+    <string name="attach_wrong_video">このファイルは動画ではありません</string>
+    <string name="attach_wrong_audio">このファイルは音声ファイルではありません</string>
     <string name="mms_download_title">メッセージをダウンロード中</string>
     <string name="mms_download_text">通信事業者が取得しています</string>
+    <string name="mms_download_failed_title">メッセージをダウンロードできませんでした</string>
+    <string name="mms_download_failed_text">通信事業者がエラーを報告しました。タップして再試行します。</string>
     <string name="chat_media_contact">連絡先</string>
     <string name="chat_media_audio">音声</string>
     <string name="chat_media_camera">カメラ</string>
+    <string name="chat_media_video">動画</string>
     <string name="chat_media_gallery">ギャラリー</string>
     <string name="chat_location_title">位置情報を共有</string>
     <string name="chat_location_body">現在地への Google マップのリンクがこのチャットに送信されます。</string>
@@ -49,8 +58,8 @@
 
     <string name="chat_voice_saved">ボイスメッセージを Music/Messages に保存しました</string>
     <string name="chat_voice_save_failed">ボイスメッセージを保存できませんでした</string>
-    <string name="chat_save_contact">連絡先を保存</string>
-    <string name="chat_add_to_contacts">連絡先に追加</string>
+    <string name="chat_save_contact">保存</string>
+    <string name="chat_add_to_contacts">追加</string>
     <string name="chat_contact_saved">連絡先を Downloads/Messages に保存しました</string>
     <string name="chat_contact_save_failed">連絡先を保存できませんでした</string>
     <string name="chat_mms_disabled">MMS はオフです — 写真や音声メッセージは送信できません</string>

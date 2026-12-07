@@ -47,6 +47,10 @@
     <string name="time_yesterday">Gestern</string>
     <string name="link_warning_confirm">Bestätigen vor dem Öffnen externer Links</string>
     <string name="notification_channel_desc">Benachrichtigungen für neue Nachrichten</string>
+    <string name="notification_channel_mms_download_title">Nachrichten-Downloads</string>
+    <string name="notification_channel_mms_download_desc">Wird angezeigt, während eine Bild- oder Videonachricht heruntergeladen wird</string>
+    <string name="notification_channel_mms_download_failed_title">Fehlgeschlagene Downloads</string>
+    <string name="notification_channel_mms_download_failed_desc">Wird angezeigt, wenn eine Nachricht nicht vom Anbieter heruntergeladen werden konnte</string>
     <string name="notification_channel_direct_title">Direktnachrichten</string>
     <string name="notification_channel_group_title">Gruppennachrichten</string>
     <string name="notification_channel_unknown_title">Unbekannte Absender</string>
@@ -78,11 +82,6 @@
     <string name="suggestion_cant_make_it">Schaffe es nicht</string>
     <string name="suggestion_hello">Hallo</string>
     <string name="suggestion_got_it">Verstanden</string>
-    <string name="notif_nudge_title">Warte auf deine Antwort</string>
-    <string name="notif_nudge_title_to">%1$s antworten?</string>
-    <string name="notif_nudge_private">Eine Konversation wartet auf Ihre Antwort</string>
-    <string name="notif_nudge_channel_title">Antwortstupps</string>
-    <string name="notif_nudge_channel_desc">Erinnerungen an eine unbeantwortete Nachricht</string>
     <!-- Scheduled messages (#475) -->
     <string name="notif_scheduled_title">Geplante Nachricht</string>
     <string name="notif_scheduled_to">An %1$s</string>
@@ -102,6 +101,7 @@
     <string name="crash_report_saved">In Downloads/Messages gespeichert</string>
     <string name="crash_report_clip_label">Absturzbericht von Messages</string>
     <string name="convo_moved_to_trash_count">%1$d Unterhaltungen in den Papierkorb verschoben</string>
+    <string name="convo_deleted_count">%1$d Unterhaltungen gelöscht</string>
     <string name="convo_archived_count">%1$d Unterhaltungen archiviert</string>
     <string name="sheet_multi_select">Mehr auswählen</string>
 </resources>

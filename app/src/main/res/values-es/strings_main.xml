@@ -51,6 +51,10 @@
     <string name="time_yesterday">Ayer</string>
     <string name="link_warning_confirm">Confirmar antes de abrir enlaces externos</string>
     <string name="notification_channel_desc">Notificaciones de mensajes nuevos</string>
+    <string name="notification_channel_mms_download_title">Descargas de mensajes</string>
+    <string name="notification_channel_mms_download_desc">Se muestra mientras se descarga un mensaje con foto o vídeo</string>
+    <string name="notification_channel_mms_download_failed_title">Descargas fallidas</string>
+    <string name="notification_channel_mms_download_failed_desc">Se muestra cuando no se pudo descargar un mensaje del operador</string>
     <string name="notification_channel_direct_title">Mensajes directos</string>
     <string name="notification_channel_group_title">Mensajes de grupo</string>
     <string name="notification_channel_unknown_title">Remitentes desconocidos</string>
@@ -82,11 +86,6 @@
     <string name="suggestion_cant_make_it">No puedo ir</string>
     <string name="suggestion_hello">Hola</string>
     <string name="suggestion_got_it">Entendido</string>
-    <string name="notif_nudge_title">Esperando tu respuesta</string>
-    <string name="notif_nudge_title_to">¿Responder a %1$s?</string>
-    <string name="notif_nudge_private">Una conversación espera tu respuesta</string>
-    <string name="notif_nudge_channel_title">Recordatorios de respuesta</string>
-    <string name="notif_nudge_channel_desc">Recordatorios de un mensaje que dejaste sin respuesta</string>
     <string name="notif_scheduled_title">Mensaje programado</string>
     <string name="notif_scheduled_to">Para %1$s</string>
     <string name="notif_scheduled_private">En espera de envío</string>
@@ -106,6 +105,7 @@
     <string name="crash_report_saved">Guardado en Downloads/Messages</string>
     <string name="crash_report_clip_label">Informe de errores de Messages</string>
     <string name="convo_moved_to_trash_count">%1$d conversaciones movidas a la papelera</string>
+    <string name="convo_deleted_count">%1$d conversaciones eliminadas</string>
     <string name="convo_archived_count">%1$d conversaciones archivadas</string>
     <string name="sheet_multi_select">Seleccionar más</string>
 </resources>

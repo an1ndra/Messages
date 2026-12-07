@@ -94,6 +94,8 @@ import com.anindra.messages.ui.SettingsJump
 import com.anindra.messages.ui.InboxCategoryRulesScreen
 import com.anindra.messages.ui.ScheduledMessagesScreen
 import com.anindra.messages.ui.NewChatScreen
+import com.anindra.messages.ui.GroupNameScreen
+import com.anindra.messages.ui.NewGroupScreen
 import com.anindra.messages.ui.AboutScreen
 import com.anindra.messages.ui.SettingsScreen
 import com.anindra.messages.ui.AdvancedSettingsScreen
@@ -217,6 +219,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         contactsObserver = observer
     }
+
+    /** Reads Contacts again after the permission dialog answers. */
+    fun reloadContacts() = loadContacts()
 
     private fun loadContacts() {
         val ctx = getApplication<Application>()
@@ -441,6 +446,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun conversationById(id: Long): Flow<Conversation?> =
         repo.conversationByIdFlow(id)
 
+    /** The already-read copy of a conversation, for a header's first frame. */
+    fun cachedConversation(id: Long): Conversation? = repo.cachedConversation(id)
+
     fun markRead(id: Long) = scope.launch { repo.markReadSuspend(id) }
 
     fun setViewedConversation(id: Long) { repo.viewedConversationId = id }
@@ -628,6 +636,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Contacts name for an address, or null when it is not in Contacts. */
     fun contactNameFor(address: String): String? = repo.contactNameFor(address)
+
+    /** Fills the avatar cache for the list in one Contacts pass. */
+    fun refreshContactPhotos(addresses: List<String>) = repo.refreshContactPhotos(addresses)
 
     /** A group's own name, or blank for a 1:1 conversation. */
     fun conversationGroupTitle(conversationId: Long): String =
@@ -962,6 +973,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * thread, so the private history between the two stays put. [onReady]
      * receives the group's conversation id.
      */
+    /** New group: create the thread from the picked people and open it. */
+    fun createGroup(addresses: List<String>, onReady: (Long) -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            val id = repo.createGroup(addresses)
+            withContext(Dispatchers.Main) { if (id > 0) onReady(id) }
+        }
+    }
+
     fun finishAddPeople(conversationId: Long, addresses: List<String>, onReady: (Long) -> Unit) {
         scope.launch(Dispatchers.IO) {
             val id = if (repo.isGroup(conversationId)) {
@@ -1069,6 +1088,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A restore can bring back hundreds of unread threads that never had a
+     *  card here, and the replace modes swap the whole database, so the shade
+     *  still holds ids from the old one. Rebuild the badge from the database:
+     *  cancel the stale cards, then post one per unread conversation. */
+    private fun syncBadgeAfterImport(replaced: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            if (replaced) NotificationHelper.cancelAll(app)
+            NotificationHelper.repostUnread(app, onlyMissing = true)
+        }
+    }
+
     fun importDatabase(
         uri: Uri,
         pin: String?,
@@ -1089,6 +1120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
@@ -1118,6 +1150,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+            if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
+            }
             onResult(result)
         }
     }
@@ -1140,6 +1175,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
@@ -1495,6 +1531,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             providerId = probe?.id ?: 0L,
             scanned = probe?.scanned ?: 20,
             parts = probe?.parts.orEmpty().map { "seq=${it.seq} ${it.mime}" },
+            downloads = runCatching {
+                com.anindra.messages.sms.MmsDownloader.describePending(app)
+            }.getOrElse {
+                listOf("The pending downloads could not be read: ${it.message}")
+            },
             groups = if (groups.chats == 0) "0 group chat(s)" else
                 "${groups.chats} group chat(s), newest thread #${groups.thread} " +
                 "with ${groups.members} member(s)" +
@@ -1543,6 +1584,19 @@ open class MainActivity : FragmentActivity() {
                 val repo = (application as MessagesApplication).repository
                 if (repo.needsInitialImport) repo.requeryFromSystem()
             }
+            // The contacts role is asked for on the screen that needs it, after
+            // the ViewModel's first read; without this the new-chat pickers stay
+            // empty until a contacts change or a restart (#405 follow-up).
+            if (grants[Manifest.permission.READ_CONTACTS] == true) {
+                // The list resolves avatars before this screen asks for the
+                // address book; a lookup that failed without the permission is
+                // not cached any more, but the successful reads before the
+                // grant still stored "no photo" for every row. Drop them so the
+                // grant is visible without a restart.
+                (application as com.anindra.messages.MessagesApplication)
+                    .repository.invalidateContactNames()
+                androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java].reloadContacts()
+            }
             if (Build.VERSION.SDK_INT >= 33 &&
                 grants[Manifest.permission.POST_NOTIFICATIONS] == false
             ) {
@@ -1562,6 +1616,10 @@ open class MainActivity : FragmentActivity() {
         }
 
     private var navRoute by androidx.compose.runtime.mutableStateOf("list")
+    // A group created from the New group picker waits on the naming screen
+    // before the chat opens.
+    /** The people picked in the group picker, carried into the naming step. */
+    private var namingAddresses by androidx.compose.runtime.mutableStateOf(listOf<String>())
     private var pendingOpenAddress by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var pendingOpenConversationId by androidx.compose.runtime.mutableStateOf<Long?>(null)
     private var pendingShareBody by androidx.compose.runtime.mutableStateOf("")
@@ -1610,6 +1668,8 @@ open class MainActivity : FragmentActivity() {
         applyBackupProbe(intent)
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
+        applyMmsDownloadProbe(intent)
+        applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
         applyImeProbe(intent)
         enableEdgeToEdge()
@@ -2048,6 +2108,8 @@ open class MainActivity : FragmentActivity() {
                         "trash" -> navRoute = "settings"
                         "inbox" -> navRoute = "settings"
                         "inbox-rules" -> navRoute = "inbox"
+                        "new-group" -> navRoute = "new"
+                        "group-name" -> navRoute = "new-group"
                         "notif-settings" -> navRoute = "advanced"
                         "auto-delete" -> navRoute = "advanced"
                         "links" -> navRoute = "advanced"
@@ -2061,6 +2123,8 @@ open class MainActivity : FragmentActivity() {
 
                 val routeDepth = mapOf("list" to 0, "opening" to 0, "chat" to 1, "details" to 2, "new" to 1, "settings" to 1, "trash" to 2, "spam" to 2, "inbox" to 2, "inbox-rules" to 3,
                         "advanced" to 2, "about" to 2, "accessibility" to 3,
+                        "new-group" to 2,
+                        "group-name" to 2,
                         "notif-settings" to 3, "auto-delete" to 3, "links" to 3,
                         "transfer-log" to 3,
                         "add-people" to 3, "mms-check" to 3, "scheduled" to 2)
@@ -2187,7 +2251,37 @@ open class MainActivity : FragmentActivity() {
                                                 chatSearchQuery = null
                                                 navRoute = "chat"
                                             }
+                                        },
+                                        onNewGroup = { navRoute = "new-group" }
+                                    )
+                                    "new-group" -> NewGroupScreen(
+                                        vm = vm,
+                                        initialChosen = namingAddresses,
+                                        onBack = {
+                                            namingAddresses = emptyList()
+                                            navRoute = "new"
+                                        },
+                                        onCreate = { addresses ->
+                                            // Next only remembers the people: the
+                                            // thread is created when the name step
+                                            // is finished, so Back can return to
+                                            // the picker with the chips still set.
+                                            namingAddresses = addresses
+                                            navRoute = "group-name"
                                         }
+                                    )
+                                    "group-name" -> GroupNameScreen(
+                                        addresses = namingAddresses,
+                                        onDone = { name ->
+                                            vm.createGroup(namingAddresses) { id ->
+                                                if (name.isNotBlank()) vm.setGroupTitle(id, name)
+                                                namingAddresses = emptyList()
+                                                chatId = id
+                                                chatSearchQuery = null
+                                                navRoute = "chat"
+                                            }
+                                        },
+                                        onBack = { navRoute = "new-group" }
                                     )
                                     "settings" -> if (useNewUi) SettingsScreen(
                                         vm = vm,
@@ -2549,7 +2643,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { android.net.Uri.parse(it) }
-        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size} to=$to")
+        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size} to=set")
         pendingOpenAddress = to
     }
 
@@ -2569,21 +2663,48 @@ onOpenAccessibility = { navRoute = "accessibility" },
     /** Debug builds only: `--ei mms_recheck_probe <resultCode>` hands the MMS
      *  downloader a synthetic completion result, so the no-data classification
      *  and the deferred re-check can be asserted on an emulator, which has no
-     *  MMSC to produce a real one. */
+     *  MMSC to produce a real one. `[--ei mms_recheck_probe_row <pdu id>]` aims it
+     *  at a real row, for a late completion after the row was given up on (#613). */
     private fun applyMmsRecheckProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) return
         val code = intent.getIntExtra("mms_recheck_probe", 0)
         if (code == 0) return
+        val row = intent.getIntExtra("mms_recheck_probe_row", 0).toLong()
+            .takeIf { it > 0 } ?: MMS_RECHECK_PROBE_ROW
         com.anindra.messages.sms.MmsDownloader.onComplete(
-            this, "content://mms/$MMS_RECHECK_PROBE_ROW", code, 0, -1
+            this, "content://mms/$row", code, 0, -1
         )
     }
 
     private companion object {
         /** A row id no real message uses, so the probe never touches one. */
         const val MMS_RECHECK_PROBE_ROW = 2_147_483_000L
+    }
+
+    /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>
+     *  --ei mms_download_fail_next <n> [--ei mms_download_result <code>]
+     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]` makes the
+     *  next n downloads of that row report a failure instead of reaching the
+     *  platform, and shortens the retry so the give-up path — three attempts, then
+     *  a report instead of a fourth request — fits in one script. An emulator has
+     *  no MMSC and no line, so nothing else can produce a 504. */
+    private fun applyMmsDownloadProbe(intent: Intent) {
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) return
+        if (!intent.getBooleanExtra("mms_download_probe", false)) return
+        val rowId = intent.getIntExtra("mms_download_probe_row", 0).toLong()
+        val failures = intent.getIntExtra("mms_download_fail_next", 0)
+        if (rowId <= 0 || failures <= 0) return
+        com.anindra.messages.sms.MmsDownloadProbe.arm(
+            failures = failures,
+            rowId = rowId,
+            resultCode = intent.getIntExtra("mms_download_result", 4),
+            httpStatus = intent.getIntExtra("mms_download_http", 504),
+            retryDelayMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong(),
+        )
     }
 
     /** Debug builds only: `--es sms_ie_probe <uri>` runs the sms-ie import so
@@ -2668,6 +2789,25 @@ onOpenAccessibility = { navRoute = "accessibility" },
         intent.getIntExtra("ime_probe_reported_bottom", 0).takeIf { it > 0 }?.let {
             com.anindra.messages.ui.ImeGuard.debugReportedBottomPx = it
         }
+    }
+
+    /** Debug builds only: `--es owner_avatar_probe <uri>` sets the profile photo
+     *  the way the sheet's picker would, and `--ez owner_avatar_clear true`
+     *  removes it. The system photo picker cannot be driven from a script, so
+     *  this is the only way to assert the avatar end to end on an emulator. */
+    private fun applyOwnerAvatarProbe(intent: Intent) {
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) return
+        val store = com.anindra.messages.data.OwnerAvatarStore.forContext(this)
+        if (intent.getBooleanExtra("owner_avatar_clear", false)) {
+            store.clear()
+            android.util.Log.d("OwnerAvatarProbe", "cleared=${store.custom() ?: "none"}")
+            return
+        }
+        val uri = intent.getStringExtra("owner_avatar_probe") ?: return
+        val path = store.set(android.net.Uri.parse(uri)) { contentResolver.openInputStream(it) }
+        android.util.Log.d("OwnerAvatarProbe", "saved=${path ?: "failed"}")
     }
 
     /** Debug builds only: `--es transfer_log_probe` logs the stored runs, so a
@@ -2781,6 +2921,8 @@ onOpenAccessibility = { navRoute = "accessibility" },
         applyBackupProbe(intent)
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
+        applyMmsDownloadProbe(intent)
+        applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
         val vm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
         when (intent.getStringExtra("set_theme")) {

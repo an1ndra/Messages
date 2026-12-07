@@ -17,13 +17,22 @@
     <string name="chat_select_date">Seleccionar fecha</string>
     <string name="chat_select_time">Seleccionar hora</string>
     <string name="chat_media_location">Ubicación</string>
-    <string name="location_use_mine">Usar mi ubicación</string>
-    <string name="location_hint">Pega un enlace de ubicación o escribe un lugar</string>
+    <string name="location_reload">Obtener una ubicación nueva</string>
+    <string name="location_locating">Obteniendo ubicación…</string>
+    <string name="location_waiting">Esperando una señal precisa</string>
+    <string name="location_accuracy">Precisión de %1$s</string>
+    <string name="location_imprecise">Todavía no es muy precisa</string>
+    <string name="attach_wrong_image">Ese archivo no es una imagen</string>
+    <string name="attach_wrong_video">Ese archivo no es un vídeo</string>
+    <string name="attach_wrong_audio">Ese archivo no es un archivo de audio</string>
     <string name="mms_download_title">Descargando mensaje</string>
     <string name="mms_download_text">Tu operador lo está obteniendo</string>
+    <string name="mms_download_failed_title">No se pudo descargar el mensaje</string>
+    <string name="mms_download_failed_text">Tu operador informó de un error. Toca para volver a intentarlo.</string>
     <string name="chat_media_contact">Contacto</string>
     <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Cámara</string>
+    <string name="chat_media_video">Vídeo</string>
     <string name="chat_media_gallery">Galería</string>
     <string name="chat_location_title">Comparte tu ubicación</string>
     <string name="chat_location_body">Se enviará a este chat un enlace de Google Maps con tu ubicación actual.</string>
@@ -49,8 +58,8 @@
 
     <string name="chat_voice_saved">Mensaje de voz guardado en Music/Messages</string>
     <string name="chat_voice_save_failed">No se pudo guardar el mensaje de voz</string>
-    <string name="chat_save_contact">Guardar contacto</string>
-    <string name="chat_add_to_contacts">Añadir a contactos</string>
+    <string name="chat_save_contact">Guardar</string>
+    <string name="chat_add_to_contacts">Añadir</string>
     <string name="chat_contact_saved">Contacto guardado en Downloads/Messages</string>
     <string name="chat_contact_save_failed">No se pudo guardar el contacto</string>
     <string name="chat_mms_disabled">MMS está desactivado: no se pueden enviar fotos ni notas de voz</string>

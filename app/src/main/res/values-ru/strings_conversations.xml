@@ -7,21 +7,37 @@
     <string name="conversations_press_back_exit">Нажмите «Назад» ещё раз для выхода</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Введите имена или номера телефонов</string>
+    <string name="new_group_mms_title">Новая группа MMS</string>
+    <string name="new_group_anyone_else">Кто-то ещё?</string>
+    <string name="new_group_title">Новый групповой чат</string>
     <string name="new_chat_title">Новая переписка</string>
+    <string name="group_name_title">Добавить название группы</string>
+    <string name="group_name_field">Название группы (необязательно)</string>
+    <string name="group_name_visibility">Это название группы видите только вы</string>
+    <string name="group_name_clear">Очистить текстовое поле</string>
+    <string name="group_name_remaining">Осталось символов: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Мобильный %s</string>
+    <string name="new_chat_to">Кому:</string>
     <string name="new_chat_hint">Введите имя или номер телефона</string>
     <string name="new_chat_only_phone">Сообщения можно отправлять только на номера телефонов</string>
-    <string name="new_chat_send_to">Отправить «%s»</string>
+    <string name="new_chat_send_to">Отправить на номер %s</string>
     <string name="text_placeholder">Текстовое сообщение</string>
     <string name="conversations_archived">Архив</string>
-    <string name="conversations_spam_blocked">Спам и блокировка</string>
+    <string name="conversations_spam_blocked">Заблокировано</string>
     <string name="conversations_back_to_top">Наверх</string>
-    <string name="conversations_spam_blocked_empty">Нет переписок со спамом или заблокированных</string>
+    <string name="conversations_spam_blocked_empty">Нет заблокированных переписок</string>
     <string name="spam_tab_conversations">Переписки</string>
     <string name="spam_tab_messages">Сообщения</string>
     <string name="spam_blocked_messages_empty">Нет заблокированных сообщений</string>
     <string name="spam_message_deleted">Сообщение удалено</string>
     <string name="conversations_messages">Сообщения</string>
     <string name="conversations_me">Я</string>
+    <string name="owner_avatar_title">Ваше фото профиля</string>
+    <string name="owner_avatar_body">Показывается на аватаре в верхней панели.</string>
+    <string name="owner_avatar_add">Добавить фото</string>
+    <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
 

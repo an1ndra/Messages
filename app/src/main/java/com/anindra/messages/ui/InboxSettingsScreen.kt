@@ -112,6 +112,8 @@ fun InboxSettingsScreen(
     var rightAction by remember(revision) { mutableStateOf(vm.settings.swipeRightAction) }
     var showSwipeActions by remember { mutableStateOf(false) }
     var deliveryReports by remember(revision) { mutableStateOf(vm.settings.deliveryReportsEnabled) }
+    var drafts by remember(revision) { mutableStateOf(vm.settings.draftsEnabled) }
+    var simIndicator by remember(revision) { mutableStateOf(vm.settings.showSimIndicator) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
     var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
@@ -243,6 +245,20 @@ fun InboxSettingsScreen(
                         R.string.settings_blocked_numbers_count, blockedNumbers.size
                     ),
                     onClick = { showBlocked = true }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_drafts_title),
+                    subtitle = stringResource(R.string.settings_drafts_subtitle),
+                    checked = drafts,
+                    onChecked = { drafts = it; vm.settings.draftsEnabled = it }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_sim_indicator),
+                    subtitle = stringResource(R.string.settings_sim_indicator_desc),
+                    checked = simIndicator,
+                    onChecked = { simIndicator = it; vm.settings.showSimIndicator = it }
                 )
                 SettingsRow(
                     position = if (delayed) RowPosition.MIDDLE else RowPosition.LAST,
@@ -446,14 +462,18 @@ internal fun InboxCategoryRulesScreen(
             Spacer(Modifier.height(SettingsLayout.GROUP_GAP))
             // Nothing is drawn until the table has been read once: an empty
             // "no rules yet" under every tab was mistaken for rules going missing.
-            val byCategory = remember(rules) { rules?.let { InboxCategoryRules.group(it) } }
-            byCategory?.forEach { (category, inTab) ->
+            val sections = remember(rules) {
+                rules?.let { InboxCategoryRules.group(it).entries.toList() }
+            }
+            sections?.forEachIndexed { index, (category, inTab) ->
                 RuleSection(
                     category = category,
                     rules = inTab,
                     onDelete = { vm.deleteCategoryRule(it) }
                 )
-                Spacer(Modifier.height(12.dp))
+                // Only between sections: a spacer after the last one stacked
+                // with the footer's own gap and left a band above the note.
+                if (index != sections.lastIndex) Spacer(Modifier.height(12.dp))
             }
             SettingsFooter(stringResource(R.string.settings_inbox_rules_footer))
         }

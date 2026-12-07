@@ -51,6 +51,10 @@
     <string name="time_yesterday">Вчера</string>
     <string name="link_warning_confirm">Подтверждать открытие внешних ссылок</string>
     <string name="notification_channel_desc">Уведомления о новых сообщениях</string>
+    <string name="notification_channel_mms_download_title">Загрузки сообщений</string>
+    <string name="notification_channel_mms_download_desc">Показывается, пока загружается сообщение с фото или видео</string>
+    <string name="notification_channel_mms_download_failed_title">Неудачные загрузки</string>
+    <string name="notification_channel_mms_download_failed_desc">Показывается, когда сообщение не удалось загрузить у оператора</string>
     <string name="notification_channel_direct_title">Личные сообщения</string>
     <string name="notification_channel_group_title">Групповые сообщения</string>
     <string name="notification_channel_unknown_title">Неизвестные отправители</string>
@@ -82,11 +86,6 @@
     <string name="suggestion_cant_make_it">Не смогу прийти</string>
     <string name="suggestion_hello">Привет</string>
     <string name="suggestion_got_it">Понял</string>
-    <string name="notif_nudge_title">Ждёт вашего ответа</string>
-    <string name="notif_nudge_title_to">Ответить %1$s?</string>
-    <string name="notif_nudge_private">Разговор ждёт вашего ответа</string>
-    <string name="notif_nudge_channel_title">Напоминания об ответе</string>
-    <string name="notif_nudge_channel_desc">Напоминания о сообщении без ответа</string>
     <string name="notif_scheduled_title">Запланированное сообщение</string>
     <string name="notif_scheduled_to">Кому: %1$s</string>
     <string name="notif_scheduled_private">Ожидает отправки</string>
@@ -106,6 +105,7 @@
     <string name="crash_report_saved">Сохранено в Downloads/Messages</string>
     <string name="crash_report_clip_label">Отчёт о сбое Messages</string>
     <string name="convo_moved_to_trash_count">%1$d переписок перемещено в корзину</string>
+    <string name="convo_deleted_count">%1$d переписок удалено</string>
     <string name="convo_archived_count">%1$d переписок заархивировано</string>
     <string name="sheet_multi_select">Выбрать ещё</string>
 </resources>

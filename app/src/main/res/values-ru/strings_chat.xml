@@ -17,13 +17,22 @@
     <string name="chat_select_date">Выбрать дату</string>
     <string name="chat_select_time">Выбрать время</string>
     <string name="chat_media_location">Геопозиция</string>
-    <string name="location_use_mine">Использовать мою геопозицию</string>
-    <string name="location_hint">Вставьте ссылку или введите место</string>
+    <string name="location_reload">Получить новое местоположение</string>
+    <string name="location_locating">Определяем местоположение…</string>
+    <string name="location_waiting">Ждём точный сигнал</string>
+    <string name="location_accuracy">Точность %1$s</string>
+    <string name="location_imprecise">Пока неточное</string>
+    <string name="attach_wrong_image">Этот файл не изображение</string>
+    <string name="attach_wrong_video">Этот файл не видео</string>
+    <string name="attach_wrong_audio">Этот файл не аудиофайл</string>
     <string name="mms_download_title">Загрузка сообщения</string>
     <string name="mms_download_text">Оператор получает его</string>
+    <string name="mms_download_failed_title">Не удалось загрузить сообщение</string>
+    <string name="mms_download_failed_text">Оператор сообщил об ошибке. Нажмите, чтобы повторить.</string>
     <string name="chat_media_contact">Контакт</string>
     <string name="chat_media_audio">Аудио</string>
     <string name="chat_media_camera">Камера</string>
+    <string name="chat_media_video">Видео</string>
     <string name="chat_media_gallery">Галерея</string>
     <string name="chat_location_title">Поделиться местоположением</string>
     <string name="chat_location_body">В этот чат будет отправлена ссылка Google Карт с вашим текущим местоположением.</string>
@@ -49,8 +58,8 @@
 
     <string name="chat_voice_saved">Голосовое сообщение сохранено в Music/Messages</string>
     <string name="chat_voice_save_failed">Не удалось сохранить голосовое сообщение</string>
-    <string name="chat_save_contact">Сохранить контакт</string>
-    <string name="chat_add_to_contacts">Добавить в контакты</string>
+    <string name="chat_save_contact">Сохранить</string>
+    <string name="chat_add_to_contacts">Добавить</string>
     <string name="chat_contact_saved">Контакт сохранён в Downloads/Messages</string>
     <string name="chat_contact_save_failed">Не удалось сохранить контакт</string>
     <string name="chat_mms_disabled">MMS отключено — фото и голосовые сообщения отправить нельзя</string>
