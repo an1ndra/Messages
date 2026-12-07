@@ -83,8 +83,13 @@ class NewChatSkipsGroupTest {
         val inbound = repo.substringAfter("private fun conversationIdForAddressBlocking")
             .substringBefore("private fun")
         assertTrue(
+            "the lookup must use the shared address ordering",
+            inbound.contains("ORDER BY \$ROW_FOR_ADDRESS_ORDER")
+        )
+        val rule = repo.substringAfter("private val ROW_FOR_ADDRESS_ORDER").substringBefore("\n\n")
+        assertTrue(
             "the single-recipient thread must win the shared address",
-            Regex("""conversation_recipients r[\s\S]{0,120}?\)=1 DESC""").containsMatchIn(inbound)
+            rule.contains(")=1 DESC")
         )
     }
 }

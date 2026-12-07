@@ -65,11 +65,38 @@ class NotificationConversationLookupTest {
             .substringBefore("\n    }")
         assertTrue(
             "one recipient wins, so a text from that person means their own chat",
-            rule.contains("ORDER BY (SELECT count(*) FROM conversation_recipients r")
+            rule.contains("ORDER BY \$ROW_FOR_ADDRESS_ORDER")
         )
         assertTrue(
             "and the older row must not win just by being older",
-            rule.contains(")=1 DESC, c.id ASC")
+            repo.contains("(COALESCE(c.group_title,'')='') DESC, c.id ASC")
+        )
+    }
+
+    @Test
+    fun aGroupOfOneOtherMemberStillLosesToThePrivateChat() {
+        // You plus one person is a group of two, and its recipient count is 1 —
+        // the same as a private chat's. With the count tied, age decided, and
+        // the older row is the group: that contact's texts were filed into the
+        // group and notified on it (#524 follow-up, group=92 private=93).
+        val rule = repo.substringAfter("private val ROW_FOR_ADDRESS_ORDER")
+            .substringBefore("\n\n")
+        assertTrue(
+            "the row with no group title must win the tie the count cannot break",
+            rule.contains("(COALESCE(c.group_title,'')='') DESC")
+        )
+    }
+
+    @Test
+    fun bothQueriesThatPickARowUseTheSameOrdering() {
+        // Filing the message and looking the chat up are separate queries; when
+        // they disagree, the message is in one chat and the notification in
+        // another, which is what the first report looked like.
+        val uses = Regex("ORDER BY [$]ROW_FOR_ADDRESS_ORDER").findAll(repo).count()
+        assertTrue("expected both queries to share the ordering, found $uses", uses >= 2)
+        assertFalse(
+            "a query with its own ORDER BY is how the two drift apart",
+            Regex("ORDER BY [$]singleRecipient DESC").containsMatchIn(repo)
         )
     }
 }
