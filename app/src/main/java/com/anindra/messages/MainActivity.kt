@@ -2685,11 +2685,13 @@ onOpenAccessibility = { navRoute = "accessibility" },
 
     /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>
      *  --ei mms_download_fail_next <n> [--ei mms_download_result <code>]
-     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]` makes the
+     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]
+     *  [--ei mms_download_notice_ms <ms>]` makes the
      *  next n downloads of that row report a failure instead of reaching the
-     *  platform, and shortens the retry so the give-up path — three attempts, then
-     *  a report instead of a fourth request — fits in one script. An emulator has
-     *  no MMSC and no line, so nothing else can produce a 504. */
+     *  platform, shortens the retry so the give-up path — three attempts, then
+     *  a report instead of a fourth request — fits in one script, and expires the
+     *  download notice early so #641's unanswered transfer can be observed. An
+     *  emulator has no MMSC and no line, so nothing else can produce a 504. */
     private fun applyMmsDownloadProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -2697,13 +2699,16 @@ onOpenAccessibility = { navRoute = "accessibility" },
         if (!intent.getBooleanExtra("mms_download_probe", false)) return
         val rowId = intent.getIntExtra("mms_download_probe_row", 0).toLong()
         val failures = intent.getIntExtra("mms_download_fail_next", 0)
-        if (rowId <= 0 || failures <= 0) return
+        val retryMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong()
+        val noticeMs = intent.getIntExtra("mms_download_notice_ms", -1).toLong()
+        if (rowId <= 0 || (failures <= 0 && retryMs < 0 && noticeMs < 0)) return
         com.anindra.messages.sms.MmsDownloadProbe.arm(
             failures = failures,
             rowId = rowId,
             resultCode = intent.getIntExtra("mms_download_result", 4),
             httpStatus = intent.getIntExtra("mms_download_http", 504),
-            retryDelayMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong(),
+            retryDelayMs = retryMs,
+            noticeTimeoutMs = noticeMs,
         )
     }
 

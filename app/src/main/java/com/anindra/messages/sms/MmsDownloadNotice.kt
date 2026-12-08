@@ -16,8 +16,9 @@ import com.anindra.messages.R
  * The platform owns the transfer — `downloadMultimediaMessage` hands the job to
  * the carrier and reports back through [MmsDownloadReceiver] — so there are no
  * byte counts to show. The notice is therefore indeterminate on purpose: it says
- * a download is running and disappears when it finishes, which is the difference
- * between a slow picture and a lost one.
+ * a download is running and disappears when it finishes or when [TIMEOUT_MS]
+ * says the answer is not coming, which is the difference between a slow picture
+ * and a lost one.
  *
  * A message that failed every attempt gets [fail] instead of another spinner.
  * Without it the only signal was a notice that blinked in and out on a loop,
@@ -29,6 +30,18 @@ internal object MmsDownloadNotice {
     private const val BASE_ID = 7_100
 
     /**
+     * How long a spinner may stand for a transfer that has not reported.
+     *
+     * `downloadMultimediaMessage` is supposed to answer through the completion
+     * intent, but nothing makes that answer arrive: a message whose
+     * Content-Location is dead never reports at all, so the notice had no cancel
+     * and outlived the process that posted it — 18 of them on one phone, with no
+     * way to remove any (#641). This is the backstop; the transfer itself keeps
+     * running and the message is still imported if it lands.
+     */
+    const val TIMEOUT_MS = 10 * 60_000L
+
+    /**
      * One notice per announced message, so two arriving at once both show. The
      * failure notice uses the same id: notifying an id again replaces its record
      * whatever channel it was on, so finishing the download swaps one for the
@@ -36,7 +49,7 @@ internal object MmsDownloadNotice {
      */
     fun idFor(rowId: Long): Int = BASE_ID + (rowId % 1_000).toInt()
 
-    fun show(context: Context, rowId: Long) {
+    fun show(context: Context, rowId: Long, timeoutMs: Long = TIMEOUT_MS) {
         // Created with the other categories rather than here, so the switch in
         // Android's notification settings exists before the first download does.
         NotificationHelper.ensureDownloadChannels(context)
@@ -51,7 +64,10 @@ internal object MmsDownloadNotice {
             .setContentTitle(context.getString(R.string.mms_download_title))
             .setContentText(context.getString(R.string.mms_download_text))
             .setProgress(0, 0, true)
-            .setOngoing(true)
+            // Swipeable and self-expiring: an ongoing notice whose cancel never
+            // comes is the trap #641 reported, not progress.
+            .setOngoing(false)
+            .setTimeoutAfter(timeoutMs)
             .setSilent(true)
             .setContentIntent(open)
             .build()

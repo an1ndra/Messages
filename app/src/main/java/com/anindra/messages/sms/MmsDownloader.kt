@@ -198,7 +198,28 @@ internal object MmsDownloader {
         // fresh one here is what made a message the carrier cannot serve come
         // back on every launch, and with it the download notice (#613). Only the
         // user's tap on the failure notice re-arms it.
-        val eligible = rows.filterNot { budget.spent(MmsSupport.messageContentUri(it.id)) }
+        val eligible = ArrayList<MmsSupport.PendingDownload>(rows.size)
+        val now = System.currentTimeMillis()
+        val deadline = MmsDownloadProbe.noticeTimeoutOr(MmsDownloadNotice.TIMEOUT_MS)
+        for (row in rows) {
+            val key = MmsSupport.messageContentUri(row.id)
+            if (!budget.spent(key)) {
+                eligible += row
+                continue
+            }
+            // A spent budget normally means a reported failure. It can also mean
+            // the last attempt never answered — the platform owes this app a
+            // completion and does not always deliver one — and then nothing has
+            // told the user the app stopped (#641). The deadline matters: a
+            // transfer requested a moment ago may still be running.
+            if (MmsDownloadStatus.shouldReportExhausted(budget.state(key), now, deadline)) {
+                giveUp(
+                    context, key, row.id, budget,
+                    "the platform never reported a result, so ${budget.attempts(key)} " +
+                        "request(s) went unanswered"
+                )
+            }
+        }
         if (eligible.size < rows.size) {
             MmsTrace.i(TAG, "pending MMS given up on: ${rows.size - eligible.size} of ${rows.size}")
         }
@@ -244,6 +265,15 @@ internal object MmsDownloader {
      * impossible at all without a location.
      */
     fun request(context: Context, row: MmsSupport.PendingDownload): Boolean {
+        val started = startTransfer(context, row)
+        // A refusal means nothing is in flight, so a spinner still standing for
+        // this row is stale: it was posted by the last transfer, and that one has
+        // either failed or been given up on (#641).
+        if (!started) MmsDownloadNotice.finish(context, row.id)
+        return started
+    }
+
+    private fun startTransfer(context: Context, row: MmsSupport.PendingDownload): Boolean {
         val location = MmsSupport.downloadLocation(row.contentLocation)
         if (location == null) {
             MmsTrace.w(TAG, "announced MMS ${row.id} has no Content-Location to fetch")
@@ -300,8 +330,13 @@ internal object MmsDownloader {
                 )
             }
             // The transfer is the carrier's, so all this can say is that one is
-            // running; it is cancelled by the receiver when the result lands.
-            MmsDownloadNotice.show(context, row.id)
+            // running; it is cancelled by the receiver when the result lands, and
+            // expires on its own when the result never does.
+            MmsDownloadNotice.show(
+                context,
+                row.id,
+                MmsDownloadProbe.noticeTimeoutOr(MmsDownloadNotice.TIMEOUT_MS),
+            )
             // The destination is named on this line because a provider row here is the
             // difference between a download that works and one that fails with
             // MMS_ERROR_IO_ERROR on every attempt, with nothing else to tell.
@@ -358,6 +393,9 @@ internal object MmsDownloader {
         if (outcome != MmsRetry.SUCCEEDED) {
             budget.recordFailure(key, resultCode, httpStatus)
         }
+        // One phrasing for every branch that closes the row, so the trace cannot
+        // describe the same failure two ways.
+        val failure = "${MmsRetry.describeFailure(resultCode, httpStatus)}, result code $resultCode"
         when (outcome) {
             MmsRetry.SUCCEEDED -> {
                 attempts.remove(key)
@@ -394,7 +432,7 @@ internal object MmsDownloader {
                         "MMS $key failed (code $resultCode) with its attempt budget spent: " +
                             MmsRetry.describeFailure(resultCode, httpStatus)
                     )
-                    giveUp(context, key, rowId, budget, resultCode, httpStatus)
+                    giveUp(context, key, rowId, budget, failure)
                     return
                 }
                 val attempt = attempts[key] ?: Attempt().also { attempts[key] = it }
@@ -428,7 +466,7 @@ internal object MmsDownloader {
                     "MMS $key permanently failed (code $resultCode), not retrying: " +
                         MmsRetry.describeFailure(resultCode, httpStatus)
                 )
-                giveUp(context, key, rowId, budget, resultCode, httpStatus)
+                giveUp(context, key, rowId, budget, failure)
             }
             else -> {
                 // Manual retry: the user has to decide, so the automatic loop stops
@@ -440,7 +478,7 @@ internal object MmsDownloader {
                     "MMS $key needs manual retry (code $resultCode): " +
                         MmsRetry.describeFailure(resultCode, httpStatus)
                 )
-                giveUp(context, key, rowId, budget, resultCode, httpStatus)
+                giveUp(context, key, rowId, budget, failure)
             }
         }
     }
@@ -455,8 +493,7 @@ internal object MmsDownloader {
         key: String,
         rowId: Long,
         budget: MmsDownloadBudget,
-        resultCode: Int,
-        httpStatus: Int,
+        reason: String,
     ) {
         val made = budget.attempts(key)
         attempts.remove(key)
@@ -469,9 +506,7 @@ internal object MmsDownloader {
         }
         MmsTrace.w(
             TAG,
-            "MMS $key will not be fetched again after $made attempt(s): " +
-                "${MmsRetry.describeFailure(resultCode, httpStatus)}, " +
-                "result code $resultCode. " +
+            "MMS $key will not be fetched again after $made attempt(s): $reason. " +
                 "Tap the \"Couldn't download message\" notification to try again."
         )
         MmsDownloadNotice.fail(context, rowId)
