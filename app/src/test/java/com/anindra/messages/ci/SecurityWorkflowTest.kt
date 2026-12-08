@@ -71,6 +71,35 @@ class SecurityWorkflowTest {
         assertTrue("security.yml must run codeql-action/analyze, found $actions", actions.contains("analyze"))
     }
 
+    /**
+     * The Kotlin version cap must clear the compiler Gradle bundles for its
+     * Kotlin DSL, not just the project's own Kotlin, because the extractor sees
+     * the embedded one first while configuring. v1.0.34 shipped the release
+     * build with this cap derived from libs.versions.toml alone (2.2.21), while
+     * Gradle 9.9.2 embeds 2.4.21, and CodeQL refused to build:
+     *
+     *   Kotlin version 2.4.21 is too recent. CodeQL currently supports
+     *   versions below 2.2.21
+     */
+    @Test
+    fun theKotlinCapCoversGradlesEmbeddedCompiler() {
+        val workflow = File(workflowsDir, "security.yml").readText()
+        val step = workflow.substringAfter("Raise CodeQL Kotlin version cap", "")
+        assertTrue(
+            "the cap step must read Gradle's embedded Kotlin, or the cap stays " +
+                "below the compiler that runs first",
+            step.contains("./gradlew --version")
+        )
+        assertTrue(
+            "the cap must take the highest of the project and embedded versions",
+            step.contains("sort -V") && step.contains("tail -1")
+        )
+        assertTrue(
+            "the cap must still be exported under the extractor's variable",
+            step.contains("CODEQL_EXTRACTOR_KOTLIN_OVERRIDE_MAXIMUM_VERSION_LIMIT")
+        )
+    }
+
     @Test
     fun dependabotGroupsTheCodeqlAction() {
         val dependabot = File(LocaleCatalog.repoRoot(), ".github/dependabot.yml").readText()
