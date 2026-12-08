@@ -12,6 +12,23 @@ package com.anindra.messages.data
  */
 object MmsDownloadStatus {
 
+    /**
+     * True when the automatic loop has ended without ever reaching the carrier's
+     * answer: the budget is spent, nothing was reported, and the last request is
+     * older than [deadlineMs] — the point at which the app stops believing a
+     * completion is still coming. A transfer whose result never arrives leaves
+     * exactly this state, and without a report the message would stop being
+     * fetched with nothing said about it (#641).
+     */
+    fun shouldReportExhausted(
+        spend: MmsDownloadSpend?,
+        now: Long,
+        deadlineMs: Long,
+    ): Boolean =
+        spend != null && !spend.failed &&
+            spend.attempts >= MmsRetry.MAX_AUTO_ATTEMPTS &&
+            now - spend.lastAt >= deadlineMs
+
     fun describe(
         rowId: Long,
         spend: MmsDownloadSpend?,

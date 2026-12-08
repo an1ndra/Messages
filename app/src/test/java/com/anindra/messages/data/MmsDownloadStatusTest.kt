@@ -82,6 +82,43 @@ class MmsDownloadStatusTest {
     }
 
     @Test
+    fun onlyAnUnreportedSpentBudgetNeedsTheFailureNotice() {
+        val deadline = 60_000L
+        assertTrue(
+            "three attempts in with nothing said is the unanswered-transfer case (#641)",
+            MmsDownloadStatus.shouldReportExhausted(
+                spend(attempts = MmsRetry.MAX_AUTO_ATTEMPTS, lastAt = now - deadline),
+                now,
+                deadline,
+            )
+        )
+        assertFalse(
+            "a row that was already reported or dismissed must not be reported again",
+            MmsDownloadStatus.shouldReportExhausted(
+                spend(attempts = MmsRetry.MAX_AUTO_ATTEMPTS, failed = true, lastAt = now - deadline),
+                now,
+                deadline,
+            )
+        )
+        assertFalse(
+            "a row still inside its budget is still being fetched",
+            MmsDownloadStatus.shouldReportExhausted(spend(attempts = 1, lastAt = now - deadline), now, deadline)
+        )
+        assertFalse(
+            "an attempt requested moments ago may still be running",
+            MmsDownloadStatus.shouldReportExhausted(
+                spend(attempts = MmsRetry.MAX_AUTO_ATTEMPTS, lastAt = now - 1_000L),
+                now,
+                deadline,
+            )
+        )
+        assertFalse(
+            "a row that was never requested has nothing to report",
+            MmsDownloadStatus.shouldReportExhausted(null, now, deadline)
+        )
+    }
+
+    @Test
     fun theLastAttemptIsDatedCoarsely() {
         val minute = 60_000L
         assertTrue(
