@@ -1,0 +1,3 @@
+Fixes since 1.0.35:
+• The "Downloading message" notice now expires on its own when the carrier never answers, instead of piling up in the shade.
+• Those notices can be swiped away, and a message that cannot be fetched stops retrying and says so once, with a tap to try again.
