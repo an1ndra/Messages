@@ -17,10 +17,10 @@
     <string name="chat_select_date">Datum auswählen</string>
     <string name="chat_select_time">Zeit auswählen</string>
     <string name="chat_media_location">Standort</string>
-    <string name="location_reload">Neue Position abrufen</string>
-    <string name="location_locating">Standort wird ermittelt…</string>
+    <string name="location_reload">Erhalte eine neue Fix</string>
+    <string name="location_locating">Warte auf Fix…</string>
     <string name="location_waiting">Warte auf ein genaues Signal</string>
-    <string name="location_accuracy">Genau auf %1$s</string>
+    <string name="location_accuracy">Auf %1$s genau</string>
     <string name="location_imprecise">Noch nicht sehr genau</string>
     <string name="attach_wrong_image">Diese Datei ist kein Bild</string>
     <string name="attach_wrong_video">Diese Datei ist kein Video</string>
@@ -28,7 +28,7 @@
     <string name="mms_download_title">Nachricht wird heruntergeladen</string>
     <string name="mms_download_text">Ihr Mobilfunkanbieter lädt es</string>
     <string name="mms_download_failed_title">Nachricht konnte nicht heruntergeladen werden</string>
-    <string name="mms_download_failed_text">Ihr Mobilfunkanbieter hat einen Fehler gemeldet. Tippen, um es erneut zu versuchen.</string>
+    <string name="mms_download_failed_text">Ihr Anbieter hat einen Fehler gemeldet. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="chat_media_contact">Kontakt</string>
     <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Kamera</string>

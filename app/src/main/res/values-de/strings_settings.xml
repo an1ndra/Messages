@@ -2,8 +2,8 @@
 <resources>
     <string name="about_description">Eine freie, private SMS-App. Nachrichten, Sicherungen und Verlauf bleiben auf diesem Telefon.</string>
     <string name="about_developer_format">Entwickelt von %1$s</string>
-    <string name="about_diagnostics_body">Im Browser öffnet sich ein GitHub-Issue-Formular mit vorausgefüllter Zusammenfassung und Diagnosedaten: App-Version, Design, Benachrichtigungen, SIM-Details. Nachrichtenverlauf, Kontakte und deine Telefonnummer sind nie enthalten.</string>
-    <string name="about_issue_subtitle">Hängt Diagnosedaten an: App-Infos, Einstellungen, SIM. Nie deine Nachrichten.</string>
+    <string name="about_diagnostics_body">Im Browser öffnet sich ein GitHub-Issue-Formular mit vorausgefüllter Zusammenfassung und Diagnosedaten: App-Version, Design, Benachrichtigungen, SIM-Details. Nachrichtenverlauf, Kontakte und Ihre Telefonnummer sind nie enthalten.</string>
+    <string name="about_issue_subtitle">Hängt Diagnosedaten an: App-Infos, Einstellungen, SIM. Nie Ihre Nachrichten.</string>
     <string name="about_issue_title">Problem melden</string>
     <string name="about_licences_intro">Nachrichten basieren auf diesen Open-Source-Projekten.</string>
     <string name="about_licences_subtitle">AndroidX · Compose · Coil · libphonenumber (Apache 2.0)</string>
