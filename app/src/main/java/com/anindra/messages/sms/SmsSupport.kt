@@ -92,38 +92,6 @@ object NotificationHelper {
     private fun resourceUri(context: Context, resId: Int): Uri =
         Uri.parse("android.resource://${context.packageName}/$resId")
 
-    private fun isSymbolicSound(sound: Uri?): Boolean =
-        sound?.toString()?.startsWith("content://settings/system/") == true
-
-    /** An alias cannot be changed in place: Android only lets us delete and
-     *  recreate the channel. Everything the user may have tuned is copied over;
-     *  only the shared system pointer is replaced. */
-    private fun replaceAliasedSound(
-        nm: NotificationManager,
-        existing: NotificationChannel,
-        sound: Uri?
-    ) {
-        val id = existing.id
-        nm.deleteNotificationChannel(id)
-        nm.createNotificationChannel(
-            NotificationChannel(id, existing.name, existing.importance).apply {
-                description = existing.description
-                setSound(
-                    sound,
-                    existing.audioAttributes
-                        ?: android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT
-                )
-                enableVibration(existing.shouldVibrate())
-                vibrationPattern = existing.vibrationPattern
-                enableLights(existing.shouldShowLights())
-                lightColor = existing.lightColor
-                lockscreenVisibility = existing.lockscreenVisibility
-                setBypassDnd(existing.canBypassDnd())
-                setAllowBubbles(existing.canBubble())
-            }
-        )
-    }
-
     /**
      * (Re)creates the notification channel using the system default notification
      * sound unless the user picked a bundled tone. When the "Receive sound"
@@ -232,11 +200,12 @@ object NotificationHelper {
             // Only a post rebuilds a channel the user quieted: at launch the
             // absent channel is created and an existing one is left as it is.
             if (recoverDemoted) recoverDemotedChannel(nm, id)
-            nm.getNotificationChannel(id)?.let { existing ->
-                if (isSymbolicSound(existing.sound)) {
-                    replaceAliasedSound(nm, existing, channelSoundUri(context, soundOn))
-                }
-            }
+            // A channel seeded with the shared system-sound alias (#535) is
+            // left as it is: deleting and recreating a channel un-deletes it
+            // with the same settings, sound included, so the migration never
+            // changed anything — it only cancelled every live notification
+            // on the channel, on every post and every start (#604). New
+            // channels are seeded with the concrete sound at creation.
             nm.createNotificationChannel(
                 NotificationChannel(
                     id,
@@ -311,9 +280,6 @@ object NotificationHelper {
         val label = channelLabel(target)
         val description = context.getString(R.string.notification_channel_convo_desc)
         val existing = nm.getNotificationChannel(id)
-        if (existing != null && isSymbolicSound(existing.sound)) {
-            replaceAliasedSound(nm, existing, channelSoundUri(context, soundOn))
-        }
         // Already right: one binder read, no write, so the rename refresh stays
         // cheap however many chats have a channel.
         if (existing != null && existing.name == label && existing.description == description) return id

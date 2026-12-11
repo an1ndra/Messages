@@ -72,13 +72,13 @@ class NotificationChannelWiringTest {
             "a device with no default would seed no sound at all",
             s.contains("?: resourceUri(context, R.raw.notification_sound)")
         )
+        // A channel seeded with the alias is never deleted and recreated to
+        // "migrate" it: a recreated channel is un-deleted with the same
+        // settings, sound included, so the migration changed nothing but
+        // cancelled every live notification on the channel (#604).
         assertTrue(
-            "channels already carrying the alias are never migrated",
-            s.contains("isSymbolicSound(existing.sound)")
-        )
-        assertTrue(
-            "the migration does not copy the channel's other settings",
-            s.contains("vibrationPattern = existing.vibrationPattern")
+            "the delete-and-recreate sound migration is back",
+            !s.contains("replaceAliasedSound")
         )
     }
 
