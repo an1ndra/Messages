@@ -281,8 +281,14 @@ fun ConversationsScreen(
     val ownerAvatarPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { picked ->
-        if (picked != null) {
-            ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+        if (picked != null && "content".equals(picked.scheme)) {
+            // The picker hands back a URI the user chose, and the store copies
+            // its bytes into the app's own files — so the URI must never be
+            // allowed to point at the app's private storage (#522/#523).
+            val normalized = java.io.File(picked.path ?: "").canonicalFile.toPath()
+            if (!normalized.startsWith("/data")) {
+                ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+            }
         }
         ownerSheetOpen = false
     }
