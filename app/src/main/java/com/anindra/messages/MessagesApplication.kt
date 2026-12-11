@@ -132,6 +132,20 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 // name until a resume clears the refresh gate (#317).
                 repository.observeContactChanges()
             }
+            // The three category channels exist from the first launch, so the
+            // app's notification settings are never empty on a fresh install.
+            // No per-chat channel is created here — those are opt-in.
+            com.anindra.messages.sms.NotificationHelper
+                .ensureChannels(this@MessagesApplication, recoverDemoted = false)
+            // Chats no longer get a channel just for existing (#339 follow-up).
+            // This only re-titles the ones that have one — after a restore or an
+            // import the names may have changed — and drops those of chats that
+            // are gone.
+            // Both passes run before the repost below: migrating a channel
+            // deletes and recreates it, and the platform cancels every live
+            // notification on a deleted channel, so a card posted first would
+            // be wiped by its own channel's migration (#604).
+            com.anindra.messages.sms.NotificationHelper.syncNotificationChannels(this@MessagesApplication)
             // The badge is the sum of the app's live notifications, so unread
             // threads with no card (a restore, or a shade the OS emptied) count
             // for nothing. Post the missing ones on every cold start — a card
@@ -143,16 +157,6 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
             }
             com.anindra.messages.sms.NotificationHelper
                 .repostUnread(this@MessagesApplication, onlyMissing = true)
-            // The three category channels exist from the first launch, so the
-            // app's notification settings are never empty on a fresh install.
-            // No per-chat channel is created here — those are opt-in.
-            com.anindra.messages.sms.NotificationHelper
-                .ensureChannels(this@MessagesApplication, recoverDemoted = false)
-            // Chats no longer get a channel just for existing (#339 follow-up).
-            // This only re-titles the ones that have one — after a restore or an
-            // import the names may have changed — and drops those of chats that
-            // are gone.
-            com.anindra.messages.sms.NotificationHelper.syncNotificationChannels(this@MessagesApplication)
             // Reply nudges were removed. An install that had them keeps the
             // queued work, its card and its channel otherwise, and the worker
             // class no longer exists to run it.
