@@ -25,15 +25,19 @@
     <string name="new_chat_send_to">Wyślij pod numer %s</string>
     <string name="text_placeholder">Wiadomość tekstowa</string>
     <string name="conversations_archived">Zarchiwizowane</string>
-    <string name="conversations_spam_blocked">Spam i zablokowane</string>
+    <string name="conversations_spam_blocked">Zablokowane</string>
     <string name="conversations_back_to_top">Wróć na górę</string>
-    <string name="conversations_spam_blocked_empty">Brak rozmów ze spamem lub zablokowanych</string>
+    <string name="conversations_spam_blocked_empty">Brak zablokowanych rozmów</string>
     <string name="spam_tab_conversations">Rozmowy</string>
     <string name="spam_tab_messages">Wiadomości</string>
     <string name="spam_blocked_messages_empty">Brak zablokowanych wiadomości</string>
     <string name="spam_message_deleted">Usunięto wiadomość</string>
     <string name="conversations_messages">Wiadomości</string>
     <string name="conversations_me">Ja</string>
+    <string name="owner_avatar_title">Twoje zdjęcie profilowe</string>
+    <string name="owner_avatar_body">Wyświetlane na awatarze na górnym pasku.</string>
+    <string name="owner_avatar_add">Dodaj zdjęcie</string>
+    <string name="owner_avatar_remove">Usuń zdjęcie</string>
     <string name="conversations_allow_sms_access">Zezwól na dostęp do SMS</string>
     <string name="conversations_sms_permission">Aplikacja Wiadomości wymaga uprawnień do odczytu Twoich wiadomości SMS, aby rozmowy pojawiały się tutaj.</string>
 

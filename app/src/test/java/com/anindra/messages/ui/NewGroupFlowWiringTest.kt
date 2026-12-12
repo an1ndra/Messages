@@ -140,17 +140,24 @@ class NewGroupFlowWiringTest {
         )
         assertTrue(
             "the selected row is not a stadium",
-            Regex("""picked -> CircleShape""").containsMatchIn(newGroup)
+            Regex("""if \(picked\) CircleShape""").containsMatchIn(newGroup)
+        )
+        // The run's rounding moved into startChatRowShape so the new-chat list
+        // and this picker cannot drift: one place says what a first, middle and
+        // last row look like.
+        assertTrue(
+            "the picker no longer uses the shared row shape",
+            newGroup.contains("startChatRowShape(index, filtered.size)")
         )
         assertTrue(
             "the first row does not round only its top corners",
             Regex("""index == 0 -> RoundedCornerShape\([\s\S]{0,300}topStart = 14\.dp""")
-                .containsMatchIn(newGroup)
+                .containsMatchIn(newChat)
         )
         assertTrue(
             "the last row does not round only its bottom corners",
-            Regex("""index == filtered\.lastIndex -> RoundedCornerShape\([\s\S]{0,300}bottomStart = 14\.dp""")
-                .containsMatchIn(newGroup)
+            Regex("""index == total - 1 -> RoundedCornerShape\([\s\S]{0,300}bottomStart = 14\.dp""")
+                .containsMatchIn(newChat)
         )
         assertTrue(
             "the picker rows do not show initials",

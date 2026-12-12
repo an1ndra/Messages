@@ -188,6 +188,18 @@ object MmsSupport {
 
     fun messageContentUri(id: Long): String = "content://mms/$id"
 
+    /**
+     * The import summary Diagnostics prints.
+     *
+     * A counted formatter rather than interpolation at the call site, because
+     * the call site wrote `$imported.size` — that is the *list*, then the
+     * literal ".size" — so every report where an import brought new messages
+     * carried their sender numbers and their text. Counting here is also what
+     * the line was always meant to say.
+     */
+    fun importSummary(offered: Int, imported: Int, complete: Int): String =
+        "MMS import done: $offered offered, $imported imported, $complete complete"
+
     const val WAP_PUSH_MIME = "application/vnd.wap.mms-message"
 
     /** A WAP push is recognized by action and MIME type alone: the platform

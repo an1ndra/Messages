@@ -48,6 +48,10 @@
     <string name="time_yesterday">昨天</string>
     <string name="link_warning_confirm">打开外部链接前确认</string>
     <string name="notification_channel_desc">新消息通知</string>
+    <string name="notification_channel_mms_download_title">信息下载</string>
+    <string name="notification_channel_mms_download_desc">在下载图片或视频信息时显示</string>
+    <string name="notification_channel_mms_download_failed_title">下载失败</string>
+    <string name="notification_channel_mms_download_failed_desc">无法从运营商下载信息时显示</string>
     <string name="notification_channel_direct_title">直接消息</string>
     <string name="notification_channel_group_title">群组消息</string>
     <string name="notification_channel_unknown_title">未知发件人</string>

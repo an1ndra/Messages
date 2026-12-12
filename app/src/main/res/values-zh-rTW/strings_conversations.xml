@@ -24,15 +24,19 @@
     <string name="new_chat_send_to">傳送至 %s</string>
     <string name="text_placeholder">輸入訊息</string>
     <string name="conversations_archived">已封存</string>
-    <string name="conversations_spam_blocked">垃圾郵件與已封鎖</string>
+    <string name="conversations_spam_blocked">已封鎖</string>
     <string name="conversations_back_to_top">回到頂端</string>
-    <string name="conversations_spam_blocked_empty">沒有垃圾郵件或已封鎖的對話</string>
+    <string name="conversations_spam_blocked_empty">沒有已封鎖的對話</string>
     <string name="spam_tab_conversations">對話</string>
     <string name="spam_tab_messages">訊息</string>
     <string name="spam_blocked_messages_empty">沒有已封鎖的訊息</string>
     <string name="spam_message_deleted">訊息已刪除</string>
     <string name="conversations_messages">訊息</string>
     <string name="conversations_me">我</string>
+    <string name="owner_avatar_title">你的個人資料相片</string>
+    <string name="owner_avatar_body">顯示在頂端列的頭像上。</string>
+    <string name="owner_avatar_add">新增相片</string>
+    <string name="owner_avatar_remove">移除相片</string>
     <string name="conversations_allow_sms_access">允許 SMS 存取</string>
     <string name="conversations_sms_permission">訊息需要權限來讀取您的 SMS，以便在此顯示您的對話。</string>
 

@@ -57,13 +57,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.data.AddressIdentity
-import com.anindra.messages.ui.theme.onStartChatAction
-import com.anindra.messages.ui.theme.startChatAction
+import com.anindra.messages.ui.theme.startChatContainer
+import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.ui.theme.startChatField
 import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
+import com.anindra.messages.ui.theme.startChatPage
 
 data class Contact(val name: String, val number: String, val workProfile: Boolean = false)
+
+/**
+ * The shape of one row in a start-chat list: one result is a pill, and a run of
+ * them rounds its outer corners only, so the list reads as one card that wraps
+ * at the ends. Shared with the group picker, which drew it first.
+ */
+internal fun startChatRowShape(index: Int, total: Int): androidx.compose.ui.graphics.Shape = when {
+    total <= 1 -> RoundedCornerShape(14.dp)
+    index == 0 -> RoundedCornerShape(
+        topStart = 14.dp, topEnd = 14.dp, bottomStart = 2.dp, bottomEnd = 2.dp
+    )
+    index == total - 1 -> RoundedCornerShape(
+        topStart = 2.dp, topEnd = 2.dp, bottomStart = 14.dp, bottomEnd = 14.dp
+    )
+    else -> RoundedCornerShape(2.dp)
+}
 
 /**
  * Google Messages matches a word start, not a substring: "T" finds "Prize Team"
@@ -93,6 +110,10 @@ internal fun contactMatchesQuery(name: String, number: String, query: String): B
     val q = query.trim()
     if (q.isEmpty()) return true
     if (name.split(' ').any { it.startsWith(q, ignoreCase = true) }) return true
+    // A number is only matched by a digits-only query. "t1" is a name search:
+    // reading its "1" as a number filter listed every contact whose number
+    // contains a 1, which is most of an address book.
+    if (q.any { it.isLetter() }) return false
     val digits = q.filter { it.isDigit() }
     return digits.isNotEmpty() && number.filter { it.isDigit() }.contains(digits)
 }
@@ -127,7 +148,7 @@ fun NewChatScreen(
     val canSendTo = isPhoneNumber(typed) && filtered.none { it.number == typed }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.startChatPage,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.new_chat_title)) },
@@ -137,7 +158,7 @@ fun NewChatScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.startChatPage
                 )
             )
         }
@@ -201,8 +222,8 @@ fun NewChatScreen(
                 Spacer(Modifier.height(15.dp))
                 Surface(
                     onClick = onNewGroup,
-                    color = MaterialTheme.colorScheme.startChatAction,
-                    contentColor = MaterialTheme.colorScheme.onStartChatAction,
+                    color = MaterialTheme.colorScheme.startChatContainer,
+                    contentColor = MaterialTheme.colorScheme.startChatContent,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,77 +244,43 @@ fun NewChatScreen(
                     }
                 }
             } else {
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.startChatListRow,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
+                // Weighted, padded and scrolling for the same reason as New
+                // group's picker: a card that grew with its contents was taller
+                // than the space above the keyboard, so the last rows were
+                // unreachable and the first one slid under the field.
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    LazyColumn {
-                        if (canSendTo) {
-                            item(key = "send-to") {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onPick(typed, null) }
-                                        .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
-                                ) {
-                                    PersonAvatar("#", size = 40.dp)
-                                    Spacer(Modifier.width(16.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            text = context.getString(
-                                                R.string.new_chat_send_to,
-                                                formatPhoneNumber(typed)
-                                            ),
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                        Text(
-                                            text = typed,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        itemsIndexed(filtered, key = { _, contact -> contact.number }) { index, contact ->
+                    val rowCount = filtered.size + if (canSendTo) 1 else 0
+                    if (canSendTo) {
+                        item(key = "send-to") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .animateItem()
-                                    .clickable { onPick(contact.number, contact.name) }
+                                    .background(
+                                        color = MaterialTheme.colorScheme.startChatListRow,
+                                        shape = startChatRowShape(0, rowCount)
+                                    )
+                                    .clickable { onPick(typed, null) }
                                     .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
                             ) {
-                                PersonAvatar(
-                                    contact.number,
-                                    size = 40.dp,
-                                    initials = avatarInitials(contact.name)
-                                )
+                                PersonAvatar("#", size = 40.dp)
                                 Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = highlightedName(
-                                                contact.name,
-                                                typed,
-                                                MaterialTheme.colorScheme.primary
-                                            ),
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                        if (contact.workProfile) {
-                                            Spacer(Modifier.width(6.dp))
-                                            WorkProfileBadge()
-                                        }
-                                    }
                                     Text(
-                                        stringResource(R.string.contact_mobile, formatPhoneNumber(contact.number)),
+                                        text = context.getString(
+                                            R.string.new_chat_send_to,
+                                            formatPhoneNumber(typed)
+                                        ),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                    Text(
+                                        text = typed,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -301,12 +288,49 @@ fun NewChatScreen(
                                     )
                                 }
                             }
-                            if (index != filtered.lastIndex) {
-                                Spacer(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(2.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        }
+                    }
+                    itemsIndexed(filtered, key = { _, contact -> contact.number }) { index, contact ->
+                        val row = index + if (canSendTo) 1 else 0
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .background(
+                                    color = MaterialTheme.colorScheme.startChatListRow,
+                                    shape = startChatRowShape(row, rowCount)
+                                )
+                                .clickable { onPick(contact.number, contact.name) }
+                                .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
+                        ) {
+                            PersonAvatar(
+                                contact.number,
+                                size = 40.dp,
+                                initials = avatarInitials(contact.name)
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = highlightedName(
+                                            contact.name,
+                                            typed,
+                                            MaterialTheme.colorScheme.primary
+                                        ),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                    if (contact.workProfile) {
+                                        Spacer(Modifier.width(6.dp))
+                                        WorkProfileBadge()
+                                    }
+                                }
+                                Text(
+                                    stringResource(R.string.contact_mobile, formatPhoneNumber(contact.number)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

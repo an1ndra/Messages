@@ -19,7 +19,15 @@
     <string name="chat_media_location">الموقع</string>
     <string name="location_use_mine">استخدم موقعي</string>
     <string name="location_hint">الصق رابط موقع أو اكتب مكانًا</string>
-    <string name="location_precision_warning">يمكن للمستقبِل رؤية هذا الموقع. عدّله أولاً إذا أردت منطقة تقريبية فقط.</string>
+    <string name="location_precision_warning">يمكن لأي شخص ترسل إليه رؤية هذا الموقع بالدقة المعروضة.</string>
+    <string name="location_reload">احصل على موقع جديد</string>
+    <string name="location_locating">جارٍ تحديد الموقع…</string>
+    <string name="location_waiting">في انتظار إشارة دقيقة</string>
+    <string name="location_accuracy">دقيق حتى %1$s</string>
+    <string name="location_imprecise">ليس دقيقًا بعد</string>
+    <string name="attach_wrong_image">هذا الملف ليس صورة</string>
+    <string name="attach_wrong_video">هذا الملف ليس فيديو</string>
+    <string name="attach_wrong_audio">هذا الملف ليس ملف صوت</string>
     <string name="mms_download_title">تنزيل رسالة</string>
     <string name="mms_download_text">جارٍ إحضارها من مشغّلك</string>
     <string name="mms_download_failed_title">تعذّر تنزيل الرسالة</string>

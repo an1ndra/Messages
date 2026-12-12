@@ -182,7 +182,9 @@ class MmsFacadeTest {
         val pdu = recorder.snapshot().single { it.name == "pdu" }
         assertEquals("send", pdu.category)
         assertTrue("expected a submission line, got $pdu", pdu.toString().contains("from=insert-address-token"))
-        assertTrue(pdu.toString().contains("to=+***0000/TYPE=PLMN")) // masked at the facts boundary
+        // Masked on the way into the report: the number the message went to is
+        // not what this line exists to publish.
+        assertTrue(pdu.toString().contains("to=+***0000/TYPE=PLMN"))
         assertTrue(pdu.toString().contains("parts=smil.xml/application/smil"))
         assertTrue(pdu.toString().contains("headers=8c.98.8d."))
     }

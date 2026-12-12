@@ -65,10 +65,12 @@ import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.groupPickSelected
 import com.anindra.messages.ui.theme.startChatChip
+import com.anindra.messages.ui.theme.startChatContainer
+import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.ui.theme.startChatField
-import com.anindra.messages.ui.theme.startChatChip
 import com.anindra.messages.ui.theme.startChatFieldBorder
 import com.anindra.messages.ui.theme.startChatListRow
+import com.anindra.messages.ui.theme.startChatPage
 
 /**
  * Google Messages' New group step. The title turns into "New group MMS" once a
@@ -107,7 +109,7 @@ fun NewGroupScreen(
     val filtered = contacts.filter { contactMatchesQuery(it.name, it.number, query) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.startChatPage,
         topBar = {
             TopAppBar(
                 title = {
@@ -127,7 +129,7 @@ fun NewGroupScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.startChatPage
                 )
             )
         }
@@ -286,26 +288,10 @@ fun NewGroupScreen(
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
                                     else MaterialTheme.colorScheme.startChatListRow,
-                                    shape = when {
-                                        picked -> CircleShape
-                                        filtered.size == 1 -> RoundedCornerShape(14.dp)
-                                        // Google Messages rounds the group's outer
-                                        // corners only: the first card's top, the
-                                        // last card's bottom, and 2dp elsewhere.
-                                        index == 0 -> RoundedCornerShape(
-                                            topStart = 14.dp,
-                                            topEnd = 14.dp,
-                                            bottomStart = 2.dp,
-                                            bottomEnd = 2.dp
-                                        )
-                                        index == filtered.lastIndex -> RoundedCornerShape(
-                                            topStart = 2.dp,
-                                            topEnd = 2.dp,
-                                            bottomStart = 14.dp,
-                                            bottomEnd = 14.dp
-                                        )
-                                        else -> RoundedCornerShape(2.dp)
-                                    }
+                                    // One decision, shared with the new-chat
+                                    // list so the two pickers cannot drift.
+                                    shape = if (picked) CircleShape
+                                    else startChatRowShape(index, filtered.size)
                                 )
                                 .clickable {
                                     if (picked) {
@@ -362,8 +348,8 @@ fun NewGroupScreen(
 
             if (chosen.size >= 2) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.startChatContainer,
+                    contentColor = MaterialTheme.colorScheme.startChatContent,
                     shape = CircleShape,
                     shadowElevation = 6.dp,
                     modifier = Modifier

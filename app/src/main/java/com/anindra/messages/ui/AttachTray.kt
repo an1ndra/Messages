@@ -33,6 +33,20 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.motionSpring
 
+/**
+ * The tint for the tile at [index].
+ *
+ * Only the scheme's two chromatic accents are used. The cycle used to include
+ * `secondary`, which is the *muted* role — `#BFC6DC` in dark and AMOLED,
+ * `#575E71` in light — so the third and sixth tiles (Video and Contact) came
+ * out looking uncoloured beside the rest.
+ */
+internal fun attachAccent(index: Int, colors: androidx.compose.material3.ColorScheme) =
+    if (index % 2 == 0) colors.primary else colors.tertiary
+
+/** Which role [attachAccent] picked, for the tray's debug line and its tests. */
+internal fun attachAccentName(index: Int): String = if (index % 2 == 0) "primary" else "tertiary"
+
 /** One action the tray offers, beside the camera tile. */
 internal data class AttachAction(
     val label: String,
@@ -132,9 +146,6 @@ internal fun AttachTray(
     keyboardHeight: Dp? = null
 ) {
     val colors = MaterialTheme.colorScheme
-    // One accent per tile, cycled from the scheme's three so a dynamic palette
-    // keeps them related instead of turning the tray into a paint chart.
-    val accents = listOf(colors.primary, colors.tertiary, colors.secondary)
     val tiles = listOf(AttachAction(cameraLabel, cameraIcon, onCamera)) + actions
     val rows = (tiles.size + AttachTrayMetrics.COLUMNS - 1) / AttachTrayMetrics.COLUMNS
     Column(
@@ -170,13 +181,18 @@ internal fun AttachTray(
                             row.forEachIndexed { column, action ->
                                 val index =
                                     rowIndex * AttachTrayMetrics.COLUMNS + column
+                                android.util.Log.d(
+                                    "AttachTrayTint",
+                                    "index=$index label=${action.label}" +
+                                        " accent=${attachAccentName(index)}"
+                                )
                                 AttachTile(
                                     label = action.label,
                                     icon = action.icon,
                                     width = sizes.tile,
                                     height = sizes.tileHeight,
                                     onClick = action.onClick,
-                                    iconTint = accents[index % accents.size]
+                                    iconTint = attachAccent(index, colors)
                                 )
                             }
                             // A final row with fewer tiles keeps their width

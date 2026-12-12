@@ -25,15 +25,19 @@
     <string name="new_chat_send_to">Отправить на номер %s</string>
     <string name="text_placeholder">Текстовое сообщение</string>
     <string name="conversations_archived">Архив</string>
-    <string name="conversations_spam_blocked">Спам и блокировка</string>
+    <string name="conversations_spam_blocked">Заблокировано</string>
     <string name="conversations_back_to_top">Наверх</string>
-    <string name="conversations_spam_blocked_empty">Нет переписок со спамом или заблокированных</string>
+    <string name="conversations_spam_blocked_empty">Нет заблокированных переписок</string>
     <string name="spam_tab_conversations">Переписки</string>
     <string name="spam_tab_messages">Сообщения</string>
     <string name="spam_blocked_messages_empty">Нет заблокированных сообщений</string>
     <string name="spam_message_deleted">Сообщение удалено</string>
     <string name="conversations_messages">Сообщения</string>
     <string name="conversations_me">Я</string>
+    <string name="owner_avatar_title">Ваше фото профиля</string>
+    <string name="owner_avatar_body">Показывается на аватаре в верхней панели.</string>
+    <string name="owner_avatar_add">Добавить фото</string>
+    <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
 

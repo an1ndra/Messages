@@ -38,6 +38,7 @@ import com.anindra.messages.ui.theme.a11yOptions
 import com.anindra.messages.ui.theme.schemeFor
 import com.anindra.messages.ui.theme.startChatContainer
 import com.anindra.messages.ui.theme.startChatContent
+import com.anindra.messages.ui.theme.startChatPage
 import com.anindra.messages.ui.theme.themeIsDark
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -92,7 +93,16 @@ data class MmsDetails(
      * writes, so a script can assert that a group MMS was recognised as a group
      * from a `uiautomator` dump instead of a screenshot.
      */
-    val groups: String = ""
+    val groups: String = "",
+    /**
+     * One sentence per announced MMS that has not been fetched yet (#613).
+     *
+     * The activity trace below says what each transfer reported; this says what
+     * it means: still trying, or stopped and why. Both come from the owners of
+     * that state — the provider rows and the download budget — so the report
+     * cannot describe a message the app has given up on as if it were in flight.
+     */
+    val downloads: List<String> = emptyList()
 ) {
     fun storeLine(): String =
         "$rows row(s), $multiPart from multi-part MMS" +
@@ -139,6 +149,11 @@ data class AppDetails(
     val resolvedBackground: String = "",
     /** The "Start chat" pill's content on its container, as "#RRGGBB on #RRGGBB". */
     val resolvedStartChat: String = "",
+    /**
+     * The page the start-chat flow paints, as #RRGGBB. Reported apart from the
+     * theme's page so a screen that fell back to a lighter surface shows it.
+     */
+    val resolvedStartChatPage: String = "",
     /** The silhouette ink an avatar resolves to under the current scheme. */
     val resolvedAvatarInk: String = "",
     /** The edge the back-to-top shortcut animates in from, as the button declares it. */
@@ -342,6 +357,7 @@ object DiagnosticsReport {
             appendLine("Calendar: ${data.appDetails.calendar}")
             appendLine("Calendar sample: ${data.appDetails.calendarSample}")
             appendLine("Resolved page colour: ${data.appDetails.resolvedBackground}")
+            appendLine("Resolved start-chat page: ${data.appDetails.resolvedStartChatPage}")
             appendLine("Resolved Start chat colours: ${data.appDetails.resolvedStartChat}")
             if (data.appDetails.backToTopEntry.isNotBlank()) {
                 appendLine("Back-to-top entry: ${data.appDetails.backToTopEntry}")
@@ -496,6 +512,13 @@ object DiagnosticsReport {
             appendLine("Imported: ${data.mms.storeLine()}")
             data.mms.providerLines().forEach { appendLine(it) }
             appendLine("Groups: ${data.mms.groupLine()}")
+            appendLine()
+            appendLine("--- MMS downloads ---")
+            if (data.mms.downloads.isEmpty()) {
+                appendLine("Nothing is waiting to be downloaded.")
+            } else {
+                data.mms.downloads.forEach { appendLine(it) }
+            }
             appendLine()
             appendLine("--- MMS activity ---")
             if (data.mmsTrace.isEmpty()) {
@@ -753,6 +776,13 @@ object DiagnosticsReport {
                 ),
                 a11y = a11y
             ),
+            resolvedStartChatPage = resolvedStartChatPageHex(
+                settings.themeMode,
+                systemIsDark(),
+                com.anindra.messages.ui.theme.dynamicSchemeOrNull(
+                    context, settings.themeMode, themeIsDark(settings.themeMode, systemIsDark())
+                )
+            ),
             resolvedAvatarInk = resolvedAvatarInkHex(
                 settings.themeMode,
                 systemIsDark(),
@@ -820,10 +850,32 @@ internal fun resolvedBackgroundHex(
     systemIsDark: Boolean,
     dynamic: androidx.compose.material3.ColorScheme? = null,
     a11y: A11yOptions = A11yOptions.DISABLED
+): String = resolvedRoleHex(mode, systemIsDark, dynamic, a11y) { it.background }
+
+/**
+ * The page the start-chat flow (New conversation, New group, Name this group)
+ * resolves to, through the same [com.anindra.messages.ui.theme.startChatPage]
+ * role those screens paint with. Reported separately from the theme's page so a
+ * screen that fell back to a lighter surface shows up here as a different hex.
+ */
+internal fun resolvedStartChatPageHex(
+    mode: String,
+    systemIsDark: Boolean,
+    dynamic: androidx.compose.material3.ColorScheme? = null,
+    a11y: A11yOptions = A11yOptions.DISABLED
+): String = resolvedRoleHex(mode, systemIsDark, dynamic, a11y) { it.startChatPage }
+
+/** One scheme role as #RRGGBB, so the report cannot format colours two ways. */
+private fun resolvedRoleHex(
+    mode: String,
+    systemIsDark: Boolean,
+    dynamic: androidx.compose.material3.ColorScheme?,
+    a11y: A11yOptions,
+    role: (androidx.compose.material3.ColorScheme) -> androidx.compose.ui.graphics.Color
 ): String {
-    val color = schemeFor(
-        mode, a11y, themeIsDark(mode, systemIsDark), dynamic
-    ).background
+    val color = role(
+        schemeFor(mode, a11y, themeIsDark(mode, systemIsDark), dynamic)
+    )
     // Compose's Color channels are Floats in 0..1, not the packed ARGB Int, so
     // each has to be scaled and rounded before it can be formatted as hex.
     fun channel(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255)
@@ -831,11 +883,11 @@ internal fun resolvedBackgroundHex(
 }
 
 /**
- * The "Start chat" pill's content and container as "#RRGGBB on #RRGGBB", read
- * through the same [startChatContent]/[startChatContainer] pair the FAB paints
- * with. A wallpaper palette can hand back a dark container and a dark primary,
- * which is legible in no screenshot-free way except by checking the pair's
- * contrast here.
+ * The start-chat action pair as "#RRGGBB on #RRGGBB", read through the same
+ * [startChatContent]/[startChatContainer] the Start chat FAB, the "Create group"
+ * pill and "Next" paint with. A wallpaper palette can hand back a dark container
+ * and a dark primary, which is legible in no screenshot-free way except by
+ * checking the pair's contrast here.
  */
 internal fun resolvedStartChatHex(
     mode: String,

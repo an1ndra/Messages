@@ -5,10 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The start-chat surfaces, measured on Google Messages in both schemes: white
- * cards in light; in dark the To field sits on the page colour (#1E1F20), the
- * result rows a step darker (#131314), the group-name field a step lighter
- * (#333537), and the picked-row band is #343A43.
+ * The start-chat surfaces. The flow opens on the conversation list's page role,
+ * so in dark the field and the result rows sit one step above it instead of the
+ * rows matching Google Messages' measured page colour; light keeps the white
+ * cards, and the group-name field and picked-row band are still the measured
+ * ones.
  */
 class StartChatSurfaceColorTest {
 
@@ -28,7 +29,7 @@ class StartChatSurfaceColorTest {
     @Test
     fun darkMatchesTheMeasuredSurfaces() {
         assertEquals("#1E1F20", hex(DarkColors.startChatField))
-        assertEquals("#131314", hex(DarkColors.startChatListRow))
+        assertEquals("#1E1F20", hex(DarkColors.startChatListRow))
         assertEquals("#333537", hex(DarkColors.groupNameField))
         assertEquals("#3E4759", hex(DarkColors.groupPickSelected)) // secondaryContainer-derived (dynamic-safe)
     }
@@ -49,7 +50,7 @@ class StartChatSurfaceColorTest {
     @Test
     fun amoledKeepsItsOwnSteps() {
         assertEquals("#111111", hex(AmoledColors.startChatField))
-        assertEquals("#000000", hex(AmoledColors.startChatListRow))
+        assertEquals("#111111", hex(AmoledColors.startChatListRow))
         assertEquals("#232323", hex(AmoledColors.groupNameField))
     }
 }

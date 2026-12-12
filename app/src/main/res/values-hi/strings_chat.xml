@@ -19,7 +19,15 @@
     <string name="chat_media_location">स्थान</string>
     <string name="location_use_mine">मेरा स्थान उपयोग करें</string>
     <string name="location_hint">स्थान लिंक चिपकाएँ या जगह लिखें</string>
-    <string name="location_precision_warning">प्राप्तकर्ता यह स्थान देखेगा। यदि केवल मोटा क्षेत्र चाहिए तो पहले इसे संपादित करें।</string>
+    <string name="location_precision_warning">जिसे भी आप भेजेंगे, वह इस स्थान को दिखाई गई सटीकता के साथ देख सकता है।</string>
+    <string name="location_reload">नई लोकेशन लें</string>
+    <string name="location_locating">लोकेशन ढूँढी जा रही है…</string>
+    <string name="location_waiting">सटीक सिग्नल की प्रतीक्षा</string>
+    <string name="location_accuracy">%1$s तक सटीक</string>
+    <string name="location_imprecise">अभी बहुत सटीक नहीं</string>
+    <string name="attach_wrong_image">यह फ़ाइल छवि नहीं है</string>
+    <string name="attach_wrong_video">यह फ़ाइल वीडियो नहीं है</string>
+    <string name="attach_wrong_audio">यह फ़ाइल ऑडियो फ़ाइल नहीं है</string>
     <string name="mms_download_title">संदेश डाउनलोड हो रहा है</string>
     <string name="mms_download_text">आपका ऑपरेटर इसे ला रहा है</string>
     <string name="mms_download_failed_title">संदेश डाउनलोड नहीं हो सका</string>

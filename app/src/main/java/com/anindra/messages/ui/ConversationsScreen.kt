@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -97,6 +98,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -122,7 +124,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -155,11 +159,12 @@ import com.anindra.messages.data.StarredMessage
 import com.anindra.messages.data.ConversationList
 import com.anindra.messages.data.SwipeAction
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -266,6 +271,22 @@ fun ConversationsScreen(
         (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     val sheetConvo = conversations.find { it.id == sheetConvoId }
+    // The owner's own picture, behind a long press on the top bar's avatar.
+    var ownerSheetOpen by remember { mutableStateOf(false) }
+    val ownerStore = remember { com.anindra.messages.data.OwnerAvatarStore.forContext(context) }
+    val ownerRevision = ownerStore.revision
+    val deviceProfilePhoto by produceState<String?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { resolveOwnerPhotoUri(context) }
+    }
+    val ownerPhoto = remember(ownerRevision) { ownerStore.custom() }
+    val ownerAvatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { picked ->
+        if (picked != null) {
+            ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+        }
+        ownerSheetOpen = false
+    }
     // #340: long-press starts a multi-conversation selection so several threads
     // can be deleted in one go, like the message-level selection inside a chat.
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -279,6 +300,7 @@ fun ConversationsScreen(
     val rowSettings = remember(settingsRevision) {
         RowSettings(
             pinnedEnabled = vm.settings.pinnedEnabled,
+            draftsEnabled = vm.settings.draftsEnabled,
             archivingEnabled = vm.settings.archivingEnabled,
             blockingEnabled = vm.settings.blockingEnabled,
             swipeEnabled = leftSwipe || rightSwipe,
@@ -426,7 +448,9 @@ fun ConversationsScreen(
     LaunchedEffect(conversations) { vm.classifyInboxCategories(conversations) }
     // One Contacts pass for every row, so no avatar runs its own lookup while
     // composing. Keyed on the addresses: a new message must not re-scan.
-    val avatarAddresses = remember(conversations) { conversations.map { it.address } }
+    val avatarAddresses = remember(conversations) {
+        conversations.flatMap { listOf(it.address) + it.members }
+    }
     LaunchedEffect(avatarAddresses) { vm.refreshContactPhotos(avatarAddresses) }
     LaunchedEffect(vm.settings.inboxCategoriesEnabled) {
         if (!vm.settings.inboxCategoriesEnabled) vm.inboxCategory = null
@@ -614,7 +638,23 @@ fun ConversationsScreen(
                         IconButton(onClick = { searching = true }) {
                             Icon(Icons.Outlined.Search, stringResource(R.string.icon_search))
                         }
-                        IconButton(onClick = onOpenSettings) {
+                        val haptics = LocalHapticFeedback.current
+                        val ownerLabel = stringResource(R.string.owner_avatar_title)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .combinedClickable(
+                                    onClick = onOpenSettings,
+                                    onLongClickLabel = ownerLabel,
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        ownerSheetOpen = true
+                                    }
+                                )
+                                .semantics { contentDescription = ownerLabel },
+                            contentAlignment = Alignment.Center
+                        ) {
                             OwnerAvatar(
                                 size = 32.dp,
                                 backgroundColor = MaterialTheme.colorScheme.primary,
@@ -852,6 +892,27 @@ fun ConversationsScreen(
     ) {
         BackToTopFab(onClick = { scope.launch { listState.animateScrollToItem(0) } })
     }
+    }
+
+    if (ownerSheetOpen) {
+        OwnerProfileSheet(onDismiss = { ownerSheetOpen = false }) {
+            OwnerProfileSheetContent(
+                preview = com.anindra.messages.data.OwnerAvatarStore.resolve(
+                    custom = ownerPhoto,
+                    deviceProfile = deviceProfilePhoto,
+                ),
+                hasCustom = ownerPhoto != null,
+                onAdd = {
+                    ownerAvatarPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onRemove = {
+                    ownerStore.clear()
+                    ownerSheetOpen = false
+                },
+            )
+        }
     }
 
     if (sheetConvo != null) {
@@ -1282,7 +1343,7 @@ internal fun ConversationRow(
     val senderLabel = ContactDetails.listLabel(
         convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
     )
-    val hasDraft = convo.draft.isNotBlank()
+    val hasDraft = settings.draftsEnabled && convo.draft.isNotBlank()
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
     val previewLabel = ConversationPreview.text(
         convo,
@@ -1290,7 +1351,8 @@ internal fun ConversationRow(
         scheduledLabel,
         context.getString(R.string.chat_draft_prefix),
         context.getString(R.string.chat_scheduled_prefix),
-        context.getString(R.string.convo_your_prefix)
+        context.getString(R.string.convo_your_prefix),
+        draftsShown = settings.draftsEnabled
     )
     val a11yLabel = A11y.describe(
         senderLabel,
@@ -1336,7 +1398,8 @@ internal fun ConversationRow(
                 name = convo.name,
                 address = convo.address,
                 groupTitle = convo.groupTitle,
-                photoModel = convo.groupAvatar.takeIf { it.isNotBlank() }
+                photoModel = convo.groupAvatar.takeIf { it.isNotBlank() },
+                memberAddresses = convo.members
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

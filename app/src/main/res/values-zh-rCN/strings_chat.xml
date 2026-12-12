@@ -18,7 +18,15 @@
     <string name="chat_media_location">位置</string>
     <string name="location_use_mine">使用我的位置</string>
     <string name="location_hint">粘贴位置链接或输入地点</string>
-    <string name="location_precision_warning">收件人将看到此位置。如只需大致区域，请先编辑。</string>
+    <string name="location_precision_warning">接收者可以看到此位置，精度如所示。</string>
+    <string name="location_reload">重新获取位置</string>
+    <string name="location_locating">正在获取位置…</string>
+    <string name="location_waiting">等待精确信号</string>
+    <string name="location_accuracy">精度 %1$s</string>
+    <string name="location_imprecise">还不够精确</string>
+    <string name="attach_wrong_image">该文件不是图片</string>
+    <string name="attach_wrong_video">该文件不是视频</string>
+    <string name="attach_wrong_audio">该文件不是音频文件</string>
     <string name="mms_download_title">正在下载信息</string>
     <string name="mms_download_text">运营商正在获取</string>
     <string name="mms_download_failed_title">无法下载信息</string>

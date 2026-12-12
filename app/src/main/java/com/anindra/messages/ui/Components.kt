@@ -1,8 +1,6 @@
 package com.anindra.messages.ui
 
 import android.content.Context
-import android.net.Uri
-import android.provider.ContactsContract
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
@@ -48,10 +46,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -150,10 +150,11 @@ fun conversationAvatarSpec(
 }
 
 /**
- * Google Messages gives an unnamed group its members' initials: two stacked
- * circles for a pair, a three-circle triangle for a trio (measured on the live
- * list: 26dp circles, top centred, the other two at the bottom corners), and a
- * 2x2 grid from four on.
+ * A group paints its members' own pictures when they have one, falling back to
+ * their initials: two stacked circles for a pair, a three-circle triangle for a
+ * trio (measured on the live list: 26dp circles, top centred, the other two at
+ * the bottom corners), and a 2x2 grid from four on. A picture the user chose for
+ * the group replaces the whole composite.
  */
 @Composable
 fun ConversationAvatar(
@@ -162,9 +163,21 @@ fun ConversationAvatar(
     groupTitle: String = "",
     size: Dp = 48.dp,
     modifier: Modifier = Modifier,
-    photoModel: Any? = null
+    photoModel: Any? = null,
+    /** The group's members, in the order their names build [name]. */
+    memberAddresses: List<String> = emptyList()
 ) {
     val spec = conversationAvatarSpec(name, address, groupTitle)
+    if (photoModel != null) {
+        PersonAvatar(
+            spec.key,
+            size = size,
+            modifier = modifier,
+            photoModel = photoModel,
+            initials = spec.initials.firstOrNull()
+        )
+        return
+    }
     if (spec.initials.size >= 3) {
         val dot = size * if (spec.initials.size == 3) 0.54f else 0.46f
         val rings = listOf(
@@ -176,7 +189,7 @@ fun ConversationAvatar(
             if (spec.initials.size == 3) {
                 rings.forEach { (place, index) ->
                     PersonAvatar(
-                        spec.key + spec.initials[index],
+                        groupSlotKey(spec, index, memberAddresses),
                         size = dot,
                         initials = spec.initials[index],
                         modifier = Modifier.align(place)
@@ -188,7 +201,7 @@ fun ConversationAvatar(
                     Alignment.BottomStart, Alignment.BottomEnd
                 ).forEachIndexed { index, place ->
                     PersonAvatar(
-                        spec.key + spec.initials[index],
+                        groupSlotKey(spec, index, memberAddresses),
                         size = dot,
                         initials = spec.initials[index],
                         modifier = Modifier.align(place)
@@ -200,13 +213,13 @@ fun ConversationAvatar(
         val dot = size * 0.62f
         Box(modifier.size(size)) {
             PersonAvatar(
-                spec.key,
+                groupSlotKey(spec, 0, memberAddresses),
                 size = dot,
                 initials = spec.initials[0],
                 modifier = Modifier.align(Alignment.TopStart)
             )
             PersonAvatar(
-                spec.key + spec.initials[1],
+                groupSlotKey(spec, 1, memberAddresses),
                 size = dot,
                 initials = spec.initials[1],
                 modifier = Modifier.align(Alignment.BottomEnd)
@@ -217,7 +230,6 @@ fun ConversationAvatar(
             spec.key,
             size = size,
             modifier = modifier,
-            photoModel = photoModel,
             initials = spec.initials.firstOrNull()
         )
     }
@@ -226,8 +238,68 @@ fun ConversationAvatar(
 /** First letter of a display name, the way Google Messages paints an avatar.
  *  Grapheme-aware: combining marks, ZWJ/flag clusters and supplementary-plane
  *  letters stay whole, and uppercasing uses the caller's locale. */
+/**
+ * The key one slot of a group's composite avatar draws through: the member's
+ * address, so the slot can show that person's own picture and colour.
+ *
+ * Without a member list it keeps the original name-based keys, so an avatar
+ * can never be repainted just because the list was not supplied.
+ */
+internal fun groupSlotKey(
+    spec: ConversationAvatarSpec,
+    index: Int,
+    memberAddresses: List<String>
+): String = memberAddresses.getOrNull(index)
+    ?: if (index == 0 && spec.initials.size == 2) spec.key
+    else spec.key + spec.initials[index]
+
+/** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
     BidiText.initials(name)?.takeIf { it.any(Char::isLetter) }
+
+/**
+ * The initial's text size for a circle of [size].
+ *
+ * Built from the circle's pixels rather than its dp value: an avatar is a
+ * fixed-size graphic, so raising the system font scale must not grow the letter
+ * out of its circle.
+ */
+internal fun avatarInitialTextSize(size: Dp, density: Density): TextUnit =
+    with(density) { (size.toPx() * 0.45f).toSp() }
+
+/**
+ * Cap height, in em, above the baseline — about 0.71 for Roboto and the bundled
+ * DM Sans/Inter/Figtree/Poppins. Used only by the probe below to turn a baseline
+ * into where the letter's ink actually sits.
+ */
+private const val AVATAR_CAP_HEIGHT_EM = 0.71f
+
+/**
+ * Logs where an initial's ink lands inside its circle, in dp from the circle's
+ * top.
+ *
+ * A letter that is vertically off-centre cannot be asserted from a UI dump, and
+ * the two-initial group dot is where it used to hide: this is what the avatar
+ * regression script reads. The value comes from the measured layout, not from a
+ * second copy of the centring rule.
+ */
+private fun avatarGlyphProbe(
+    key: String,
+    size: Dp,
+    density: Density,
+    result: TextLayoutResult
+) {
+    val circlePx = with(density) { size.toPx() }
+    val boxPx = result.size.height.toFloat()
+    val topPx = (circlePx - boxPx) / 2f
+    val baselinePx = topPx + result.firstBaseline
+    val glyphPx = with(density) { avatarInitialTextSize(size, density).toPx() }
+    val capCenterDp = (baselinePx - glyphPx * (AVATAR_CAP_HEIGHT_EM / 2f)) / density.density
+    android.util.Log.d(
+        "AvatarGlyph",
+        "key=$key circle=${size.value} box=${boxPx / density.density} cap=$capCenterDp"
+    )
+}
 
 /** Google-Messages style contact avatar: contact photo if available, else silhouette. */
 @Composable
@@ -283,12 +355,22 @@ fun PersonAvatar(
                 modifier = Modifier.size(size).clip(CircleShape)
             )
         } else if (initials != null) {
+            val density = LocalDensity.current
             Text(
                 text = initials,
                 color = glyphTint,
+                // titleLarge carries a 28sp line height. Overriding only the
+                // font size left the glyph at the bottom of that line box, so a
+                // letter on a small group dot sat on the circle's lower edge
+                // instead of its centre. Unspecified lets the box hug the
+                // glyph; the parent Box centres it.
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = with(LocalDensity.current) { (size.value * 0.45f).sp }
-                )
+                    fontSize = avatarInitialTextSize(size, density),
+                    lineHeight = TextUnit.Unspecified
+                ),
+                onTextLayout = { result ->
+                    avatarGlyphProbe(key, size, density, result)
+                }
             )
         } else {
             Icon(
@@ -301,13 +383,12 @@ fun PersonAvatar(
     }
 }
 
-/** Resolves the contact's photo URI via ContactsContract (no caching). */
 /**
  * The owner's own contact card photo, if they set one on the device. Android
  * keeps it on the profile row of the contacts provider, which is a different
  * cursor from a phone-number lookup.
  */
-private fun resolveOwnerPhotoUri(context: Context): String? = try {
+internal fun resolveOwnerPhotoUri(context: Context): String? = try {
     context.contentResolver.query(
         android.provider.ContactsContract.Profile.CONTENT_URI,
         arrayOf(android.provider.ContactsContract.CommonDataKinds.Photo.PHOTO_URI),
@@ -333,10 +414,19 @@ fun OwnerAvatar(
     tint: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val context = LocalContext.current
-    val photo by produceState<String?>(initialValue = null) {
+    val store = remember { com.anindra.messages.data.OwnerAvatarStore.forContext(context) }
+    val revision = store.revision
+    val devicePhoto by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { resolveOwnerPhotoUri(context) }
     }
-    val uri = photo
+    // The picked photo wins over the device profile; both fall back to the
+    // silhouette, through the one precedence the store owns.
+    val uri = remember(revision, devicePhoto) {
+        com.anindra.messages.data.OwnerAvatarStore.resolve(
+            custom = store.custom(),
+            deviceProfile = devicePhoto,
+        )
+    }
     if (uri != null) {
         coil3.compose.AsyncImage(
             model = uri,
@@ -357,36 +447,12 @@ fun OwnerAvatar(
 
 private fun resolveContactPhoto(context: Context, number: String): String {
     val now = System.currentTimeMillis()
-    // The normalised lookup first: the provider's phone_lookup rejects some
-    // spellings (a leading '+', a national form when the contact is stored in
-    // E.164), which is what made a saved contact show an initial on phones
-    // whose contacts are stored internationally.
+    // One resolver with the repository's batch (ContactLookup.photoFor), so an
+    // avatar composed before it and one resolved by it can never disagree.
     val matched = runCatching {
-        com.anindra.messages.data.ContactLookup.avatarFor(context, number)
+        com.anindra.messages.data.ContactLookup.photoFor(context, number)
     }.getOrNull()
-    if (matched != null) {
-        return com.anindra.messages.data.ContactPhotoStore.encode(matched.first, matched.second, now)
-    }
-    return try {
-        val lookupUri = Uri.withAppendedPath(
-            ContactsContract.AUTHORITY_URI, "phone_lookup/" + Uri.encode(number)
-        )
-        context.contentResolver.query(
-            lookupUri, arrayOf("photo_uri", "photo_id"), null, null, null
-        )?.use { c ->
-            if (!c.moveToFirst()) {
-                com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-            } else {
-                com.anindra.messages.data.ContactPhotoStore.encode(
-                    c.getString(0)?.ifBlank { null },
-                    if (c.isNull(1)) null else c.getLong(1),
-                    now
-                )
-            }
-        } ?: com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-    } catch (_: Exception) {
-        com.anindra.messages.data.ContactPhotoStore.encode(null, null, now)
-    }
+    return com.anindra.messages.data.ContactPhotoStore.encode(matched?.first, matched?.second, now)
 }
 
 /** Small briefcase glyph marking a contact that comes from the work profile. */

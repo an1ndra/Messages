@@ -60,9 +60,12 @@ class Lane7LocationPrecisionTest {
             "the dialog must carry the precise-location warning",
             dialog.contains("R.string.location_precision_warning")
         )
+        // Upstream redesigned the dialog around a fix-status card: the
+        // coordinates are the measured fix (rounded by LocationShare to
+        // 5 decimals), shown with their accuracy, not a free-text field.
         assertTrue(
-            "the link must remain a user-editable field",
-            dialog.contains("OutlinedTextField(") && dialog.contains("onValueChange = { text = it }")
+            "the dialog must show the fix status/accuracy card",
+            dialog.contains("LocationStatusCard(")
         )
     }
 }

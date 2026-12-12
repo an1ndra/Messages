@@ -850,7 +850,15 @@ fun ChatScreen(
     val toolbarSlide = motionSpring<IntOffset>(reduceMotion)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val convo by remember(conversationId) { vm.conversationById(conversationId) }.collectAsStateWithLifecycle(null)
+    val convoSeed = remember(conversationId) { vm.cachedConversation(conversationId) }
+    LaunchedEffect(conversationId) {
+        android.util.Log.d(
+            "ChatHeader",
+            "conversation=$conversationId seeded=${convoSeed != null}"
+        )
+    }
+    val convo by remember(conversationId) { vm.conversationById(conversationId) }
+        .collectAsStateWithLifecycle(convoSeed)
     val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     var isGroupConversation by remember(conversationId, membershipRevision) {
         mutableStateOf(false)
@@ -1236,10 +1244,25 @@ fun ChatScreen(
         }
     }
 
+    // Each picker is launched with a filter, and each result is checked against
+    // it: a provider may ignore the hint, and a tile that says "gallery" must
+    // not quietly attach a clip.
+    fun accept(uris: List<android.net.Uri>, kind: AttachKind): List<android.net.Uri> {
+        val (right, wrong) = uris.partition { uri ->
+            kind.accepts(context.contentResolver.getType(uri))
+        }
+        if (wrong.isNotEmpty()) {
+            Toast.makeText(context, context.getString(kind.rejection), Toast.LENGTH_SHORT).show()
+        }
+        return right
+    }
+
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris ->
-        uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
+        accept(uris, AttachKind.IMAGE)
+            .filter { it !in pendingMedia }
+            .forEach { pendingMedia.add(it) }
     }
 
     // Video keeps its own launcher: the gallery action is limited to pictures,
@@ -1247,18 +1270,20 @@ fun ChatScreen(
     val videoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) {
+        uri?.let { picked ->
             // Pre-flight against the carrier cap before staging: an oversized
             // clip can only fail later at the raw fitter, after being read.
             scope.launch(Dispatchers.IO) {
-                val verdict = com.anindra.messages.data.VideoFitProbe.probe(context, uri, carrierCapBytes)
+                val verdict = com.anindra.messages.data.VideoFitProbe.probe(context, picked, carrierCapBytes)
                 withContext(Dispatchers.Main) {
                     if (verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LARGE_BYTES ||
                         verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LONG
                     ) {
                         Toast.makeText(context, R.string.chat_video_too_large, Toast.LENGTH_LONG).show()
-                    } else if (uri !in pendingMedia) {
-                        pendingMedia.add(uri)
+                    } else {
+                        accept(listOf(picked), AttachKind.VIDEO)
+                            .filter { it !in pendingMedia }
+                            .forEach { pendingMedia.add(it) }
                     }
                 }
             }
@@ -1270,7 +1295,9 @@ fun ChatScreen(
     val audioLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+        uri?.let { accept(listOf(it), AttachKind.AUDIO) }
+            ?.filter { it !in pendingMedia }
+            ?.forEach { pendingMedia.add(it) }
     }
 
     // A contact leaves as a vCard attachment, so the receiving phone shows a
@@ -1601,6 +1628,9 @@ fun ChatScreen(
     // conversation alone meant a picture arriving seconds after the chat
     // settled found every window expired and left only its upper part showing.
     var userDraggedList by remember(conversationId) { mutableStateOf(false) }
+    // A reveal grows the row it belongs to; the follow effect below must not
+    // read that as "the user left the bottom" (ChatScrollFollow).
+    var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
             if (it is DragInteraction.Start) userDraggedList = true
@@ -1622,7 +1652,16 @@ fun ChatScreen(
             snapshotFlow { listState.bottomSnapshot() }.collect { snapshot ->
                 val info = listState.layoutInfo
                 if (snapshot.totalItems == 0) return@collect
-                if (!userDraggedList) {
+                val mayFollow = ChatScrollFollow.mayFollowBottom(
+                    android.os.SystemClock.uptimeMillis(), lastRevealAt
+                )
+                if (!mayFollow) {
+                    android.util.Log.d(
+                        "ChatScroll",
+                        "reveal changed the row height; bottom follow held back"
+                    )
+                }
+                if (!userDraggedList && mayFollow) {
                     val inset = info.viewportEndOffset - info.afterContentPadding
                     if (snapshot.lastRowShown && snapshot.bottomEdge <= inset + 1) {
                         hasScrolledToBottom = true
@@ -2321,8 +2360,15 @@ fun ChatScreen(
                             },
                             onTap = {
                                 if (selectionActive) toggleRowSelection(rowIds)
-                                else if (isRevealed) revealed.removeAll(rowIds.toSet())
-                                else revealed.addAll(rowIds)
+                                else {
+                                    lastRevealAt = android.os.SystemClock.uptimeMillis()
+                                    android.util.Log.d(
+                                        "ChatScroll",
+                                        "reveal toggled; bottom follow held back"
+                                    )
+                                    if (isRevealed) revealed.removeAll(rowIds.toSet())
+                                    else revealed.addAll(rowIds)
+                                }
                             },
                             // Selection still wins over the preview, otherwise a
                             // tap while selecting would open a full-screen view
@@ -2877,7 +2923,8 @@ internal fun ChatTopBar(
                     address = convo?.address ?: "?",
                     groupTitle = convo?.groupTitle.orEmpty(),
                     size = 36.dp,
-                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() }
+                    photoModel = convo?.groupAvatar?.takeIf { it.isNotBlank() },
+                    memberAddresses = convo?.members.orEmpty()
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f, fill = false)) {

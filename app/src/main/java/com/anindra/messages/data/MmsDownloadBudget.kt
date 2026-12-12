@@ -8,6 +8,9 @@ import org.json.JSONObject
 data class MmsDownloadSpend(
     val attempts: Int = 0,
     val lastAt: Long = 0L,
+    /** The last reported failure, kept so the report can say what went wrong. */
+    val resultCode: Int = 0,
+    val httpStatus: Int = 0,
     /**
      * The row was given up on before the budget ran out — the carrier answered
      * 404, refused the line, or the transfer reported a code nothing can be
@@ -66,12 +69,33 @@ class MmsDownloadBudget(
         save(rows)
     }
 
-    /** The row will not be fetched again: a failure, not a cooldown. */
-    fun fail(key: String, now: Long = System.currentTimeMillis()) {
+    /** What is known about [key], for the sentence the report prints about it. */
+    fun state(key: String): MmsDownloadSpend? = load()[key]
+
+    /** The trial failed: remembered so the report can say with what. */
+    fun recordFailure(
+        key: String,
+        resultCode: Int,
+        httpStatus: Int,
+        now: Long = System.currentTimeMillis(),
+    ) {
         val rows = load()
         val spend = rows[key] ?: MmsDownloadSpend()
+        rows[key] = spend.copy(lastAt = now, resultCode = resultCode, httpStatus = httpStatus)
+        save(rows)
+    }
+
+    /**
+     * Closes the row; returns true only on the first call, so a repeated
+     * completion cannot report the same failure again (#613).
+     */
+    fun fail(key: String, now: Long = System.currentTimeMillis()): Boolean {
+        val rows = load()
+        val spend = rows[key] ?: MmsDownloadSpend()
+        val first = !spend.failed
         rows[key] = spend.copy(failed = true, lastAt = now)
         save(rows)
+        return first
     }
 
     /** The row was fetched, or the user asked for it again: the budget starts over. */
@@ -117,6 +141,8 @@ class MmsDownloadBudget(
         private const val FIELD_ATTEMPTS = "n"
         private const val FIELD_LAST = "t"
         private const val FIELD_FAILED = "f"
+        private const val FIELD_RESULT = "r"
+        private const val FIELD_HTTP = "h"
 
         @Volatile
         private var instance: MmsDownloadBudget? = null
@@ -129,7 +155,10 @@ class MmsDownloadBudget(
             return synchronized(this) {
                 instance ?: MmsDownloadBudget(
                     read = { prefs.getString(PREF_KEY, null) },
-                    write = { prefs.edit().putString(PREF_KEY, it).apply() },
+                    // commit(), not apply(): a give-up is the state that keeps a
+                    // dead message from being re-requested, and a process killed
+                    // right after the write would lose a deferred one (#613).
+                    write = { prefs.edit().putString(PREF_KEY, it).commit() },
                 ).also { instance = it }
             }
         }
@@ -150,6 +179,8 @@ class MmsDownloadBudget(
                     rows[key] = MmsDownloadSpend(
                         attempts = row.optInt(FIELD_ATTEMPTS).coerceAtLeast(0),
                         lastAt = row.optLong(FIELD_LAST),
+                        resultCode = row.optInt(FIELD_RESULT),
+                        httpStatus = row.optInt(FIELD_HTTP),
                         failed = row.optBoolean(FIELD_FAILED),
                     )
                 }
@@ -165,6 +196,8 @@ class MmsDownloadBudget(
                         put(FIELD_KEY, key)
                         put(FIELD_ATTEMPTS, spend.attempts)
                         put(FIELD_LAST, spend.lastAt)
+                        put(FIELD_RESULT, spend.resultCode)
+                        put(FIELD_HTTP, spend.httpStatus)
                         put(FIELD_FAILED, spend.failed)
                     }
                 )

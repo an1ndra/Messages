@@ -25,15 +25,19 @@
     <string name="new_chat_send_to">إرسال إلى %s</string>
     <string name="text_placeholder">رسالة نصية</string>
     <string name="conversations_archived">المؤرشفة</string>
-    <string name="conversations_spam_blocked">الرسائل غير المرغوبة والمحظورة</string>
+    <string name="conversations_spam_blocked">المحظورة</string>
     <string name="conversations_back_to_top">العودة إلى الأعلى</string>
-    <string name="conversations_spam_blocked_empty">لا توجد محادثات غير مرغوبة أو محظورة</string>
+    <string name="conversations_spam_blocked_empty">لا توجد محادثات محظورة</string>
     <string name="spam_tab_conversations">المحادثات</string>
     <string name="spam_tab_messages">الرسائل</string>
     <string name="spam_blocked_messages_empty">لا توجد رسائل محظورة</string>
     <string name="spam_message_deleted">تم حذف الرسالة</string>
     <string name="conversations_messages">الرسائل</string>
     <string name="conversations_me">أنا</string>
+    <string name="owner_avatar_title">صورة ملفك الشخصي</string>
+    <string name="owner_avatar_body">تظهر على الأفاتار في الشريط العلوي.</string>
+    <string name="owner_avatar_add">إضافة صورة</string>
+    <string name="owner_avatar_remove">إزالة الصورة</string>
     <string name="conversations_allow_sms_access">السماح بالوصول إلى الرسائل القصيرة</string>
     <string name="conversations_sms_permission">يحتاج التطبيق إلى إذن لقراءة رسائل SMS القصيرة حتى تظهر محادثاتك هنا.</string>
 

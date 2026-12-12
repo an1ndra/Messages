@@ -1,7 +1,5 @@
 package com.anindra.messages.sms
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -18,8 +16,9 @@ import com.anindra.messages.R
  * The platform owns the transfer — `downloadMultimediaMessage` hands the job to
  * the carrier and reports back through [MmsDownloadReceiver] — so there are no
  * byte counts to show. The notice is therefore indeterminate on purpose: it says
- * a download is running and disappears when it finishes, which is the difference
- * between a slow picture and a lost one.
+ * a download is running and disappears when it finishes or when [TIMEOUT_MS]
+ * says the answer is not coming, which is the difference between a slow picture
+ * and a lost one.
  *
  * A message that failed every attempt gets [fail] instead of another spinner.
  * Without it the only signal was a notice that blinked in and out on a loop,
@@ -28,11 +27,19 @@ import com.anindra.messages.R
  */
 internal object MmsDownloadNotice {
 
-    private const val CHANNEL_ID = "mms_download"
-    private const val CHANNEL_NAME = "MMS downloads"
-    private const val FAILED_CHANNEL_ID = "mms_download_failed"
-    private const val FAILED_CHANNEL_NAME = "MMS download failures"
     private const val BASE_ID = 7_100
+
+    /**
+     * How long a spinner may stand for a transfer that has not reported.
+     *
+     * `downloadMultimediaMessage` is supposed to answer through the completion
+     * intent, but nothing makes that answer arrive: a message whose
+     * Content-Location is dead never reports at all, so the notice had no cancel
+     * and outlived the process that posted it — 18 of them on one phone, with no
+     * way to remove any (#641). This is the backstop; the transfer itself keeps
+     * running and the message is still imported if it lands.
+     */
+    const val TIMEOUT_MS = 10 * 60_000L
 
     /**
      * One notice per announced message, so two arriving at once both show. The
@@ -42,43 +49,25 @@ internal object MmsDownloadNotice {
      */
     fun idFor(rowId: Long): Int = BASE_ID + (rowId % 1_000).toInt()
 
-    private fun channel(
-        context: Context,
-        id: String,
-        name: String,
-        description: String,
-        importance: Int,
-    ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(id) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(id, name, importance).apply {
-                this.description = description
-                setShowBadge(false)
-            }
-        )
-    }
-
-    fun show(context: Context, rowId: Long) {
-        channel(
-            context,
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            "Shown while a picture or video message is downloading",
-            NotificationManager.IMPORTANCE_LOW,
-        )
+    fun show(context: Context, rowId: Long, timeoutMs: Long = TIMEOUT_MS) {
+        // Created with the other categories rather than here, so the switch in
+        // Android's notification settings exists before the first download does.
+        NotificationHelper.ensureDownloadChannels(context)
         val open = PendingIntent.getActivity(
             context,
             idFor(rowId),
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, NotificationChannels.MMS_DOWNLOAD)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(context.getString(R.string.mms_download_title))
             .setContentText(context.getString(R.string.mms_download_text))
             .setProgress(0, 0, true)
-            .setOngoing(true)
+            // Swipeable and self-expiring: an ongoing notice whose cancel never
+            // comes is the trap #641 reported, not progress.
+            .setOngoing(false)
+            .setTimeoutAfter(timeoutMs)
             .setSilent(true)
             .setContentIntent(open)
             .build()
@@ -98,13 +87,7 @@ internal object MmsDownloadNotice {
      */
     fun fail(context: Context, rowId: Long) {
         if (rowId <= 0) return
-        channel(
-            context,
-            FAILED_CHANNEL_ID,
-            FAILED_CHANNEL_NAME,
-            "Shown when a message could not be downloaded from the carrier",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        )
+        NotificationHelper.ensureDownloadChannels(context)
         val retry = PendingIntent.getBroadcast(
             context,
             idFor(rowId),
@@ -114,11 +97,23 @@ internal object MmsDownloadNotice {
                 .putExtra(MmsDownloadReceiver.EXTRA_MMS_ROW, rowId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(context, FAILED_CHANNEL_ID)
+        // A swipe is the user answering the notice; without this the app never
+        // learns about it and a pending retry puts the notice back (#613).
+        val dismiss = PendingIntent.getBroadcast(
+            context,
+            idFor(rowId),
+            Intent(MmsDownloadReceiver.ACTION_DISMISS)
+                .setPackage(context.packageName)
+                .setComponent(ComponentName(context, MmsDownloadReceiver::class.java))
+                .putExtra(MmsDownloadReceiver.EXTRA_MMS_ROW, rowId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(context, NotificationChannels.MMS_DOWNLOAD_FAILED)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(context.getString(R.string.mms_download_failed_title))
             .setContentText(context.getString(R.string.mms_download_failed_text))
             .setContentIntent(retry)
+            .setDeleteIntent(dismiss)
             .setAutoCancel(true)
             .setSilent(true)
             .setShowWhen(false)

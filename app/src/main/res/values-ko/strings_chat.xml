@@ -19,7 +19,15 @@
     <string name="chat_media_location">위치</string>
     <string name="location_use_mine">내 위치 사용</string>
     <string name="location_hint">위치 링크를 붙여넣거나 장소를 입력하세요</string>
-    <string name="location_precision_warning">받는 사람은 이 위치를 볼 수 있습니다. 대략적인 지역만 알리려면 먼저 편집하세요.</string>
+    <string name="location_precision_warning">받는 사람은 표시된 정확도로 이 위치를 볼 수 있습니다.</string>
+    <string name="location_reload">새 위치 가져오기</string>
+    <string name="location_locating">위치를 가져오는 중…</string>
+    <string name="location_waiting">정확한 신호를 기다리는 중</string>
+    <string name="location_accuracy">정확도 %1$s</string>
+    <string name="location_imprecise">아직 정확하지 않음</string>
+    <string name="attach_wrong_image">이 파일은 이미지가 아닙니다</string>
+    <string name="attach_wrong_video">이 파일은 동영상이 아닙니다</string>
+    <string name="attach_wrong_audio">이 파일은 오디오 파일이 아닙니다</string>
     <string name="mms_download_title">메시지 다운로드 중</string>
     <string name="mms_download_text">통신사에서 가져오는 중입니다</string>
     <string name="mms_download_failed_title">메시지를 다운로드할 수 없습니다</string>

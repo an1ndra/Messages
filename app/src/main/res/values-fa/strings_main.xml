@@ -47,6 +47,10 @@
     <string name="time_yesterday">دیروز</string>
     <string name="link_warning_confirm">پیش از باز کردن پیوندهای خارجی تأیید کنید</string>
     <string name="notification_channel_desc">اعلان‌های پیام جدید</string>
+    <string name="notification_channel_mms_download_title">دانلودهای پیام</string>
+    <string name="notification_channel_mms_download_desc">هنگام دانلود پیام عکس یا ویدیو نمایش داده می‌شود</string>
+    <string name="notification_channel_mms_download_failed_title">دانلودهای ناموفق</string>
+    <string name="notification_channel_mms_download_failed_desc">هنگامی نمایش داده می‌شود که پیامی از اپراتور دانلود نشود</string>
     <string name="notification_channel_direct_title">پیام‌های مستقیم</string>
     <string name="notification_channel_group_title">پیام‌های گروهی</string>
     <string name="notification_channel_unknown_title">فرستنده‌های ناشناس</string>

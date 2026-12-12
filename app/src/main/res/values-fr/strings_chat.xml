@@ -19,7 +19,15 @@
     <string name="chat_media_location">Position</string>
     <string name="location_use_mine">Utiliser ma position</string>
     <string name="location_hint">Collez un lien vers un lieu ou saisissez un lieu</string>
-    <string name="location_precision_warning">Le destinataire verra ce lieu. Modifiez-le d\'abord pour n\'indiquer qu\'une zone approximative.</string>
+    <string name="location_precision_warning">Toute personne destinataire peut voir cet endroit avec la précision affichée.</string>
+    <string name="location_reload">Obtenir une nouvelle position</string>
+    <string name="location_locating">Recherche de la position…</string>
+    <string name="location_waiting">En attente d un signal précis</string>
+    <string name="location_accuracy">Précision de %1$s</string>
+    <string name="location_imprecise">Pas encore très précise</string>
+    <string name="attach_wrong_image">Ce fichier n\'est pas une image</string>
+    <string name="attach_wrong_video">Ce fichier n\'est pas une vidéo</string>
+    <string name="attach_wrong_audio">Ce fichier n\'est pas un fichier audio</string>
     <string name="mms_download_title">Téléchargement du message</string>
     <string name="mms_download_text">Votre opérateur est en train de le récupérer</string>
     <string name="mms_download_failed_title">Impossible de télécharger le message</string>

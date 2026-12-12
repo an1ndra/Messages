@@ -17,6 +17,7 @@ import com.anindra.messages.data.RetentionPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 
@@ -120,7 +121,9 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 spamDays = s.retentionSpamDays
             )
             // skip until SMS access is granted; MainActivity re-imports then
-            if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            val syncing =
+                checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+            if (syncing) {
                 repository.syncFromSystem()
                 // Watch for changes made by other apps -- a wipe in SMS Import /
                 // Export has to be noticed without waiting for a restart.
@@ -129,6 +132,17 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 // name until a resume clears the refresh gate (#317).
                 repository.observeContactChanges()
             }
+            // The badge is the sum of the app's live notifications, so unread
+            // threads with no card (a restore, or a shade the OS emptied) count
+            // for nothing. Post the missing ones on every cold start — a card
+            // the user dismissed stays gone (BadgePolicy.shouldRepost).
+            if (syncing && !repository.initialSyncDone.value) {
+                // A first run's provider import is asynchronous and finishes in
+                // its own finally, so wait for the threads it just found.
+                repository.initialSyncDone.first { it }
+            }
+            com.anindra.messages.sms.NotificationHelper
+                .repostUnread(this@MessagesApplication, onlyMissing = true)
             // The three category channels exist from the first launch, so the
             // app's notification settings are never empty on a fresh install.
             // No per-chat channel is created here — those are opt-in.

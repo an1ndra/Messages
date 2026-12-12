@@ -34,6 +34,24 @@ class ContactMatchQueryTest {
     }
 
     @Test
+    fun aQueryWithLettersIsNotReadAsANumber() {
+        // "t1" is a name search. Reading its "1" as a number filter listed every
+        // contact whose number contains a 1, which is most of an address book —
+        // typing "t1" showed Mom, Nina, Priya, Rewards and Sarah above the very
+        // contact it was looking for.
+        assertTrue(contactMatchesQuery("T1", "198", "t1"))
+        assertFalse(contactMatchesQuery("Mom", "+1555771050", "t1"))
+        assertFalse(contactMatchesQuery("Priya Raman", "+1555775010", "t1"))
+        assertFalse(contactMatchesQuery("Sarah Chen", "+1555774010", "t1"))
+    }
+
+    @Test
+    fun aQueryOfDigitsOnlyStillFindsTheNumber() {
+        assertTrue(contactMatchesQuery("Mom", "+1555771050", "771050"))
+        assertTrue(contactMatchesQuery("T1", "198", "198"))
+    }
+
+    @Test
     fun theMatchedWordStartIsTheOnlyHighlightedRun() {
         val team = highlightedName("Prize Team", "T", Color.Red)
         assertEquals("Prize Team", team.text)

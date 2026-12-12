@@ -19,7 +19,15 @@
     <string name="chat_media_location">Localização</string>
     <string name="location_use_mine">Usar minha localização</string>
     <string name="location_hint">Cole um link de localização ou digite um lugar</string>
-    <string name="location_precision_warning">O destinatário verá esta localização. Edite-a antes se quiser indicar apenas uma área aproximada.</string>
+    <string name="location_precision_warning">Qualquer destinatário pode ver este local com a precisão mostrada.</string>
+    <string name="location_reload">Buscar nova localização</string>
+    <string name="location_locating">Obtendo localização…</string>
+    <string name="location_waiting">Aguardando um sinal preciso</string>
+    <string name="location_accuracy">Precisão de %1$s</string>
+    <string name="location_imprecise">Ainda não muito precisa</string>
+    <string name="attach_wrong_image">Esse arquivo não é uma imagem</string>
+    <string name="attach_wrong_video">Esse arquivo não é um vídeo</string>
+    <string name="attach_wrong_audio">Esse arquivo não é um áudio</string>
     <string name="mms_download_title">Baixando mensagem</string>
     <string name="mms_download_text">Sua operadora está buscando</string>
     <string name="mms_download_failed_title">Não foi possível baixar a mensagem</string>

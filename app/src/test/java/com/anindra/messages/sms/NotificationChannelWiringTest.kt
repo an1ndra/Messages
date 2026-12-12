@@ -1,5 +1,6 @@
 package com.anindra.messages.sms
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -328,11 +329,49 @@ class NotificationChannelWiringTest {
     }
 
     @Test
+    fun theDownloadNoticeHasItsOwnSwitchesInSystemSettings() {
+        // #613: the spinner came back on every unlock with no way to silence it.
+        // Its channels are created with the message categories, so the switch is
+        // there before the first download — and they keep the ids the earlier
+        // builds used, or a user who already quieted one would get it back at
+        // full importance with a second entry beside it.
+        val channels = src("sms/NotificationChannels.kt")
+        assertTrue(
+            "the download channel ids are not the ones already on disk",
+            channels.contains("const val MMS_DOWNLOAD = \"mms_download\"") &&
+                channels.contains("const val MMS_DOWNLOAD_FAILED = \"mms_download_failed\"")
+        )
+        val support = src("sms/SmsSupport.kt")
+        assertTrue(
+            "the download channels are never created with the categories",
+            support.contains("ensureDownloadChannels(context)")
+        )
+        assertTrue(
+            "a download notice is never cleaned up with the message channels at launch",
+            support.contains("internal fun ensureDownloadChannels(context: Context)")
+        )
+        val notice = src("sms/MmsDownloadNotice.kt")
+        assertTrue(
+            "the notice names its channel itself instead of asking the shared owner",
+            notice.contains("NotificationChannels.MMS_DOWNLOAD") &&
+                notice.contains("NotificationChannels.MMS_DOWNLOAD_FAILED")
+        )
+        assertFalse(
+            "a hardcoded channel id here would not be the one the user sees in settings",
+            notice.contains("\"mms_download\"")
+        )
+    }
+
+    @Test
     fun everyLocaleDefinesTheNewKeys() {
         val keys = listOf(
             "notification_channel_direct_title",
             "notification_channel_group_title",
             "notification_channel_unknown_title",
+            "notification_channel_mms_download_title",
+            "notification_channel_mms_download_desc",
+            "notification_channel_mms_download_failed_title",
+            "notification_channel_mms_download_failed_desc",
             "notification_channel_convo_desc",
             "contact_notification_profile",
             "settings_notif_manage_channels",

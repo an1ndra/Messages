@@ -22,7 +22,8 @@ class PendingMediaWiringTest {
         )
         assertTrue(
             "a gallery pick must be staged, not sent",
-            chat.contains("uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }"),
+            chat.contains("accept(uris, AttachKind.IMAGE)") &&
+                chat.contains(".forEach { pendingMedia.add(it) }"),
         )
         assertFalse(
             "picking a picture must not send it immediately",

@@ -3,6 +3,7 @@ package com.anindra.messages.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,12 +53,32 @@ class StartChatColorRolesTest {
         val newGroup = source("ui/NewGroupScreen.kt")
         val naming = source("ui/GroupNameScreen.kt")
 
-        assertTrue(newChat.contains("onStartChatAction"))
+        // The start-chat flow opens on the list's page role, and its two buttons
+        // share the Start chat pair instead of growing a second accent.
+        screens.forEach { path ->
+            assertTrue(
+                "$path must open on the start-chat page role",
+                source(path).contains("MaterialTheme.colorScheme.startChatPage")
+            )
+        }
+        assertTrue(newChat.contains("color = MaterialTheme.colorScheme.startChatContainer"))
+        assertTrue(newChat.contains("contentColor = MaterialTheme.colorScheme.startChatContent"))
+        assertTrue(newGroup.contains("color = MaterialTheme.colorScheme.startChatContainer"))
+        assertTrue(newGroup.contains("contentColor = MaterialTheme.colorScheme.startChatContent"))
+        // The naming step's Done stays the strongest action.
         assertTrue(naming.contains("contentColor = MaterialTheme.colorScheme.onPrimary"))
-        assertTrue(newGroup.contains("contentColor = MaterialTheme.colorScheme.onPrimary"))
         // Text on the measured surfaces reads through onSurface, not a fixed ink.
         assertTrue(newGroup.contains("color = MaterialTheme.colorScheme.onSurface"))
         assertTrue(naming.contains("color = MaterialTheme.colorScheme.onSurface"))
+    }
+
+    @Test
+    fun theFlowOpensOnTheConversationListsPage() {
+        // One role: the list paints background, and every start-chat screen does
+        // too, so a wallpaper palette cannot split them.
+        listOf(LightColors, DarkColors, AmoledColors).forEach { scheme ->
+            assertEquals(scheme.background, scheme.startChatPage)
+        }
     }
 
     @Test
@@ -81,11 +102,12 @@ class StartChatColorRolesTest {
 
     private fun pairs(scheme: ColorScheme): List<Pair<String, Pair<Color, Color>>> = listOf(
         "To field text" to (scheme.onSurface to scheme.startChatField),
+        "page title text" to (scheme.onBackground to scheme.startChatPage),
         "recipient pill text" to (scheme.onSurface to scheme.startChatChip),
         "result row text" to (scheme.onSurface to scheme.startChatListRow),
         "picked row text" to (scheme.onSurface to scheme.groupPickSelected),
         "group name text" to (scheme.onSurface to scheme.groupNameField),
-        "Create group pill" to (scheme.onStartChatAction to scheme.startChatAction),
-        "Next/Done pill" to (scheme.onPrimary to scheme.primary)
+        "Start chat / Create group / Next" to (scheme.startChatContent to scheme.startChatContainer),
+        "Done pill" to (scheme.onPrimary to scheme.primary)
     )
 }

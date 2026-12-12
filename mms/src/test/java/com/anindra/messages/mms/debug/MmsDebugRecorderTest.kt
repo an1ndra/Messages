@@ -92,7 +92,7 @@ class MmsDebugRecorderTest {
 
         val events = recorder.snapshot()
         assertEquals(2, events.size)
-        assertEquals("[download]requested row=42 location=http://mmsc.test/mms?x=1 attempt=2", events[0].toString())
+        assertEquals("[download]requested row=42 location=http://mmsc.test/*** attempt=2", events[0].toString())
         assertEquals("[download]completed row=42 resultCode=1 httpStatus=404", events[1].toString())
     }
 

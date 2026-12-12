@@ -453,6 +453,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun conversationById(id: Long): Flow<Conversation?> =
         repo.conversationByIdFlow(id)
 
+    /** The already-read copy of a conversation, for a header's first frame. */
+    fun cachedConversation(id: Long): Conversation? = repo.cachedConversation(id)
+
     fun markRead(id: Long) = scope.launch { repo.markReadSuspend(id) }
 
     fun setViewedConversation(id: Long) { repo.viewedConversationId = id }
@@ -1102,6 +1105,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A restore can bring back hundreds of unread threads that never had a
+     *  card here, and the replace modes swap the whole database, so the shade
+     *  still holds ids from the old one. Rebuild the badge from the database:
+     *  cancel the stale cards, then post one per unread conversation. */
+    private fun syncBadgeAfterImport(replaced: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            val app = getApplication<android.app.Application>()
+            if (replaced) NotificationHelper.cancelAll(app)
+            NotificationHelper.repostUnread(app, onlyMissing = true)
+        }
+    }
+
     fun importDatabase(
         uri: Uri,
         pin: String?,
@@ -1122,6 +1137,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
@@ -1151,6 +1167,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+            if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
+            }
             onResult(result)
         }
     }
@@ -1173,6 +1192,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (result is com.anindra.messages.data.Repository.ImportResult.Success) {
                 syncChannelsAfterBulkImport()
+                syncBadgeAfterImport(mode == com.anindra.messages.data.ImportMode.REPLACE)
             }
             importLoading.value = null
             refreshTransferLog()
@@ -1543,6 +1563,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             providerId = probe?.id ?: 0L,
             scanned = probe?.scanned ?: 20,
             parts = probe?.parts.orEmpty().map { "seq=${it.seq} ${it.mime}" },
+            downloads = runCatching {
+                com.anindra.messages.sms.MmsDownloader.describePending(app)
+            }.getOrElse {
+                listOf("The pending downloads could not be read: ${it.message}")
+            },
             groups = if (groups.chats == 0) "0 group chat(s)" else
                 "${groups.chats} group chat(s), newest thread #${groups.thread} " +
                 "with ${groups.members} member(s)" +
@@ -1595,6 +1620,13 @@ open class MainActivity : FragmentActivity() {
             // the ViewModel's first read; without this the new-chat pickers stay
             // empty until a contacts change or a restart (#405 follow-up).
             if (grants[Manifest.permission.READ_CONTACTS] == true) {
+                // The list resolves avatars before this screen asks for the
+                // address book; a lookup that failed without the permission is
+                // not cached any more, but the successful reads before the
+                // grant still stored "no photo" for every row. Drop them so the
+                // grant is visible without a restart.
+                (application as com.anindra.messages.MessagesApplication)
+                    .repository.invalidateContactNames()
                 androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java].reloadContacts()
             }
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -1669,6 +1701,7 @@ open class MainActivity : FragmentActivity() {
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
         applyMmsDownloadProbe(intent)
+        applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
         applyImeProbe(intent)
         enableEdgeToEdge()
@@ -2664,15 +2697,18 @@ onOpenAccessibility = { navRoute = "accessibility" },
     /** Debug builds only: `--ei mms_recheck_probe <resultCode>` hands the MMS
      *  downloader a synthetic completion result, so the no-data classification
      *  and the deferred re-check can be asserted on an emulator, which has no
-     *  MMSC to produce a real one. */
+     *  MMSC to produce a real one. `[--ei mms_recheck_probe_row <pdu id>]` aims it
+     *  at a real row, for a late completion after the row was given up on (#613). */
     private fun applyMmsRecheckProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) return
         val code = intent.getIntExtra("mms_recheck_probe", 0)
         if (code == 0) return
+        val row = intent.getIntExtra("mms_recheck_probe_row", 0).toLong()
+            .takeIf { it > 0 } ?: MMS_RECHECK_PROBE_ROW
         com.anindra.messages.sms.MmsDownloader.onComplete(
-            this, "content://mms/$MMS_RECHECK_PROBE_ROW", code, 0, -1
+            this, "content://mms/$row", code, 0, -1
         )
     }
 
@@ -2683,11 +2719,13 @@ onOpenAccessibility = { navRoute = "accessibility" },
 
     /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>
      *  --ei mms_download_fail_next <n> [--ei mms_download_result <code>]
-     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]` makes the
+     *  [--ei mms_download_http <status>] [--ei mms_download_retry_ms <ms>]
+     *  [--ei mms_download_notice_ms <ms>]` makes the
      *  next n downloads of that row report a failure instead of reaching the
-     *  platform, and shortens the retry so the give-up path — three attempts, then
-     *  a report instead of a fourth request — fits in one script. An emulator has
-     *  no MMSC and no line, so nothing else can produce a 504. */
+     *  platform, shortens the retry so the give-up path — three attempts, then
+     *  a report instead of a fourth request — fits in one script, and expires the
+     *  download notice early so #641's unanswered transfer can be observed. An
+     *  emulator has no MMSC and no line, so nothing else can produce a 504. */
     private fun applyMmsDownloadProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -2695,13 +2733,16 @@ onOpenAccessibility = { navRoute = "accessibility" },
         if (!intent.getBooleanExtra("mms_download_probe", false)) return
         val rowId = intent.getIntExtra("mms_download_probe_row", 0).toLong()
         val failures = intent.getIntExtra("mms_download_fail_next", 0)
-        if (rowId <= 0 || failures <= 0) return
+        val retryMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong()
+        val noticeMs = intent.getIntExtra("mms_download_notice_ms", -1).toLong()
+        if (rowId <= 0 || (failures <= 0 && retryMs < 0 && noticeMs < 0)) return
         com.anindra.messages.sms.MmsDownloadProbe.arm(
             failures = failures,
             rowId = rowId,
             resultCode = intent.getIntExtra("mms_download_result", 4),
             httpStatus = intent.getIntExtra("mms_download_http", 504),
-            retryDelayMs = intent.getIntExtra("mms_download_retry_ms", -1).toLong(),
+            retryDelayMs = retryMs,
+            noticeTimeoutMs = noticeMs,
         )
     }
 
@@ -2787,6 +2828,25 @@ onOpenAccessibility = { navRoute = "accessibility" },
         intent.getIntExtra("ime_probe_reported_bottom", 0).takeIf { it > 0 }?.let {
             com.anindra.messages.ui.ImeGuard.debugReportedBottomPx = it
         }
+    }
+
+    /** Debug builds only: `--es owner_avatar_probe <uri>` sets the profile photo
+     *  the way the sheet's picker would, and `--ez owner_avatar_clear true`
+     *  removes it. The system photo picker cannot be driven from a script, so
+     *  this is the only way to assert the avatar end to end on an emulator. */
+    private fun applyOwnerAvatarProbe(intent: Intent) {
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) return
+        val store = com.anindra.messages.data.OwnerAvatarStore.forContext(this)
+        if (intent.getBooleanExtra("owner_avatar_clear", false)) {
+            store.clear()
+            android.util.Log.d("OwnerAvatarProbe", "cleared=${store.custom() ?: "none"}")
+            return
+        }
+        val uri = intent.getStringExtra("owner_avatar_probe") ?: return
+        val path = store.set(android.net.Uri.parse(uri)) { contentResolver.openInputStream(it) }
+        android.util.Log.d("OwnerAvatarProbe", "saved=${path ?: "failed"}")
     }
 
     /** Debug builds only: `--es transfer_log_probe` logs the stored runs, so a
@@ -2907,6 +2967,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
         applyBackupExportProbe(intent)
         applyMmsRecheckProbe(intent)
         applyMmsDownloadProbe(intent)
+        applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
         val vm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
