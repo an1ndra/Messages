@@ -19,6 +19,7 @@
     <string name="chat_media_location">위치</string>
     <string name="location_use_mine">내 위치 사용</string>
     <string name="location_hint">위치 링크를 붙여넣거나 장소를 입력하세요</string>
+    <string name="location_precision_warning">받는 사람은 이 위치를 볼 수 있습니다. 대략적인 지역만 알리려면 먼저 편집하세요.</string>
     <string name="mms_download_title">메시지 다운로드 중</string>
     <string name="mms_download_text">통신사에서 가져오는 중입니다</string>
     <string name="mms_download_failed_title">메시지를 다운로드할 수 없습니다</string>
@@ -126,13 +127,19 @@
     <string name="chat_status_retry">다시 시도하려면 탭하세요</string>
     <string name="chat_draft_prefix">"임시 저장: "</string>
     <string name="chat_scheduled_prefix">"예약됨: "</string>
-    <string name="chat_sending_countdown">%d초 후에 보내는 중...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">%1$d초 후에 보내는 중...</item>
+        <item quantity="other">%1$d초 후에 보내는 중...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">%s와 같은 영숫자 발신자에게 메시지를 보낼 수 없습니다. 전화번호만 지원됩니다.</string>
     <string name="chat_alphanumeric_notice">%s(으)로는 회신을 받을 수 없습니다. 전화번호만 지원됩니다.</string>
     <string name="chat_unlock_dialog">잠금 해제</string>
     <string name="chat_lock_dialog">잠금</string>
     <string name="chat_message_deleted">메시지가 삭제되었습니다</string>
-    <string name="chat_messages_deleted">%d개의 메시지가 삭제되었습니다</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d개의 메시지가 삭제되었습니다</item>
+        <item quantity="other">%1$d개의 메시지가 삭제되었습니다</item>
+    </plurals>
     <string name="chat_trash">휴지통으로 이동</string>
     <string name="status_not_sent">전송되지 않음</string>
     <string name="chat_search_result">검색 결과</string>
@@ -148,7 +155,14 @@
     <string name="chat_starred">메시지에 별표를 추가했습니다</string>
     <string name="chat_unstarred">별표를 제거했습니다</string>
     <string name="chat_message_starred">별표 표시된 메시지</string>
-    <string name="chat_album_photos">사진 %1$d장</string>
-    <string name="chat_album_more">사진 %1$d장 더</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">사진 %1$d장</item>
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">사진 %1$d장 더</item>
+        <item quantity="other">사진 %1$d장 더</item>
+    </plurals>
     <string name="chat_album_previous">이전 사진</string>
+    <string name="chat_video_too_large">이 동영상은 통신사의 MMS 한도를 초과합니다</string>
 </resources>

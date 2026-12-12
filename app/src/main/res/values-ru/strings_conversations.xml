@@ -40,7 +40,12 @@
     <string name="convo_close_search">Закрыть поиск</string>
     <string name="convo_back_to_inbox">Вернуться в входящие</string>
     <string name="spam_empty">Очистить</string>
-    <string name="spam_empty_confirm">Все элементы (%d) на этой вкладке будут удалены. Отменить нельзя.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Элемент (%1$d) на этой вкладке будет удалён. Отменить нельзя.</item>
+        <item quantity="few">Элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+        <item quantity="many">Все элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+        <item quantity="other">Все элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Заблокированный чат удалён</string>
     <string name="spam_conversations_cleared">Заблокированные чаты очищены</string>
     <string name="spam_messages_cleared">Заблокированные сообщения очищены</string>

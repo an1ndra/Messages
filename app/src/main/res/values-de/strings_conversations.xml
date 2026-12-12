@@ -38,7 +38,10 @@
     <string name="convo_close_search">Suche schließen</string>
     <string name="convo_back_to_inbox">Zurück zum Posteingang</string>
     <string name="spam_empty">Leeren</string>
-    <string name="spam_empty_confirm">Dadurch werden alle %d Elemente aus diesem Tab entfernt. Dies kann nicht rückgängig gemacht werden.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Dadurch wird %1$d Element aus diesem Tab entfernt. Dies kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">Dadurch werden alle %1$d Elemente aus diesem Tab entfernt. Dies kann nicht rückgängig gemacht werden.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Blockierte Unterhaltung gelöscht</string>
     <string name="spam_conversations_cleared">Blockierte Unterhaltungen geleert</string>
     <string name="spam_messages_cleared">Blockierte Nachrichten geleert</string>

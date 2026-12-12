@@ -150,16 +150,19 @@ object NotificationHelper {
         contact: Boolean = false
     ): NotificationCompat.Style {
         val hideLinks = app.repository.settings.hideLinks
-        val person = Person.Builder().setName(senderName)
+        // Privacy/app-lock: the expanded shade must not re-show history bodies
+        // or the real sender name under a generic collapsed title.
+        val effectiveName = if (privacyMode) context.getString(R.string.notif_title_private) else senderName
+        val person = Person.Builder().setName(effectiveName)
             .setIcon(senderIcon ?: IconCompat.createWithResource(context, R.drawable.ic_stat_message))
             .build()
         val me = Person.Builder().setName(context.getString(R.string.notif_you))
             .setIcon(IconCompat.createWithResource(context, R.drawable.ic_stat_message))
             .build()
         val style = NotificationCompat.MessagingStyle(me)
-            .setConversationTitle(senderName)
+            .setConversationTitle(effectiveName)
 
-        val history = convoId
+        val history = if (privacyMode) emptyList() else convoId
             ?.let { app.repository.notificationHistory(it, NotificationHistory.MAX_LINES) }
             .orEmpty()
         // A picture-only MMS has a blank body: it gets a label instead of an
@@ -460,7 +463,10 @@ object NotificationHelper {
          * single address, so looking it up by [from] would post the group on the
          * sender's private channel and title it with the sender's name.
          */
-        conversationId: Long = 0
+        conversationId: Long = 0,
+        /** The line this message arrived on; notification reply actions send
+         *  back on it instead of the currently-selected SIM. -1 = unknown. */
+        subId: Int = -1
     ) {
         // Skip notification if user is already reading this conversation
         if (NotificationPolicy.skipForOpenThread(
@@ -494,7 +500,10 @@ object NotificationHelper {
         val notifId = (convoId ?: from.hashCode().toLong()).toInt()
         val reqCode = notifId and 0x7FFFFFFF
 
-        val privacyMode = app.repository.settings.privacyModeEnabled
+        // App lock redacts too: the shade is exactly where a borrowed,
+        // unlocked phone shows this content (widgets already treat it so).
+        val privacyMode = app.repository.settings.privacyModeEnabled ||
+            app.repository.settings.appLockEnabled
 
         val tapIntent = Intent(context, MainActivity::class.java)
         tapIntent.putExtra("open_conversation_address", from)
@@ -518,6 +527,8 @@ object NotificationHelper {
         replyData.putExtra(QuickReplyReceiver.EXTRA_ADDRESS, from)
         replyData.putExtra(QuickReplyReceiver.EXTRA_FROM, from)
         replyData.putExtra(QuickReplyReceiver.EXTRA_NOTIF_ID, notifId)
+        convoId?.let { replyData.putExtra(QuickReplyReceiver.EXTRA_CONVERSATION_ID, it) }
+        if (subId >= 0) replyData.putExtra(QuickReplyReceiver.EXTRA_SUBSCRIPTION_ID, subId)
         val replyIntent = PendingIntent.getBroadcast(
             context, reqCode,
             replyData,
@@ -554,6 +565,7 @@ object NotificationHelper {
         markReadData.setPackage(context.packageName)
         markReadData.putExtra(MarkReadReceiver.EXTRA_ADDRESS, from)
         markReadData.putExtra(MarkReadReceiver.EXTRA_NOTIF_ID, notifId)
+        convoId?.let { markReadData.putExtra(MarkReadReceiver.EXTRA_CONVERSATION_ID, it) }
         val markReadIntent = PendingIntent.getBroadcast(
             context, reqCode + 1000,
             markReadData,
@@ -568,6 +580,7 @@ object NotificationHelper {
         deleteData.setPackage(context.packageName)
         deleteData.putExtra(DeleteMessageReceiver.EXTRA_ADDRESS, from)
         deleteData.putExtra(DeleteMessageReceiver.EXTRA_NOTIF_ID, notifId)
+        convoId?.let { deleteData.putExtra(DeleteMessageReceiver.EXTRA_CONVERSATION_ID, it) }
         val deleteIntent = PendingIntent.getBroadcast(
             context, reqCode + 2000,
             deleteData,
@@ -602,7 +615,7 @@ object NotificationHelper {
             app.repository.settings.bubblesFor(it) &&
                 NotificationBubble.shouldAttach(it, replyable)
         }
-        val bubbleReady = bubbleConversationId != null &&
+        val bubbleReady = !privacyMode && bubbleConversationId != null &&
             NotificationBubble.ensureShortcut(context, bubbleConversationId, from, senderName)
 
         // The channel carries the selected tone; the platform plays the channel
@@ -931,15 +944,209 @@ object NotificationHelper {
     }
 }
 
+/**
+ * Pure per-part outcome accounting for one multipart SMS.
+ *
+ * `sendMultipartTextMessage` takes one sent PendingIntent per part and fires
+ * each as that part's handoff settles, so the first callback says nothing
+ * about the rest: settling the row on part 1 marked a 3-part text "sent"
+ * (and wrote the system Sent box) while part 3 was still failing. The masks
+ * here record each part once — a duplicate callback for a part already
+ * reported cannot double-count — and an outcome is terminal only when every
+ * expected part has reported.
+ */
+internal object MultipartAggregation {
+
+    enum class Event {
+        SENT_OK, SENT_TRANSIENT, SENT_PERMANENT,
+        DELIVERED_OK, DELIVERED_TRANSIENT, DELIVERED_PERMANENT
+    }
+
+    enum class Outcome { PENDING, ALL_OK, PERMANENT_FAILURE, TRANSIENT_FAILURE, MIXED_FAILURE }
+
+    data class State(
+        val expectedParts: Int = 1,
+        val expectDelivered: Boolean = false,
+        val sentOkMask: Long = 0L,
+        val sentTransientMask: Long = 0L,
+        val sentPermanentMask: Long = 0L,
+        val deliveredOkMask: Long = 0L,
+        val deliveredTransientMask: Long = 0L,
+        val deliveredPermanentMask: Long = 0L
+    ) {
+        val sentOk: Int get() = sentOkMask.countOneBits()
+        val sentTransient: Int get() = sentTransientMask.countOneBits()
+        val sentPermanent: Int get() = sentPermanentMask.countOneBits()
+        val deliveredOk: Int get() = deliveredOkMask.countOneBits()
+        val deliveredTransient: Int get() = deliveredTransientMask.countOneBits()
+        val deliveredPermanent: Int get() = deliveredPermanentMask.countOneBits()
+        val sentReported: Int get() = sentOk + sentTransient + sentPermanent
+        val deliveredReported: Int get() = deliveredOk + deliveredTransient + deliveredPermanent
+    }
+
+    fun record(state: State, event: Event, partIndex: Int): State {
+        if (partIndex !in 0 until state.expectedParts || partIndex >= 63) return state
+        val bit = 1L shl partIndex
+        return when (event) {
+            Event.SENT_OK ->
+                if (state.sentReportedMask() and bit != 0L) state
+                else state.copy(sentOkMask = state.sentOkMask or bit)
+            Event.SENT_TRANSIENT ->
+                if (state.sentReportedMask() and bit != 0L) state
+                else state.copy(sentTransientMask = state.sentTransientMask or bit)
+            Event.SENT_PERMANENT ->
+                if (state.sentReportedMask() and bit != 0L) state
+                else state.copy(sentPermanentMask = state.sentPermanentMask or bit)
+            Event.DELIVERED_OK ->
+                if (state.deliveredReportedMask() and bit != 0L) state
+                else state.copy(deliveredOkMask = state.deliveredOkMask or bit)
+            Event.DELIVERED_TRANSIENT ->
+                if (state.deliveredReportedMask() and bit != 0L) state
+                else state.copy(deliveredTransientMask = state.deliveredTransientMask or bit)
+            Event.DELIVERED_PERMANENT ->
+                if (state.deliveredReportedMask() and bit != 0L) state
+                else state.copy(deliveredPermanentMask = state.deliveredPermanentMask or bit)
+        }
+    }
+
+    fun sentOutcome(state: State): Outcome = outcome(
+        state.sentReported, state.expectedParts,
+        state.sentOk, state.sentTransient, state.sentPermanent
+    )
+
+    fun deliveredOutcome(state: State): Outcome = outcome(
+        state.deliveredReported, state.expectedParts,
+        state.deliveredOk, state.deliveredTransient, state.deliveredPermanent
+    )
+
+    private fun outcome(reported: Int, expected: Int, ok: Int, transient: Int, permanent: Int): Outcome =
+        when {
+            reported < expected -> Outcome.PENDING
+            permanent > 0 -> Outcome.PERMANENT_FAILURE
+            transient == 0 -> Outcome.ALL_OK
+            ok == 0 -> Outcome.TRANSIENT_FAILURE
+            else -> Outcome.MIXED_FAILURE
+        }
+
+    private fun State.sentReportedMask(): Long =
+        sentOkMask or sentTransientMask or sentPermanentMask
+
+    private fun State.deliveredReportedMask(): Long =
+        deliveredOkMask or deliveredTransientMask or deliveredPermanentMask
+
+    /** Unique per (message, part, kind): PendingIntent equality ignores
+     *  extras, so the request code and the data URI both carry the part. */
+    fun requestCode(messageId: Long, partIndex: Int, delivered: Boolean): Int {
+        val bucket = (messageId % 10_000_000L).toInt().coerceAtLeast(0)
+        return bucket * 64 + partIndex.coerceIn(0, 31) * 2 + if (delivered) 1 else 0
+    }
+
+    fun partDataUri(messageId: Long, partIndex: Int, delivered: Boolean): String =
+        "messages-sms-part://$messageId/$partIndex/${if (delivered) "delivered" else "sent"}"
+}
+
+/**
+ * Persists [MultipartAggregation.State] per (message, destination), on disk
+ * before the hand-off and committed on every part report — the radio answers
+ * after this process may be gone, the same reason `MmsPendingSends` commits.
+ * The destination is part of the key because a group text is one stored row
+ * handed off once per recipient under the same message id; keying on the id
+ * alone let the second recipient's `remember` wipe the first's counts and
+ * its callbacks settle the second's send.
+ */
+internal object SmsPendingSends {
+    private const val PREFS = "sms_pending_sends"
+
+    fun keyFor(messageId: Long, address: String): String = "m$messageId:$address"
+
+    fun remember(context: Context, key: String, expectedParts: Int, expectDelivered: Boolean) {
+        val state = MultipartAggregation.State(
+            expectedParts = expectedParts.coerceAtLeast(1),
+            expectDelivered = expectDelivered
+        )
+        save(context, key, state)
+    }
+
+    fun load(context: Context, key: String): MultipartAggregation.State? {
+        val p = prefs(context)
+        val prefix = prefix(key)
+        if (!p.contains(prefix + "expected")) return null
+        return MultipartAggregation.State(
+            expectedParts = p.getInt(prefix + "expected", 1).coerceAtLeast(1),
+            expectDelivered = p.getBoolean(prefix + "expect_delivered", false),
+            sentOkMask = p.getLong(prefix + "s_ok", 0L),
+            sentTransientMask = p.getLong(prefix + "s_tr", 0L),
+            sentPermanentMask = p.getLong(prefix + "s_pe", 0L),
+            deliveredOkMask = p.getLong(prefix + "d_ok", 0L),
+            deliveredTransientMask = p.getLong(prefix + "d_tr", 0L),
+            deliveredPermanentMask = p.getLong(prefix + "d_pe", 0L)
+        )
+    }
+
+    /** Records one part report, synthesizing the state from the intent's
+     *  extras when the persisted entry is gone (a cleared store midway). */
+    fun record(
+        context: Context,
+        key: String,
+        event: MultipartAggregation.Event,
+        partIndex: Int,
+        expectedPartsFallback: Int = 1,
+        expectDeliveredFallback: Boolean = false
+    ): MultipartAggregation.State {
+        val current = load(context, key) ?: MultipartAggregation.State(
+            expectedParts = expectedPartsFallback.coerceAtLeast(1),
+            expectDelivered = expectDeliveredFallback
+        )
+        val next = MultipartAggregation.record(current, event, partIndex)
+        save(context, key, next)
+        return next
+    }
+
+    fun clear(context: Context, key: String) {
+        val prefix = prefix(key)
+        prefs(context).edit()
+            .remove(prefix + "expected")
+            .remove(prefix + "expect_delivered")
+            .remove(prefix + "s_ok").remove(prefix + "s_tr").remove(prefix + "s_pe")
+            .remove(prefix + "d_ok").remove(prefix + "d_tr").remove(prefix + "d_pe")
+            .apply()
+    }
+
+    private fun save(context: Context, key: String, state: MultipartAggregation.State) {
+        val prefix = prefix(key)
+        prefs(context).edit()
+            .putInt(prefix + "expected", state.expectedParts)
+            .putBoolean(prefix + "expect_delivered", state.expectDelivered)
+            .putLong(prefix + "s_ok", state.sentOkMask)
+            .putLong(prefix + "s_tr", state.sentTransientMask)
+            .putLong(prefix + "s_pe", state.sentPermanentMask)
+            .putLong(prefix + "d_ok", state.deliveredOkMask)
+            .putLong(prefix + "d_tr", state.deliveredTransientMask)
+            .putLong(prefix + "d_pe", state.deliveredPermanentMask)
+            .commit()
+    }
+
+    private fun prefix(key: String): String = "$key."
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
 object SmsSender {
+
+    /** Any non-positive id (the -1 default sentinel, a legacy 0) means the
+     *  system-default SIM; subscription ids themselves are positive. */
+    internal fun normalizeSubscriptionId(subscriptionId: Int): Int =
+        if (subscriptionId > 0) subscriptionId else -1
 
     internal fun manager(context: Context, subscriptionId: Int): android.telephony.SmsManager {
         val sm = context.getSystemService(android.telephony.SmsManager::class.java)
-        if (subscriptionId == -1) return sm
+        val normalized = normalizeSubscriptionId(subscriptionId)
+        if (normalized == -1) return sm
         return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            sm.createForSubscriptionId(subscriptionId)
+            sm.createForSubscriptionId(normalized)
         } else {
-            legacyManagerForSubscription(subscriptionId)
+            legacyManagerForSubscription(normalized)
         }
     }
 
@@ -950,9 +1157,23 @@ object SmsSender {
             .getMethod("getSmsManagerForSubscriptionId", Int::class.javaPrimitiveType)
             .invoke(null, subscriptionId) as android.telephony.SmsManager
 
+    /** Outcome of one hand-off attempt. [send] keeps the Boolean shape its
+     *  existing callers check; new owned callers check this sealed result so
+     *  a refused hand-off cannot be mistaken for an accepted one. */
+    sealed interface SendResult {
+        object Accepted : SendResult
+        data class Rejected(val error: String?) : SendResult
+    }
+
     /**
      * Sends via the framework with sent/delivery callbacks; SmsStatusReceiver
      * receives them and flips the stored row to sent/failed/delivered.
+     *
+     * A multipart body gets one PendingIntent per part — sent and, when
+     * asked, delivered — each with a unique request code, a unique data URI,
+     * and the expected part count and its own index as extras. The expected
+     * count is persisted ([SmsPendingSends]) before the hand-off, so the
+     * receiver settles the row only when every part has reported.
      */
     fun send(
         context: Context,
@@ -961,39 +1182,75 @@ object SmsSender {
         body: String,
         subscriptionId: Int = -1,
         wantDeliveryReport: Boolean = false
-    ): Boolean = try {
-        val sm = manager(context, subscriptionId)
-        val sent = PendingIntent.getBroadcast(
-            context, (messageId % Int.MAX_VALUE).toInt(),
-            Intent(SmsStatusReceiver.ACTION_SMS_SENT)
-                .setPackage(context.packageName)
-                .setComponent(android.content.ComponentName(context, SmsStatusReceiver::class.java))
-                .putExtra(SmsStatusReceiver.EXTRA_MESSAGE_ID, messageId),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val delivered = if (wantDeliveryReport) PendingIntent.getBroadcast(
-            context, (messageId % Int.MAX_VALUE).toInt(),
-            Intent(SmsStatusReceiver.ACTION_SMS_DELIVERED)
-                .setPackage(context.packageName)
-                .setComponent(android.content.ComponentName(context, SmsStatusReceiver::class.java))
-                .putExtra(SmsStatusReceiver.EXTRA_MESSAGE_ID, messageId),
-            PendingIntent.FLAG_IMMUTABLE
-        ) else null
+    ): Boolean = sendChecked(
+        context, messageId, address, body, subscriptionId, wantDeliveryReport
+    ) is SendResult.Accepted
 
-        val parts = sm.divideMessage(body)
+    internal fun sendChecked(
+        context: Context,
+        messageId: Long,
+        address: String,
+        body: String,
+        subscriptionId: Int = -1,
+        wantDeliveryReport: Boolean = false
+    ): SendResult = try {
+        val sm = manager(context, subscriptionId)
         val dest = normalizeAddress(address)
-        if (parts.size <= 1) {
-            sm.sendTextMessage(dest, null, body, sent, delivered)
-        } else {
-            sm.sendMultipartTextMessage(
-                dest, null, parts,
-                ArrayList(listOf(sent)),
-                delivered?.let { ArrayList(listOf(it)) }
+        val divided = sm.divideMessage(body)
+        val parts = if (divided.isEmpty()) ArrayList(listOf(body)) else divided
+        val pendingKey = SmsPendingSends.keyFor(messageId, dest)
+        SmsPendingSends.remember(context, pendingKey, parts.size, wantDeliveryReport)
+
+        fun partIntent(delivered: Boolean, partIndex: Int): PendingIntent {
+            val action = if (delivered) {
+                SmsStatusReceiver.ACTION_SMS_DELIVERED
+            } else {
+                SmsStatusReceiver.ACTION_SMS_SENT
+            }
+            val intent = Intent(action)
+            intent.setPackage(context.packageName)
+            intent.setComponent(
+                android.content.ComponentName(context, SmsStatusReceiver::class.java)
+            )
+            intent.data = Uri.parse(
+                MultipartAggregation.partDataUri(messageId, partIndex, delivered)
+            )
+            intent.putExtra(SmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
+            intent.putExtra(SmsStatusReceiver.EXTRA_DEST_ADDRESS, dest)
+            intent.putExtra(SmsStatusReceiver.EXTRA_EXPECTED_PARTS, parts.size)
+            intent.putExtra(SmsStatusReceiver.EXTRA_PART_INDEX, partIndex)
+            return PendingIntent.getBroadcast(
+                context,
+                MultipartAggregation.requestCode(messageId, partIndex, delivered),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE
             )
         }
-        true
-    } catch (_: Exception) {
-        false
+
+        if (parts.size <= 1) {
+            sm.sendTextMessage(
+                dest, null, body,
+                partIntent(delivered = false, partIndex = 0),
+                if (wantDeliveryReport) partIntent(delivered = true, partIndex = 0) else null
+            )
+        } else {
+            val sentIntents = ArrayList<PendingIntent>(parts.size)
+            val deliveredIntents = if (wantDeliveryReport) {
+                ArrayList<PendingIntent>(parts.size)
+            } else {
+                null
+            }
+            parts.indices.forEach { index ->
+                sentIntents.add(partIntent(delivered = false, partIndex = index))
+                deliveredIntents?.add(partIntent(delivered = true, partIndex = index))
+            }
+            sm.sendMultipartTextMessage(dest, null, parts, sentIntents, deliveredIntents)
+        }
+        SendResult.Accepted
+    } catch (e: Exception) {
+        SmsPendingSends.clear(context, SmsPendingSends.keyFor(messageId, normalizeAddress(address)))
+        Log.w("SmsSend", "hand-off refused for message $messageId", e)
+        SendResult.Rejected(e.message)
     }
 
     /**
@@ -1016,7 +1273,8 @@ object SmsSender {
             sm.sendMultipartTextMessage(dest, null, parts, null, null)
         }
         true
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("SmsSend", "raw hand-off refused", e)
         false
     }
 
@@ -1038,7 +1296,7 @@ object SmsSender {
      * every group before this existed.
      */
     fun groupMmsEnabled(context: Context, subscriptionId: Int): Boolean = runCatching {
-        MmsFacade.profiles(context).of(subscriptionId).groupMmsEnabled()
+        MmsFacade.profiles(context).of(normalizeSubscriptionId(subscriptionId)).groupMmsEnabled()
     }.getOrDefault(false)
 
     /**
@@ -1067,7 +1325,8 @@ object SmsSender {
             )
         }
         return MmsSender.send(
-            context, messageIds, addresses, media, mimes, caption, subscriptionId
+            context, messageIds, addresses, media, mimes, caption,
+            normalizeSubscriptionId(subscriptionId)
         )
     }
 

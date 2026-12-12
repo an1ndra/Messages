@@ -26,14 +26,14 @@ class MmsFacadeWiringTest {
     }
 
     @Test
-    fun theComposedPduIsServedFromTheProvidersCacheRoot() {
+    fun theComposedPduIsServedFromTheDedicatedStagingDir() {
         assertTrue(
             "the transport must be handed the app's FileProvider authority",
             source.contains("app.packageName + \".fileprovider\"")
         )
         assertTrue(
-            "the PDU must be written into the cache root file_paths.xml exposes",
-            source.contains("cacheDir = app.cacheDir")
+            "the PDU must be written into the mms-staging dir file_paths.xml exposes",
+            source.contains("File(app.cacheDir, \"mms-staging\")")
         )
     }
 

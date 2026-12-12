@@ -1,6 +1,7 @@
 package com.anindra.messages.ui.legacy
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -155,14 +156,14 @@ fun ConversationsScreen(
     backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val conversations by remember(vm) { vm.conversations }.collectAsState(initial = emptyList())
+    val conversations by remember(vm) { vm.conversations }.collectAsStateWithLifecycle(emptyList())
     // same scheduling preview the redesigned list shows, so a queued message
     // reads identically whichever UI is switched on
-    val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledPreview = remember(scheduledAll) {
         scheduledAll.sortedBy { it.timestamp }.associate { it.conversationId to it.body }
     }
-    val contacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val contacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(contacts) {
         contacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -190,8 +191,8 @@ fun ConversationsScreen(
         SearchFocusRelease(focusManager, keyboardController, onOpenConversation)
     }
     var lastBackExitAt by remember { mutableLongStateOf(0L) }
-    val syncDone by vm.initialSyncDone.collectAsState()
-    val syncProgress by vm.initialSyncProgress.collectAsState()
+    val syncDone by vm.initialSyncDone.collectAsStateWithLifecycle()
+    val syncProgress by vm.initialSyncProgress.collectAsStateWithLifecycle()
     // live SMS access state (re-checked on resume)
     var readSmsAllowed by remember {
         mutableStateOf(
@@ -248,7 +249,7 @@ fun ConversationsScreen(
     var permanentDeleteTarget by remember { mutableStateOf<Conversation?>(null) }
     // Recompute row-level settings whenever any setting changes (SettingsStore is a
     // singleton, so keying on the object would freeze these at first composition).
-    val settingsRevision by vm.settings.revision.collectAsState()
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
     val rowSettings = remember(settingsRevision) {
         RowSettings(
             pinnedEnabled = vm.settings.pinnedEnabled,
@@ -370,21 +371,29 @@ fun ConversationsScreen(
         selectedIds = com.anindra.messages.ui.ConversationSelection.toggle(selectedIds, convo.id)
     }
 
-    /** Bulk delete is always recoverable: it moves to Trash with one undo for the
-     *  whole batch. Permanent deletion stays a per-conversation choice. */
+    /** The batch follows the permanent-delete setting like any other delete, so
+     *  it may only offer an Undo when it really went to Trash (#610). */
     fun trashSelection() {
         val ids = com.anindra.messages.ui.ConversationSelection
             .trashTargets(selectedIds, displayed.map { it.id })
         if (ids.isEmpty()) return
         selectedIds = emptySet()
         ids.forEach { vm.deleteConversation(it) }
+        val undoable = com.anindra.messages.ui.BulkDelete
+            .undoable(vm.settings.permanentDeleteEnabled)
         scope.launch {
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(R.string.convo_moved_to_trash_count, ids.size),
-                actionLabel = context.getString(R.string.action_undo),
+                message = context.getString(
+                    if (undoable) R.string.convo_moved_to_trash_count
+                    else R.string.convo_deleted_count,
+                    ids.size
+                ),
+                actionLabel = if (undoable) context.getString(R.string.action_undo) else null,
                 duration = SnackbarDuration.Long
             )
-            if (result == SnackbarResult.ActionPerformed) ids.forEach { vm.restoreFromTrash(it) }
+            if (undoable && result == SnackbarResult.ActionPerformed) {
+                ids.forEach { vm.restoreFromTrash(it) }
+            }
         }
     }
 
@@ -902,7 +911,7 @@ internal fun ConversationRow(
         senderLabel,
         previewLabel,
         formatListTime(convo.timestamp, now, context),
-        if (convo.unreadCount > 0) context.getString(R.string.access_unread, convo.unreadCount) else null,
+        if (convo.unreadCount > 0) context.resources.getQuantityString(R.plurals.access_unread, convo.unreadCount, convo.unreadCount) else null,
         if (convo.pinned && settings.pinnedEnabled) context.getString(R.string.access_pinned) else null,
         if (selectionMode && selected) context.getString(R.string.contact_selected) else null
     )

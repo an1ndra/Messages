@@ -21,6 +21,16 @@ interface CarrierConfigValues {
     fun integer(key: String, fallback: Int): Int
     fun long(key: String, fallback: Long): Long
     fun string(key: String, fallback: String): String
+
+    /**
+     * Whether this layer carries [key] at all, as opposed to the fallback a
+     * getter would hand back. Presence is the only way to tell "the carrier
+     * declared 640x480" from "nothing was declared and 640x480 is the guess":
+     * the values are identical, the meanings are opposites. Defaults to false
+     * so a hand-written fake that cannot answer it reads as absent — the safe
+     * direction, which never invents a limit nobody declared.
+     */
+    fun containsKey(key: String): Boolean = false
 }
 
 /** A fixed set of values, used for the app-default layer and for tests. */
@@ -29,6 +39,7 @@ class MapCarrierValues(private val values: Map<String, Any>) : CarrierConfigValu
     override fun integer(key: String, fallback: Int): Int = (values[key] as? Number)?.toInt() ?: fallback
     override fun long(key: String, fallback: Long): Long = (values[key] as? Number)?.toLong() ?: fallback
     override fun string(key: String, fallback: String): String = values[key] as? String ?: fallback
+    override fun containsKey(key: String): Boolean = values.containsKey(key)
 }
 
 /** Where a subscription's platform layer comes from. */
@@ -70,10 +81,20 @@ class CarrierProfile(
      */
     fun imageLimitsReported(): Boolean {
         val fromPlatform = platform ?: return false
+        // Presence, not the values: a carrier that declares exactly the AOSP
+        // 640x480 baseline has still declared it, and treating that declaration
+        // as silence (the old value comparison) let through pictures the
+        // carrier then rejects. Half a declaration, or a declared zero, is
+        // still no usable cap on that axis — the fitter needs both to bound
+        // the shorter edge, so both keys must be present and positive.
+        if (!fromPlatform.containsKey(KEY_MAX_IMAGE_WIDTH) ||
+            !fromPlatform.containsKey(KEY_MAX_IMAGE_HEIGHT)
+        ) {
+            return false
+        }
         val width = fromPlatform.integer(KEY_MAX_IMAGE_WIDTH, 0)
         val height = fromPlatform.integer(KEY_MAX_IMAGE_HEIGHT, 0)
-        val isBaseline = width == DEFAULT_MAX_IMAGE_WIDTH && height == DEFAULT_MAX_IMAGE_HEIGHT
-        return width > 0 && height > 0 && !isBaseline
+        return width > 0 && height > 0
     }
 
     fun notifyWapMmsc(): Boolean = layeredBoolean(KEY_NOTIFY_WAP_MMSC, false)
@@ -143,6 +164,8 @@ class PersistableBundleCarrierValues(private val bundle: PersistableBundle?) : C
     override fun long(key: String, fallback: Long): Long = bundle?.getLong(key, fallback) ?: fallback
 
     override fun string(key: String, fallback: String): String = bundle?.getString(key) ?: fallback
+
+    override fun containsKey(key: String): Boolean = bundle?.containsKey(key) ?: false
 }
 
 /**

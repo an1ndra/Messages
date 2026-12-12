@@ -40,7 +40,10 @@
     <string name="convo_close_search">検索を閉じる</string>
     <string name="convo_back_to_inbox">受信トレイに戻る</string>
     <string name="spam_empty">空にする</string>
-    <string name="spam_empty_confirm">このタブのすべての %d 項目が削除されます。元に戻せません。</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">このタブのすべての %1$d 項目が削除されます。元に戻せません。</item>
+        <item quantity="other">このタブのすべての %1$d 項目が削除されます。元に戻せません。</item>
+    </plurals>
     <string name="spam_conversation_deleted">ブロックした会話を削除しました</string>
     <string name="spam_conversations_cleared">ブロックした会話を空にしました</string>
     <string name="spam_messages_cleared">ブロックしたメッセージを空にしました</string>

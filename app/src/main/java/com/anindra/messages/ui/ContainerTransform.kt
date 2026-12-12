@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.anindra.messages.ui.theme.Motion
@@ -98,17 +99,42 @@ internal object ContainerTransform {
     const val UNDER_PAGE_ALPHA = 0.6f
 
     /**
+     * Physical pixel offset for a page's short push. slideIn/Out
+     * Horizontally offsets are physical, so in RTL a forward push enters
+     * from the left (the End side) instead of the right.
+     */
+    fun pageSlidePx(
+        widthPx: Int,
+        fraction: Float,
+        forward: Boolean,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr
+    ): Int {
+        val sign = if (forward) 1 else -1
+        val mirrored = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+        return (widthPx * fraction * sign * mirrored).toInt()
+    }
+
+    /**
      * The enter and exit a route pair gets.
      *
      * A conversation is a container: it is solid from the first frame and the
      * sheet inside it does the moving, so neither screen is ever seen through
      * the other. Everything else is a page push, played short.
+     *
+     * Predictive-back note: an AnimatedContent transitionSpec is not
+     * gesture-scrubbed. The system back gesture reaches the app's
+     * BackHandlers, which pop instantly, so the push plays after the commit
+     * instead of following the finger. Scrubbing needs the gesture progress
+     * fed into the transition (predictiveBackStack / a progress source the
+     * sheet offsets already read via LocalContainerProgress); until
+     * MainActivity wires that, do not expect this spec to track a swipe.
      */
     fun routeTransition(
         reduceMotion: Boolean,
         containerIn: Boolean,
         containerOut: Boolean,
-        forward: Boolean
+        forward: Boolean,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr
     ): ContentTransform {
         if (reduceMotion) return EnterTransition.None togetherWith ExitTransition.None
         val total = durationMs(false)
@@ -124,14 +150,14 @@ internal object ContainerTransform {
             // outgoing one dims as it goes. Mixing the two alpha ramps across
             // each other is what drew one screen's rows over the other's.
             slideInHorizontally(tween(total, easing = Motion.emphasizedDecelerate(false))) { w ->
-                (w * PAGE_SLIDE_FRACTION * if (forward) 1 else -1).toInt()
+                pageSlidePx(w, PAGE_SLIDE_FRACTION, forward, layoutDirection)
             }
         }
         val exit: ExitTransition = if (containerOut) {
             ExitTransition.None
         } else {
             slideOutHorizontally(tween(total, easing = Motion.emphasizedAccelerate(false))) { w ->
-                (w * PAGE_UNDER_FRACTION * if (forward) -1 else 1).toInt()
+                pageSlidePx(w, PAGE_UNDER_FRACTION, !forward, layoutDirection)
             } + fadeOut(fade, targetAlpha = if (containerIn) UNDER_PAGE_ALPHA else 0f)
         }
         return enter togetherWith exit

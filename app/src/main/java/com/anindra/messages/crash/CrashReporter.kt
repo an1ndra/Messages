@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.anindra.messages.data.DownloadsStore
+import com.anindra.messages.mms.spi.MmsReportText
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
@@ -41,9 +42,13 @@ object CrashReportFormatter {
             appendLine("Android SDK: ${device.sdkInt}")
             appendLine("Device: ${device.manufacturer} ${device.model} (${device.brand})")
             appendLine("Fingerprint: ${device.fingerprint}")
-            appendLine("Exception: ${throwable.javaClass.name}: ${throwable.message}")
+            // The report is shared from a dialog the user controls, but an
+            // exception message can still name a recipient or a fetch URL, so
+            // numbers and URLs are scrubbed before the text leaves filesDir.
+            val safeMessage = throwable.message?.let { MmsReportText.scrubbed(it) }
+            appendLine("Exception: ${throwable.javaClass.name}: $safeMessage")
             appendLine()
-            appendLine(throwable.stackTraceToString())
+            appendLine(MmsReportText.scrubbed(throwable.stackTraceToString()))
         }
     }
 
@@ -100,8 +105,10 @@ object CrashReportStore {
     const val REPORT_FILE = "messages-crash-report.txt"
     const val ZIP_FILE = "messages-crash-report.zip"
 
-    /** Publishes the newest report to Downloads/Messages so it survives a
-     *  crash loop where the app never reaches its UI. Best-effort. */
+    /** Publishes a report to Downloads/Messages. Only called from the crash
+     *  dialog's explicit export/copy actions, never automatically on crash:
+     *  a crash report stays in the app-private [DIR_NAME] until the user
+     *  chooses to send it somewhere. Best-effort. */
     fun saveToDownloads(context: Context, text: String): Boolean =
         DownloadsStore.write(context, REPORT_FILE, "text/plain", text.toByteArray())
 
@@ -128,7 +135,8 @@ object CrashReporter {
                 val text = CrashReportFormatter.format(throwable, deviceInfo(), appInfo(context), now)
                 val app = context.applicationContext
                 CrashReportStore.save(app, text, now)
-                CrashReportStore.saveToDownloads(app, text)
+                // No Downloads export here: the report stays in filesDir until
+                // the crash dialog offers export/copy and the user picks one.
             } catch (_: Throwable) {
             }
             previous?.uncaughtException(thread, throwable)

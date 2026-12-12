@@ -3,7 +3,14 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">فتح المحادثة</string>
     <string name="access_conversation_options">خيارات المحادثة</string>
-    <string name="access_unread">%1$d غير مقروءة</string>
+    <plurals name="access_unread">
+        <item quantity="zero">%1$d غير مقروءة</item>
+        <item quantity="one">%1$d غير مقروءة</item>
+        <item quantity="two">%1$d غير مقروءتين</item>
+        <item quantity="few">%1$d غير مقروءة</item>
+        <item quantity="many">%1$d غير مقروءة</item>
+        <item quantity="other">%1$d غير مقروءة</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">وضع إمكانية الوصول</string>
     <string name="settings_accessibility_subtitle">نص أكبر وتباين عالٍ وتقليل الحركة</string>

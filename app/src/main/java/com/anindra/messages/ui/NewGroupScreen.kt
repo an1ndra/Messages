@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +85,7 @@ fun NewGroupScreen(
     initialChosen: List<String> = emptyList()
 ) {
     BackHandler(onBack = onBack)
-    val contacts by vm.contacts.collectAsState()
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     // Back from the naming step returns here with the picks still made.
     var chosen by remember(initialChosen) { mutableStateOf(initialChosen) }

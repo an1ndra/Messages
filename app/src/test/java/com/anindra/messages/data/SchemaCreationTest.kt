@@ -21,12 +21,14 @@ import org.junit.Test
  */
 class SchemaCreationTest {
 
+    // The schema lives in Db (its own file since the Db extraction); the
+    // assertions below are about the DDL wherever it is declared.
     private val repository: String by lazy {
         val app = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "app") }
             .firstOrNull { File(it, "src").isDirectory }
             ?: error("app/src not found")
-        File(app, "src/main/java/com/anindra/messages/data/Repository.kt").readText()
+        File(app, "src/main/java/com/anindra/messages/data/Db.kt").readText()
     }
 
     private val onCreate: String by lazy {

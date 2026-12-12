@@ -38,7 +38,10 @@
     <string name="convo_close_search">Fermer la recherche</string>
     <string name="convo_back_to_inbox">Retour à la boîte de réception</string>
     <string name="spam_empty">Vider</string>
-    <string name="spam_empty_confirm">Cela supprimera les %d éléments de cet onglet. Cette action est irréversible.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Cela supprimera %1$d élément de cet onglet. Cette action est irréversible.</item>
+        <item quantity="other">Cela supprimera les %1$d éléments de cet onglet. Cette action est irréversible.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Conversation bloquée supprimée</string>
     <string name="spam_conversations_cleared">Conversations bloquées vidées</string>
     <string name="spam_messages_cleared">Messages bloqués vidés</string>

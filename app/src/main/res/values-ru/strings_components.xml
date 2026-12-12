@@ -72,8 +72,18 @@
     <string name="action_contact">Контакт</string>
     <string name="action_info">Информация</string>
     <string name="common_add">Добавить</string>
-    <string name="contact_people_selected">выбрано: %1$d</string>
-    <string name="contact_people_count">%1$d чел.</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">выбрано: %1$d</item>
+        <item quantity="few">выбрано: %1$d</item>
+        <item quantity="many">выбрано: %1$d</item>
+        <item quantity="other">выбрано: %1$d</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d чел.</item>
+        <item quantity="few">%1$d чел.</item>
+        <item quantity="many">%1$d чел.</item>
+        <item quantity="other">%1$d чел.</item>
+    </plurals>
     <string name="contact_selected">Выбрано</string>
     <string name="contact_remove_people">Удалить из группы</string>
     <string name="contact_group_photo">Фото группы</string>

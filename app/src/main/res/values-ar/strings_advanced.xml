@@ -29,7 +29,14 @@
     <string name="keywords_empty">لا توجد كلمات محظورة بعد.</string>
     <string name="keywords_remove">إزالة الكلمة</string>
     <string name="keywords_subtitle_none">لا شيء</string>
-    <string name="keywords_subtitle_count">%1$d محظورة</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="zero">%1$d محظورة</item>
+        <item quantity="one">%1$d محظورة</item>
+        <item quantity="two">%1$d محظورتان</item>
+        <item quantity="few">%1$d محظورة</item>
+        <item quantity="many">%1$d محظورة</item>
+        <item quantity="other">%1$d محظورة</item>
+    </plurals>
     <string name="diagnostics_title">التشخيص</string>
     <string name="diagnostics_subtitle">تشخيص الجهاز والتطبيق لاستكشاف الأخطاء وإصلاحها</string>
     <string name="diagnostics_save">حفظ</string>

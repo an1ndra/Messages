@@ -50,6 +50,40 @@ object MmsRetry {
         else -> MANUAL_RETRY
     }
 
+    /**
+     * What a finished *send* should do to its row, as opposed to a download's
+     * backoff decision ([classify] above answers both, this names the send
+     * side's states so the receiver does not re-derive them from a result
+     * code at the call site):
+     *
+     * - [SENT] — the carrier took it; settle the row as sent.
+     * - [RETRY_WAIT_FOR_DATA] — mobile data is off. Nothing was attempted
+     *   against the carrier, so the provider row stays where a retry sweep
+     *   can find it and the app row is *not* failed at the user.
+     * - [RETRY_AUTO] — a transient carrier/HTTP failure; the row settles as
+     *   failed but retryable within the same attempt budget downloads use.
+     * - [RETRY_MANUAL] — an unrecognised code. It settles as failed and only
+     *   the user's retry asks again, exactly as downloads treat it.
+     * - [FAIL_FINAL] — the carrier will never take this one (404 gone, line
+     *   disabled, subscription gone); failed, and no retry is offered by
+     *   machinery that cannot succeed.
+     */
+    enum class SendDisposition { SENT, RETRY_AUTO, RETRY_WAIT_FOR_DATA, RETRY_MANUAL, FAIL_FINAL }
+
+    /** The send-side reading of a platform result code; see [SendDisposition]. */
+    fun sendDisposition(resultCode: Int, httpStatus: Int = 0): SendDisposition =
+        when (classify(resultCode, httpStatus)) {
+            SUCCEEDED -> SendDisposition.SENT
+            AUTO_RETRY -> SendDisposition.RETRY_AUTO
+            WAIT_FOR_DATA -> SendDisposition.RETRY_WAIT_FOR_DATA
+            NO_RETRY -> SendDisposition.FAIL_FINAL
+            else -> SendDisposition.RETRY_MANUAL
+        }
+
+    /** True when no machinery should ever try this send again on its own. */
+    fun isTerminalSend(disposition: SendDisposition): Boolean =
+        disposition == SendDisposition.FAIL_FINAL
+
     /** Backoff for [attempts] already made, doubling and capped at [MAX_DELAY_MS]. */
     fun delayFor(attempts: Int): Long {
         if (attempts <= 0) return 0L

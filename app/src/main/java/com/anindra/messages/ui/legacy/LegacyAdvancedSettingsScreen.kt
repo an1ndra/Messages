@@ -1,6 +1,7 @@
 package com.anindra.messages.ui.legacy
 
 import android.app.Activity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
@@ -72,7 +74,7 @@ fun AdvancedSettingsScreen(
     val scrollState = rememberScrollState()
     val cardOffsets = remember { mutableMapOf<Int, Int>() }
     var highlightTitle by remember { mutableStateOf<String?>(null) }
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
     var permanentDelete by remember(revision) { mutableStateOf(vm.settings.permanentDeleteEnabled) }
     var reverseSwipe by remember(revision) { mutableStateOf(vm.settings.reverseSwipeEnabled) }
     var hideLinks by remember(revision) { mutableStateOf(vm.settings.hideLinks) }
@@ -339,8 +341,8 @@ fun AdvancedSettingsScreen(
                     if (retentionTrash) {
                         SettingsRow(
                             title = stringResource(R.string.settings_retention_keep_trash),
-                            subtitle = context.getString(
-                                R.string.settings_retention_days, retentionTrashDays
+                            subtitle = context.resources.getQuantityString(
+                                R.plurals.settings_retention_days, retentionTrashDays, retentionTrashDays
                             ),
                             onClick = { retentionDaysDialog = true; daysTarget = DAYS_TRASH }
                         )
@@ -360,8 +362,8 @@ fun AdvancedSettingsScreen(
                     if (retentionKeyword || retentionBlocked) {
                         SettingsRow(
                             title = stringResource(R.string.settings_retention_keep_spam),
-                            subtitle = context.getString(
-                                R.string.settings_retention_days, retentionSpamDays
+                            subtitle = context.resources.getQuantityString(
+                                R.plurals.settings_retention_days, retentionSpamDays, retentionSpamDays
                             ),
                             onClick = { retentionDaysDialog = true; daysTarget = DAYS_SPAM }
                         )
@@ -456,7 +458,7 @@ fun AdvancedSettingsScreen(
                                 }
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.settings_retention_days, days))
+                            Text(pluralStringResource(R.plurals.settings_retention_days, days, days))
                         }
                     }
                 }
@@ -520,9 +522,8 @@ fun AdvancedSettingsScreen(
         DiagnosticsDialog(
             report = report,
             onCopy = {
-                val cm = context.getSystemService(ClipboardManager::class.java)
-                cm?.setPrimaryClip(
-                    ClipData.newPlainText(context.getString(R.string.diagnostics_clip_label), report)
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.diagnostics_clip_label), report
                 )
             },
             onDismiss = { diagReport = null }
@@ -542,7 +543,7 @@ private fun fontLabel(key: String): String = when (key) {
 @Composable
 private fun blockedKeywordsSubtitle(keywords: Set<String>): String =
     if (keywords.isEmpty()) stringResource(R.string.keywords_subtitle_none)
-    else stringResource(R.string.keywords_subtitle_count, keywords.size)
+    else pluralStringResource(R.plurals.keywords_subtitle_count, keywords.size, keywords.size)
 
 @Composable
 fun PermanentDeleteConfirmDialog(

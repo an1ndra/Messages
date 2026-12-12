@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -119,10 +120,10 @@ fun SettingsScreen(
     // report and Diagnostics print, so the three cannot disagree.
     val appInfo = remember(context) { com.anindra.messages.crash.CrashReporter.appInfo(context) }
 
-    val revision by vm.settings.revision.collectAsState()
-    val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
+    val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledCount = if (scheduledAll.isEmpty()) null
-    else context.getString(R.string.settings_scheduled_count, scheduledAll.size)
+    else context.resources.getQuantityString(R.plurals.settings_scheduled_count, scheduledAll.size, scheduledAll.size)
 
     var themeDialog by remember { mutableStateOf(false) }
     var markReadDialog by remember { mutableStateOf(false) }
@@ -176,7 +177,7 @@ fun SettingsScreen(
     val showImportResult: (com.anindra.messages.data.Repository.ImportResult) -> Unit = { result ->
         val msg = when (result) {
             is com.anindra.messages.data.Repository.ImportResult.Success ->
-                if (result.merged != null) String.format(context.getString(R.string.settings_restored_msg), result.merged)
+                if (result.merged != null) context.resources.getQuantityString(R.plurals.settings_restored_msg, result.merged, result.merged)
                 else context.getString(R.string.settings_backup_restored)
             is com.anindra.messages.data.Repository.ImportResult.Error ->
                 String.format(context.getString(R.string.settings_import_failed), result.message)
@@ -484,6 +485,7 @@ fun SettingsScreen(
                         // Wallpaper colours only exist on Android 12+.
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                             add(SettingsStore.THEME_DYNAMIC to stringResource(R.string.settings_theme_dynamic))
+                            add(SettingsStore.THEME_DYNAMIC_AMOLED to stringResource(R.string.settings_theme_dynamic_amoled))
                         }
                         add("light" to stringResource(R.string.settings_theme_light))
                         add("dark" to stringResource(R.string.settings_theme_dark))
@@ -861,6 +863,12 @@ fun SettingsScreen(
                         }
                         if (periodicBackup) {
                             Text(
+                                stringResource(R.string.settings_periodic_backup_unencrypted_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
                                 stringResource(R.string.settings_periodic_backup_interval_title),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -902,6 +910,9 @@ fun SettingsScreen(
                             pinMode = null
                             showRawBackupWarning = true
                         }
+                        // New PIN backups are v2 (600k iterations, 6+ digits);
+                        // ENTER still accepts legacy 4-digit v1 PINs.
+                        mode == PinDialogMode.SET && pin.length < 6 -> pinError = context.getString(R.string.settings_pin_error_too_short_6)
                         pin.length < 4 -> pinError = context.getString(R.string.settings_pin_error_too_short)
                         mode == PinDialogMode.SET && pin != pinConfirm ->
                             pinError = context.getString(R.string.settings_pin_error_mismatch)
@@ -1073,6 +1084,7 @@ private fun themeLabel(mode: String, context: android.content.Context) = when (m
     "dark" -> context.getString(R.string.settings_theme_dark)
     "amoled" -> context.getString(R.string.settings_theme_amoled)
     "dynamic" -> context.getString(R.string.settings_theme_dynamic)
+    "dynamic_amoled" -> context.getString(R.string.settings_theme_dynamic_amoled)
     else -> context.getString(R.string.settings_theme_system)
 }
 

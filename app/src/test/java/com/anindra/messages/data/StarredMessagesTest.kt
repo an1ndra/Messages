@@ -44,13 +44,15 @@ class StarredMessagesTest {
     @Test
     fun theSchemaMigratesAndKeepsTheFlagLocal() {
         val repo = src("java/com/anindra/messages/data/Repository.kt")
+        // Schema/migrations live in Db since its extraction.
+        val schema = repo + "\n" + src("java/com/anindra/messages/data/Db.kt")
         assertTrue(
             "the upgrade block must add the column for existing installs",
-            repo.contains("ALTER TABLE messages ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+            schema.contains("ALTER TABLE messages ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
         )
         assertTrue(
             "the column must exist in a fresh database too",
-            Regex("""starred INTEGER NOT NULL DEFAULT 0\)""").containsMatchIn(repo)
+            Regex("""starred INTEGER NOT NULL DEFAULT 0\)""").containsMatchIn(schema)
         )
         assertTrue(
             "the browse query reads only starred, visible rows",

@@ -19,6 +19,7 @@
     <string name="chat_media_location">Геопозиция</string>
     <string name="location_use_mine">Использовать мою геопозицию</string>
     <string name="location_hint">Вставьте ссылку или введите место</string>
+    <string name="location_precision_warning">Получатель увидит эту геопозицию. Отредактируйте её, если нужна только приблизительная зона.</string>
     <string name="mms_download_title">Загрузка сообщения</string>
     <string name="mms_download_text">Оператор получает его</string>
     <string name="mms_download_failed_title">Не удалось загрузить сообщение</string>
@@ -126,13 +127,23 @@
     <string name="chat_status_retry">Нажмите для повтора</string>
     <string name="chat_draft_prefix">"Черновик: "</string>
     <string name="chat_scheduled_prefix">"Запланировано: "</string>
-    <string name="chat_sending_countdown">Отправка через %d сек…</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Отправка через %1$d сек…</item>
+        <item quantity="few">Отправка через %1$d сек…</item>
+        <item quantity="many">Отправка через %1$d сек…</item>
+        <item quantity="other">Отправка через %1$d сек…</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Вы не можете отправлять сообщения алфавитно-цифровым отправителям, таким как %s. Поддерживаются только номера телефонов.</string>
     <string name="chat_alphanumeric_notice">%s не может получать ответы. Поддерживаются только номера телефонов.</string>
     <string name="chat_unlock_dialog">Разблокировать</string>
     <string name="chat_lock_dialog">Заблокировать</string>
     <string name="chat_message_deleted">Сообщение удалено</string>
-    <string name="chat_messages_deleted">Удалено сообщений: %d</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">Удалено %1$d сообщение</item>
+        <item quantity="few">Удалено %1$d сообщения</item>
+        <item quantity="many">Удалено сообщений: %1$d</item>
+        <item quantity="other">Удалено сообщений: %1$d</item>
+    </plurals>
     <string name="chat_trash">Переместить в корзину</string>
     <string name="status_not_sent">Не отправлено</string>
     <string name="chat_search_result">Результат поиска</string>
@@ -148,7 +159,18 @@
     <string name="chat_starred">Сообщение отмечено</string>
     <string name="chat_unstarred">Звезда убрана</string>
     <string name="chat_message_starred">Помеченное сообщение</string>
-    <string name="chat_album_photos">%1$d фото</string>
-    <string name="chat_album_more">Ещё %1$d фото</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d фото</item>
+        <item quantity="few">%1$d фото</item>
+        <item quantity="many">%1$d фото</item>
+        <item quantity="other">%1$d фото</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">Ещё %1$d фото</item>
+        <item quantity="few">Ещё %1$d фото</item>
+        <item quantity="many">Ещё %1$d фото</item>
+        <item quantity="other">Ещё %1$d фото</item>
+    </plurals>
     <string name="chat_album_previous">Предыдущие фото</string>
+    <string name="chat_video_too_large">Это видео слишком велико для лимита MMS вашего оператора</string>
 </resources>

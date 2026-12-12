@@ -5,7 +5,6 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /** Canonical phone-number identity (E.164) and locale-aware display formatting,
  *  backed by libphonenumber — the same normalization Google Messages applies to
@@ -27,12 +26,43 @@ object PhoneNumberUtils {
     private var appContext: Context? = null
 
     private const val MISS = "∅"
-    private val e164Cache = ConcurrentHashMap<String, String>()
-    private val displayCache = ConcurrentHashMap<String, String>()
-    private val nationalCache = ConcurrentHashMap<String, String>()
-    private val regionCache = ConcurrentHashMap<String, String>()
-    private val significantCache = ConcurrentHashMap<String, String>()
-    private val validityCache = ConcurrentHashMap<String, String>()
+
+    // Bounded: an unbounded map kept every number ever parsed for the life of
+    // the process. Caps are far above any single screen's working set.
+    internal const val MAX_E164_ENTRIES = 2048
+    internal const val MAX_DISPLAY_ENTRIES = 2048
+    internal const val MAX_NATIONAL_ENTRIES = 1024
+    internal const val MAX_REGION_ENTRIES = 1024
+    internal const val MAX_SIGNIFICANT_ENTRIES = 1024
+    internal const val MAX_VALIDITY_ENTRIES = 1024
+
+    private val e164Cache = BoundedCache<String, String>(MAX_E164_ENTRIES)
+    private val displayCache = BoundedCache<String, String>(MAX_DISPLAY_ENTRIES)
+    private val nationalCache = BoundedCache<String, String>(MAX_NATIONAL_ENTRIES)
+    private val regionCache = BoundedCache<String, String>(MAX_REGION_ENTRIES)
+    private val significantCache = BoundedCache<String, String>(MAX_SIGNIFICANT_ENTRIES)
+    private val validityCache = BoundedCache<String, String>(MAX_VALIDITY_ENTRIES)
+
+    /** Live entry counts, for tests and Diagnostics without exposing the maps. */
+    internal fun cacheEntryCounts(): Map<String, Int> = mapOf(
+        "e164" to e164Cache.size(),
+        "display" to displayCache.size(),
+        "national" to nationalCache.size(),
+        "region" to regionCache.size(),
+        "significant" to significantCache.size(),
+        "validity" to validityCache.size()
+    )
+
+    /** Digits and '+' only, built by hand: compiling a Regex per call cost
+     *  more than the parse it fed into. */
+    private fun cleanedDigitsPlus(input: String): String {
+        var hasStripped = false
+        for (c in input) if (c !in '0'..'9' && c != '+') { hasStripped = true; break }
+        if (!hasStripped) return input
+        val out = StringBuilder(input.length)
+        for (c in input) if (c in '0'..'9' || c == '+') out.append(c)
+        return out.toString()
+    }
 
     /** Regions sharing the NANP country code (1): US, CA, PR, … */
     private val nanpRegions: Set<String> by lazy {
@@ -126,10 +156,10 @@ object PhoneNumberUtils {
      *  Results are cached; parsing happens once per unique input+region. */
     fun toE164(input: String, region: String): String? {
         if (!isLikelyPhoneNumber(input)) return null
-        val cleaned = input.replace(Regex("[^0-9+]"), "")
+        val cleaned = cleanedDigitsPlus(input)
         val reg = region.uppercase()
         val key = "$cleaned|$reg"
-        e164Cache[key]?.let { return if (it == MISS) null else it }
+        e164Cache.get(key)?.let { return if (it == MISS) null else it }
         val result = try {
             val number = util.parse(cleaned, reg)
             if (util.isPossibleNumber(number)) {
@@ -140,7 +170,7 @@ object PhoneNumberUtils {
         } catch (_: Exception) {
             null
         }
-        e164Cache[key] = result ?: MISS
+        e164Cache.put(key, result ?: MISS)
         return result
     }
 
@@ -153,7 +183,7 @@ object PhoneNumberUtils {
         val reg = region.uppercase()
         val e164 = toE164(input, reg) ?: return input
         val key = "$e164|$reg"
-        displayCache[key]?.let { return it }
+        displayCache.get(key)?.let { return it }
         val out = try {
             val number = util.parse(e164, null)
             var numberRegion = util.getRegionCodeForNumber(number)
@@ -169,7 +199,7 @@ object PhoneNumberUtils {
         } catch (_: Exception) {
             e164
         }
-        displayCache[key] = out
+        displayCache.put(key, out)
         return out
     }
 
@@ -184,7 +214,7 @@ object PhoneNumberUtils {
     fun nationalDigits(input: String, region: String): String? {
         if (!isLikelyPhoneNumber(input)) return null
         val e164 = toE164(input, region) ?: return null
-        nationalCache[e164]?.let { return if (it == MISS) null else it }
+        nationalCache.get(e164)?.let { return if (it == MISS) null else it }
         val out = try {
             val number = util.parse(e164, null)
             util.format(number, PhoneNumberUtil.PhoneNumberFormat.NATIONAL)
@@ -193,7 +223,7 @@ object PhoneNumberUtils {
         } catch (_: Exception) {
             null
         }
-        nationalCache[e164] = out ?: MISS
+        nationalCache.put(e164, out ?: MISS)
         return out
     }
 
@@ -202,16 +232,16 @@ object PhoneNumberUtils {
      *  whether the assumed region actually consumed the input's trunk prefix. */
     fun nationalSignificantDigits(input: String, region: String): String? {
         if (!isLikelyPhoneNumber(input)) return null
-        val cleaned = input.replace(Regex("[^0-9+]"), "")
+        val cleaned = cleanedDigitsPlus(input)
         val reg = region.uppercase()
         val key = "$cleaned|$reg"
-        significantCache[key]?.let { return if (it == MISS) null else it }
+        significantCache.get(key)?.let { return if (it == MISS) null else it }
         val out = try {
             util.getNationalSignificantNumber(util.parse(cleaned, reg)).ifEmpty { null }
         } catch (_: Exception) {
             null
         }
-        significantCache[key] = out ?: MISS
+        significantCache.put(key, out ?: MISS)
         return out
     }
 
@@ -221,17 +251,17 @@ object PhoneNumberUtils {
      *  (Switzerland accepts a Swedish national form as possible) is not enough. */
     fun isValidInRegion(input: String, region: String): Boolean {
         if (!isLikelyPhoneNumber(input)) return false
-        val cleaned = input.replace(Regex("[^0-9+]"), "")
+        val cleaned = cleanedDigitsPlus(input)
         val reg = region.uppercase()
         val key = "$cleaned|$reg"
-        validityCache[key]?.let { return it == "1" }
+        validityCache.get(key)?.let { return it == "1" }
         val out = try {
             val number = util.parse(cleaned, reg)
             util.isValidNumberForRegion(number, reg)
         } catch (_: Exception) {
             false
         }
-        validityCache[key] = if (out) "1" else "0"
+        validityCache.put(key, if (out) "1" else "0")
         return out
     }
 
@@ -252,14 +282,14 @@ object PhoneNumberUtils {
     /** ISO 3166-1 alpha-2 country code for an E.164 number, or "" when unknown.
      *  Cached: same-person checks call it per conversation. */
     fun regionFor(e164: String): String {
-        regionCache[e164]?.let { return it }
+        regionCache.get(e164)?.let { return it }
         val out = try {
             val code = util.getRegionCodeForNumber(util.parse(e164, null))
             if (code == "ZZ" || code == null) "" else code
         } catch (_: Exception) {
             ""
         }
-        regionCache[e164] = out
+        regionCache.put(e164, out)
         return out
     }
 }

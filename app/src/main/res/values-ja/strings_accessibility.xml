@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">会話を開く</string>
     <string name="access_conversation_options">会話のオプション</string>
-    <string name="access_unread">未読 %1$d 件</string>
+    <plurals name="access_unread">
+        <item quantity="one">未読 %1$d 件</item>
+        <item quantity="other">未読 %1$d 件</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">アクセシビリティモード</string>
     <string name="settings_accessibility_subtitle">大きな文字、高コントラスト、動きを減らす</string>

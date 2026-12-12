@@ -63,5 +63,6 @@ internal fun dateFormatter(
 
 internal fun clearDateFormatterCache() {
     cache.clear()
+    clearTimeFormatterCache()
     clearCalendarFormatterCache()
 }

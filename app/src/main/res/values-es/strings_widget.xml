@@ -7,5 +7,8 @@
     <string name="widget_locked_body">Toca para desbloquear</string>
     <string name="widget_list_description">Conversaciones recientes</string>
     <string name="widget_unread_description">Tus mensajes sin leer</string>
-    <string name="widget_unread_content_description">%1$d sin leer</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d sin leer</item>
+        <item quantity="other">%1$d sin leer</item>
+    </plurals>
 </resources>

@@ -19,6 +19,7 @@
     <string name="chat_media_location">Location</string>
     <string name="location_use_mine">Use my location</string>
     <string name="location_hint">Paste a location link or type a place</string>
+    <string name="location_precision_warning">Anyone you send this to can see this location. Edit it first if you want only a rough area.</string>
     <string name="mms_download_title">Downloading message</string>
     <string name="mms_download_text">Your carrier is fetching it</string>
     <string name="mms_download_failed_title">Couldn\'t download message</string>
@@ -126,13 +127,19 @@
     <string name="chat_status_retry">Tap to retry</string>
     <string name="chat_draft_prefix">"Draft: "</string>
     <string name="chat_scheduled_prefix">"Scheduled: "</string>
-    <string name="chat_sending_countdown">Sending in %d seconds...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Sending in %1$d second...</item>
+        <item quantity="other">Sending in %1$d seconds...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">You cannot send messages to alphanumeric senders like %s. Only phone numbers are supported.</string>
     <string name="chat_alphanumeric_notice">%s can\'t receive replies. Only phone numbers are supported.</string>
     <string name="chat_unlock_dialog">Unlock</string>
     <string name="chat_lock_dialog">Lock</string>
     <string name="chat_message_deleted">Message deleted</string>
-    <string name="chat_messages_deleted">%d messages deleted</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d message deleted</item>
+        <item quantity="other">%1$d messages deleted</item>
+    </plurals>
     <string name="chat_trash">Move to trash</string>
     <string name="status_not_sent">Not sent</string>
     <string name="chat_search_result">Search result</string>
@@ -148,7 +155,14 @@
     <string name="chat_starred">Message starred</string>
     <string name="chat_unstarred">Star removed</string>
     <string name="chat_message_starred">Starred message</string>
-    <string name="chat_album_photos">%1$d photos</string>
-    <string name="chat_album_more">%1$d more photos</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d more photo</item>
+        <item quantity="other">%1$d more photos</item>
+    </plurals>
     <string name="chat_album_previous">Previous photos</string>
+    <string name="chat_video_too_large">This video is too large for your carrier\'s MMS limit</string>
 </resources>

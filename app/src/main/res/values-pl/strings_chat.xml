@@ -19,6 +19,7 @@
     <string name="chat_media_location">Lokalizacja</string>
     <string name="location_use_mine">Użyj mojej lokalizacji</string>
     <string name="location_hint">Wklej link do lokalizacji lub wpisz miejsce</string>
+    <string name="location_precision_warning">Odbiorca zobaczy tę lokalizację. Edytuj ją najpierw, jeśli chcesz wskazać tylko ogólny obszar.</string>
     <string name="mms_download_title">Pobieranie wiadomości</string>
     <string name="mms_download_text">Operator pobiera ją</string>
     <string name="mms_download_failed_title">Nie udało się pobrać wiadomości</string>
@@ -126,13 +127,23 @@
     <string name="chat_status_retry">Stuknij, aby ponowić</string>
     <string name="chat_draft_prefix">"Wersja robocza: "</string>
     <string name="chat_scheduled_prefix">"Zaplanowano: "</string>
-    <string name="chat_sending_countdown">Wysyłanie za %d sekund…</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Wysyłanie za %1$d sekundę…</item>
+        <item quantity="few">Wysyłanie za %1$d sekundy…</item>
+        <item quantity="many">Wysyłanie za %1$d sekund…</item>
+        <item quantity="other">Wysyłanie za %1$d sekund…</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Nie można wysyłać wiadomości do nadawców alfanumerycznych, takich jak %s. Obsługiwane są tylko numery telefonów.</string>
     <string name="chat_alphanumeric_notice">%s nie może odbierać odpowiedzi. Obsługiwane są tylko numery telefonów.</string>
     <string name="chat_unlock_dialog">Odblokuj</string>
     <string name="chat_lock_dialog">Zablokuj</string>
     <string name="chat_message_deleted">Wiadomość usunięta</string>
-    <string name="chat_messages_deleted">%d wiadomości usunięto</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d wiadomość usunięto</item>
+        <item quantity="few">%1$d wiadomości usunięto</item>
+        <item quantity="many">%1$d wiadomości usunięto</item>
+        <item quantity="other">%1$d wiadomości usunięto</item>
+    </plurals>
     <string name="chat_trash">Przenieś do kosza</string>
     <string name="status_not_sent">Nie wysłano</string>
     <string name="chat_search_result">Wynik wyszukiwania</string>
@@ -148,7 +159,18 @@
     <string name="chat_starred">Wiadomość oznaczona gwiazdką</string>
     <string name="chat_unstarred">Usunięto gwiazdkę</string>
     <string name="chat_message_starred">Wiadomość z gwiazdką</string>
-    <string name="chat_album_photos">%1$d zdjęć</string>
-    <string name="chat_album_more">Jeszcze %1$d zdjęć</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d zdjęcie</item>
+        <item quantity="few">%1$d zdjęcia</item>
+        <item quantity="many">%1$d zdjęć</item>
+        <item quantity="other">%1$d zdjęć</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">Jeszcze %1$d zdjęcie</item>
+        <item quantity="few">Jeszcze %1$d zdjęcia</item>
+        <item quantity="many">Jeszcze %1$d zdjęć</item>
+        <item quantity="other">Jeszcze %1$d zdjęć</item>
+    </plurals>
     <string name="chat_album_previous">Poprzednie zdjęcia</string>
+    <string name="chat_video_too_large">Ten film jest za duży jak na limit MMS twojego operatora</string>
 </resources>

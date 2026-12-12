@@ -40,7 +40,10 @@
     <string name="convo_close_search">بستن جستجو</string>
     <string name="convo_back_to_inbox">بازگشت به صندوق ورودی</string>
     <string name="spam_empty">خالی</string>
-    <string name="spam_empty_confirm">این کار همه %d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+        <item quantity="other">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+    </plurals>
     <string name="spam_conversation_deleted">گفتگوی مسدود حذف شد</string>
     <string name="spam_conversations_cleared">گفتگوهای مسدود پاک شدند</string>
     <string name="spam_messages_cleared">پیام‌های مسدود پاک شدند</string>

@@ -40,7 +40,14 @@
     <string name="convo_close_search">إغلاق البحث</string>
     <string name="convo_back_to_inbox">العودة إلى صندوق الوارد</string>
     <string name="spam_empty">تفريغ</string>
-    <string name="spam_empty_confirm">سيؤدي هذا إلى إزالة كل العناصر (%d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="zero">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
     <string name="spam_conversation_deleted">تم حذف المحادثة المحظورة</string>
     <string name="spam_conversations_cleared">تم مسح المحادثات المحظورة</string>
     <string name="spam_messages_cleared">تم مسح الرسائل المحظورة</string>

@@ -72,8 +72,14 @@
     <string name="action_contact">Contato</string>
     <string name="action_info">Informações</string>
     <string name="common_add">Adicionar</string>
-    <string name="contact_people_selected">%1$d selecionado(s)</string>
-    <string name="contact_people_count">%1$d pessoas</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d selecionado(s)</item>
+        <item quantity="other">%1$d selecionado(s)</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d pessoas</item>
+        <item quantity="other">%1$d pessoas</item>
+    </plurals>
     <string name="contact_selected">Selecionado</string>
     <string name="contact_remove_people">Remover do grupo</string>
     <string name="contact_group_photo">Foto do grupo</string>

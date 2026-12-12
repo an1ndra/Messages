@@ -30,7 +30,7 @@ class StartChatSurfaceColorTest {
         assertEquals("#1E1F20", hex(DarkColors.startChatField))
         assertEquals("#131314", hex(DarkColors.startChatListRow))
         assertEquals("#333537", hex(DarkColors.groupNameField))
-        assertEquals("#343A43", hex(DarkColors.groupPickSelected))
+        assertEquals("#3E4759", hex(DarkColors.groupPickSelected)) // secondaryContainer-derived (dynamic-safe)
     }
 
     @Test

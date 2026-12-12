@@ -289,12 +289,12 @@ val ColorScheme.selectedBubble: Color get() = primary
 val ColorScheme.onSelectedBubble: Color get() = onPrimary
 
 /**
- * The band behind a picked contact in the group picker: Google Messages paints
- * #CBDBF2 in the light theme and #343A43 in the dark one, both a touch off this
- * palette's secondaryContainer.
+ * The band behind a picked contact in the group picker. Measured off Google
+ * Messages (#CBDBF2 light / #343A43 dark); mapped to secondaryContainer so a
+ * wallpaper palette recolours it with the rest of the selection system
+ * instead of pinning the seeded blue/grey under Dynamic.
  */
-val ColorScheme.groupPickSelected: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFFCBDBF2) else Color(0xFF343A43)
+val ColorScheme.groupPickSelected: Color get() = secondaryContainer
 
 /**
  * Start-chat surfaces, measured on both schemes. In light they are the white
@@ -326,12 +326,15 @@ val ColorScheme.startChatChip: Color
 val ColorScheme.startChatFieldBorder: Color?
     get() = if (surface.luminance() > 0.5f) null else outlineVariant
 
-/** Google Messages' "Create group" pill: pale cyan in light, deep blue in dark. */
-val ColorScheme.startChatAction: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFFC2E7FF) else Color(0xFF004A77)
+/**
+ * Google Messages' "Create group" pill: pale cyan in light, deep blue in
+ * dark. That is the tertiary container pair in this palette (light
+ * #D2E4FF/#001C38, dark #1D4975/#D2E4FF), so the pill follows the scheme —
+ * including a wallpaper tertiary — instead of freezing the sampled cyan.
+ */
+val ColorScheme.startChatAction: Color get() = tertiaryContainer
 
-val ColorScheme.onStartChatAction: Color
-    get() = if (surface.luminance() > 0.5f) Color(0xFF001D35) else Color(0xFFC2E7FF)
+val ColorScheme.onStartChatAction: Color get() = onTertiaryContainer
 
 // Chat date separators and message times use the platform default typeface
 // at a slightly lighter weight than surrounding text.
@@ -365,14 +368,31 @@ val ColorScheme.recordActive: Color get() = RecordRed
 val ColorScheme.onRecordActive: Color get() = Color.White
 
 /**
- * Whether a theme mode renders as a dark scheme.
- *
- * AMOLED counts as dark: it is a dark scheme that simply starts from true
- * black, and it does not follow the system, so picking it under a light system
- * must still give a black page.
+ * Wallpaper colours on a true-black page. A distinct mode string (not a
+ * second boolean in SettingsStore) so the single-choice theme picker and
+ * the set_theme intent allowlists stay one-of-N; the integrator mirrors
+ * this constant into SettingsStore and both settings pickers.
  */
+internal const val THEME_DYNAMIC_AMOLED = SettingsStore.THEME_DYNAMIC_AMOLED
+
+/**
+ * [AmoledColors]' page colours on an otherwise untouched scheme: background,
+ * surface, surfaceDim and the lowest container go black — the roles the
+ * seeded AMOLED scheme pins to #000000 — and every other role, including
+ * the wallpaper accent containers that step up off the page, is kept.
+ */
+internal fun ColorScheme.amoledBlackened(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black
+)
+
+/** Whether a theme mode renders as a dark scheme. AMOLED and Dynamic-AMOLED
+ *  count as dark regardless of the system, so picking them under a light
+ *  system still gives a black page. */
 internal fun themeIsDark(mode: String, systemIsDark: Boolean): Boolean = when (mode) {
-    SettingsStore.THEME_DARK, SettingsStore.THEME_AMOLED -> true
+    SettingsStore.THEME_DARK, SettingsStore.THEME_AMOLED, THEME_DYNAMIC_AMOLED -> true
     SettingsStore.THEME_LIGHT -> false
     // "dynamic" and "system" both follow the device's night setting.
     else -> systemIsDark
@@ -387,7 +407,7 @@ internal fun dynamicSchemeOrNull(
     mode: String,
     darkTheme: Boolean
 ): ColorScheme? {
-    if (mode != SettingsStore.THEME_DYNAMIC) return null
+    if (mode != SettingsStore.THEME_DYNAMIC && mode != THEME_DYNAMIC_AMOLED) return null
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     return dynamicSchemeApi31(context, darkTheme)
 }
@@ -413,6 +433,10 @@ internal fun schemeFor(
     // page colour and there is nothing to give up.
     a11y.highContrastEnabled && darkTheme -> DarkHighContrastColors
     a11y.highContrastEnabled -> LightHighContrastColors
+    // Wallpaper accents on the AMOLED page. Without a wallpaper scheme
+    // (API < 31) the seeded AMOLED palette keeps the page black.
+    mode == THEME_DYNAMIC_AMOLED && dynamic != null -> dynamic.amoledBlackened()
+    mode == THEME_DYNAMIC_AMOLED -> AmoledColors
     mode == SettingsStore.THEME_AMOLED -> AmoledColors
     // A wallpaper scheme only replaces the seeded palettes; it never overrides
     // the AMOLED or high-contrast branches above.
@@ -435,8 +459,9 @@ fun MessagesTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            androidx.core.view.WindowCompat.getInsetsController(window, view)
-                .isAppearanceLightStatusBars = !darkTheme
+            val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
@@ -457,27 +482,32 @@ fun MessagesTheme(
         Density(systemDensity.density, systemDensity.fontScale * a11y.fontScale)
     }
 
+    // System "remove animations" counts too, not only the in-app toggle
+    // (which itself sits behind the Accessibility master switch).
+    val reduceMotion = a11y.effectiveReduceMotion(LocalContext.current)
+
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
-        LocalReduceMotion provides a11y.reduceMotionEnabled,
+        LocalReduceMotion provides reduceMotion,
         LocalLargeTouchTargets provides a11y.largeTouchTargetsEnabled
     ) {
         // M3 1.5.0's expressive motion scheme. Reduce motion keeps the standard
         // (slower, non-springy) scheme rather than switching motion off inside
         // the components, so the app's own LocalReduceMotion still zeroes the
         // animations it drives itself.
-        val motion = if (a11y.reduceMotionEnabled) MotionScheme.standard()
+        val motion = if (reduceMotion) MotionScheme.standard()
         else MotionScheme.expressive()
         SideEffect {
             android.util.Log.d(
                 "ThemeMotion",
-                "scheme=${if (a11y.reduceMotionEnabled) "standard" else "expressive"}"
+                "scheme=${if (reduceMotion) "standard" else "expressive"}"
             )
         }
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = motion,
             typography = typography,
+            shapes = MessagesShapes,
             content = content
         )
     }

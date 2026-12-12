@@ -19,6 +19,7 @@
     <string name="chat_media_location">Localização</string>
     <string name="location_use_mine">Usar minha localização</string>
     <string name="location_hint">Cole um link de localização ou digite um lugar</string>
+    <string name="location_precision_warning">O destinatário verá esta localização. Edite-a antes se quiser indicar apenas uma área aproximada.</string>
     <string name="mms_download_title">Baixando mensagem</string>
     <string name="mms_download_text">Sua operadora está buscando</string>
     <string name="mms_download_failed_title">Não foi possível baixar a mensagem</string>
@@ -126,13 +127,19 @@
     <string name="chat_status_retry">Toque para tentar novamente</string>
     <string name="chat_draft_prefix">"Rascunho: "</string>
     <string name="chat_scheduled_prefix">"Agendada: "</string>
-    <string name="chat_sending_countdown">Enviando em %d segundos...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Enviando em %1$d segundos...</item>
+        <item quantity="other">Enviando em %1$d segundos...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Você não pode enviar mensagens para remetentes alfanuméricos como %s. Apenas números de telefone são suportados.</string>
     <string name="chat_alphanumeric_notice">%s não pode receber respostas. Somente números de telefone são suportados.</string>
     <string name="chat_unlock_dialog">Desbloquear</string>
     <string name="chat_lock_dialog">Bloquear</string>
     <string name="chat_message_deleted">Mensagem excluída</string>
-    <string name="chat_messages_deleted">%d mensagens excluídas</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d mensagens excluídas</item>
+        <item quantity="other">%1$d mensagens excluídas</item>
+    </plurals>
     <string name="chat_trash">Mover para a lixeira</string>
     <string name="status_not_sent">Não enviada</string>
     <string name="chat_search_result">Resultado da pesquisa</string>
@@ -148,7 +155,14 @@
     <string name="chat_starred">Mensagem marcada com estrela</string>
     <string name="chat_unstarred">Estrela removida</string>
     <string name="chat_message_starred">Mensagem com estrela</string>
-    <string name="chat_album_photos">%1$d fotos</string>
-    <string name="chat_album_more">Mais %1$d fotos</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d fotos</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">Mais %1$d fotos</item>
+        <item quantity="other">Mais %1$d fotos</item>
+    </plurals>
     <string name="chat_album_previous">Fotos anteriores</string>
+    <string name="chat_video_too_large">Este vídeo é grande demais para o limite MMS da sua operadora</string>
 </resources>

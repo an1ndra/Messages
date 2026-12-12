@@ -246,7 +246,9 @@ class CarrierProfileTest {
     }
 
     @Test
-    fun theBaselineImageCapIsAGuessNotADeclaration() {
+    // Presence, not value, is the declaration: a carrier that declares the
+    // baseline 640x480 has still declared its limits.
+    fun aDeclaredBaselineImageCapCountsAsReported() {
         val baseline = CarrierProfile(
             appDefaults,
             MapCarrierValues(
@@ -257,6 +259,6 @@ class CarrierProfileTest {
             ),
         )
 
-        assertFalse(baseline.imageLimitsReported())
+        assertTrue(baseline.imageLimitsReported())
     }
 }

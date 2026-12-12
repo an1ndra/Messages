@@ -43,6 +43,11 @@ jobs:
         with:
           packages: 'platform-tools'
 
+      # Unit tests gate the tag: a red testDebugUnitTest must never produce a
+      # signed release APK. Runs once, no retry - test failures are real.
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Restore keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}

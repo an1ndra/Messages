@@ -77,12 +77,14 @@ object MmsSupport {
     /**
      * What one MMS carries, as far as this app can show it.
      *
-     * [imageId], [extraImageIds] and [videoIds] are the attachment part ids the
-     * provider will hand the bytes out under; each one is imported as a message
-     * row of its own, so a four-picture MMS shows four pictures instead of one
-     * and a note about the rest (#398), and a clip arrives as a clip rather than
-     * as that same note (#461). [audioId] is a voice note, shown only when the
-     * MMS carries no picture and no clip. [mediaType] is the label the first row
+     * [imageId], [extraImageIds], [videoIds] and [audioIds] are the attachment
+     * part ids the provider will hand the bytes out under; each one is imported
+     * as a message row of its own, so a four-picture MMS shows four pictures
+     * instead of one and a note about the rest (#398), a clip arrives as a clip
+     * rather than as that same note (#461), and a voice note riding beside a
+     * picture still gets its bubble instead of being counted as an unsupported
+     * attachment it was never shown as. [audioId] stays as the first voice
+     * note for the notification path. [mediaType] is the label the first row
      * is stored under, so the bubble and the notification agree with what was
      * read.
      */
@@ -98,19 +100,22 @@ object MmsSupport {
         val audioMime: String = "",
         /** The contact cards this MMS carries. A card is a `text/x-vcard` part,
          *  which is what a phone sends when someone shares a contact. */
-        val contactIds: List<Long> = emptyList()
+        val contactIds: List<Long> = emptyList(),
+        /** Every voice-note part, in provider order; [audioId] is its head. */
+        val audioIds: List<Long> = emptyList()
     ) {
         val mediaType: String
             get() = when {
                 imageId != null -> "image"
                 videoIds.isNotEmpty() -> "video"
-                audioId != null -> "audio"
+                audioId != null || audioIds.isNotEmpty() -> "audio"
                 contactIds.isNotEmpty() -> KIND_CONTACT
                 else -> "text"
             }
 
         val mediaId: Long?
-            get() = imageId ?: videoIds.firstOrNull() ?: audioId ?: contactIds.firstOrNull()
+            get() = imageId ?: videoIds.firstOrNull() ?: audioId ?: audioIds.firstOrNull()
+                ?: contactIds.firstOrNull()
 
         /** Every attachment this MMS carries, in the order it should be shown, as
          *  (mediaType, partId). Empty for a text-only MMS. */
@@ -118,6 +123,12 @@ object MmsSupport {
             imageId?.let { add("image" to it) }
             extraImageIds.forEach { add("image" to it) }
             videoIds.forEach { add("video" to it) }
+            // Audio used to stop at audioId here, so a voice note beside a
+            // picture (or a second voice note) never became a row — and the
+            // completeness check below, which counts these same rows, called
+            // the MMS fully stored and never went back for it.
+            val audios = audioIds.ifEmpty { listOfNotNull(audioId) }
+            audios.forEach { add("audio" to it) }
             contactIds.forEach { add(KIND_CONTACT to it) }
         }
     }
@@ -139,14 +150,24 @@ object MmsSupport {
          * by sender would name — and route its channel and open-thread check to —
          * the sender's private chat instead of the group.
          */
-        val conversationId: Long = 0
+        val conversationId: Long = 0,
+        /** The line the announcement arrived on (-1 unknown); notification
+         *  replies go back on it. */
+        val subId: Int = -1
     ) {
         val isAudio: Boolean get() = audioUri != null
         val isContact: Boolean get() = contactUri != null
     }
     /** [subscriptionId] is the line the announcement was filed under, or -1 when the
-     *  provider does not record one. The downloaded message keeps it. */
-    data class PendingDownload(val id: Long, val contentLocation: String?, val subscriptionId: Int = -1)
+     *  provider does not record one. The downloaded message keeps it.
+     *  [sizeBytes] is the announced PDU size (`m_size`), or -1 when the provider
+     *  does not carry it; the downloader gates unattended fetches on it. */
+    data class PendingDownload(
+        val id: Long,
+        val contentLocation: String?,
+        val subscriptionId: Int = -1,
+        val sizeBytes: Long = -1L,
+    )
 
     /**
      * The label for a message this account sent.
@@ -223,7 +244,12 @@ object MmsSupport {
      *  attachment's name is what the SMIL `src` points at, so it follows the
      *  kind of media rather than always reading "image". */
     fun outgoingParts(attachmentMime: String, caption: String): List<OutgoingPart> = buildList {
-        add(OutgoingPart(if (isAudio(attachmentMime)) "audio" else "image", attachmentMime, false))
+        val partName = when {
+            isAudio(attachmentMime) -> "audio"
+            isVideo(attachmentMime) -> "video"
+            else -> "image"
+        }
+        add(OutgoingPart(partName, attachmentMime, false))
         if (caption.isNotBlank()) add(OutgoingPart("text", "text/plain", true))
     }
 
@@ -367,35 +393,53 @@ object MmsSupport {
 
     fun carriesNotice(body: String): Boolean = body.contains(NOTICE_MARKER)
 
-    fun content(parts: List<Part>): Content {
+    /**
+     * Whether a part of this type becomes a message row of its own. This is
+     * the one list the import's completeness check and the provider-parts
+     * index both count by: a kind missing here is a kind the import believes
+     * is stored when it is not (audio was that kind), so the row is skipped
+     * forever and never backfilled.
+     */
+    fun isMediaPart(rawMime: String): Boolean =
+        isImage(rawMime) || isVideo(rawMime) || isAudio(rawMime) || isVCard(rawMime)
+
+    /**
+     * @param subject the provider row's subject, already decoded by the
+     *  provider. Some handsets put the whole message in the subject and send
+     *  no text part at all; it is used only when there is no text part, never
+     *  beside one (the same words twice is a worse bug than a missing subject).
+     */
+    fun content(parts: List<Part>, subject: String = ""): Content {
         // Every attachment the provider can hand out gets a message row of its
         // own, so a four-picture MMS arrives as four pictures rather than one
-        // picture and a note about the others (#398), and a clip arrives as a
-        // clip (#461). A voice note is shown when there is neither; anything the
-        // app cannot show at all — a document — is reported rather than dropped
-        // silently.
+        // picture and a note about the others (#398), a clip arrives as a
+        // clip (#461), and a voice note beside either still gets its bubble.
+        // Anything the app cannot show at all — a document — is reported
+        // rather than dropped silently.
         val images = parts.filter { it.id > 0 && isImage(it.mime) }
-        val audio = parts.firstOrNull { it.id > 0 && isAudio(it.mime) }
-            ?.takeIf { images.isEmpty() }
+        val audios = parts.filter { it.id > 0 && isAudio(it.mime) }
+        val audio = audios.firstOrNull()
         val videos = parts.filter { it.id > 0 && isVideo(it.mime) }
         val contacts = parts.filter { it.id > 0 && isVCard(it.mime) }
         val text = parts.filter { mime(it.mime) == "text/plain" }.mapNotNull { it.text }
             .filter { it.isNotBlank() }.joinToString("\n")
-        val shownIds = (images + videos + contacts).map { it.id }.toSet()
+        val bodyText = text.ifBlank { subject.trim() }
+        val shownIds = (images + audios + videos + contacts).map { it.id }.toSet()
         val omitted = parts.count {
             mime(it.mime) !in setOf("text/plain", "application/smil") &&
-                it.id !in shownIds && it !== audio
+                it.id !in shownIds
         }
         val notice = if (omitted > 0) "[MMS: $omitted $NOTICE_MARKER]" else ""
         return Content(
-            body = listOf(text, notice).filter { it.isNotEmpty() }.joinToString("\n"),
+            body = listOf(bodyText, notice).filter { it.isNotEmpty() }.joinToString("\n"),
             imageId = images.firstOrNull()?.id,
             omittedParts = omitted,
             extraImageIds = images.drop(1).map { it.id },
             videoIds = videos.map { it.id },
             audioId = audio?.id,
             audioMime = audio?.let { mime(it.mime) } ?: "",
-            contactIds = contacts.map { it.id }
+            contactIds = contacts.map { it.id },
+            audioIds = audios.map { it.id }
         )
     }
 

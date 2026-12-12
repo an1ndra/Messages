@@ -36,25 +36,24 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Validate Gradle wrapper & set up Gradle
+        uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: gradle-
+          validate-wrappers: true
 
       # A cold Gradle cache has to fetch every plugin from Maven Central and the
       # Plugin Portal, and a single 404 there fails the build before a line of
       # Kotlin compiles. Two pull requests died that way on artifacts that
-      # resolve fine from everywhere else, so the resolve is retried rather than
-      # leaving a red X for the author to re-run: the second attempt re-reads the
-      # metadata, and the third starts from an empty module cache.
-      - name: Build debug APK and run unit tests
+      # resolve fine from everywhere else, so the assemble (dependency fetch +
+      # compile) is retried rather than leaving a red X for the author to
+      # re-run: the second attempt re-reads the metadata, and the third starts
+      # from an empty module cache. Unit tests are NOT retried: a failing test
+      # is a real failure, and re-running it three times only wastes minutes
+      # and buries the first, clearest failure report.
+      - name: Build debug APK
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon assembleDebug testDebugUnitTest; then
+            if ./gradlew --no-daemon assembleDebug; then
               exit 0
             fi
             echo "::warning::Gradle attempt ${attempt} failed; retrying"
@@ -63,6 +62,9 @@ jobs:
           done
           echo "::error::Gradle failed after 3 attempts"
           exit 1
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Upload test results
         if: always()

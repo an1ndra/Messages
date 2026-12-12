@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.anindra.messages.ui.PhotoDecode
 import java.io.File
 
 /**
@@ -19,7 +20,7 @@ import java.io.File
  */
 object NotificationImage {
     private const val DIR = "notif"
-    private const val MAX_EDGE = 1024
+    internal const val MAX_EDGE = 1024
     private const val JPEG_QUALITY = 85
     private const val MAX_FILES = 8
     const val MIME = "image/jpeg"
@@ -56,9 +57,13 @@ object NotificationImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_EDGE) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        // Longest side at most MAX_EDGE (the old loop stopped a sample early
+        // and decoded up to 2x the intended edge).
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = PhotoDecode.sampleSizeForLongestSide(
+                bounds.outWidth, bounds.outHeight, MAX_EDGE
+            )
+        }
         return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
     }
 

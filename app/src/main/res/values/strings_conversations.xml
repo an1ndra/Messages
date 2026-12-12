@@ -40,7 +40,10 @@
     <string name="convo_close_search">Close search</string>
     <string name="convo_back_to_inbox">Back to inbox</string>
     <string name="spam_empty">Empty</string>
-    <string name="spam_empty_confirm">This removes all %d items from this tab. This cannot be undone.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">This removes %1$d item from this tab. This cannot be undone.</item>
+        <item quantity="other">This removes all %1$d items from this tab. This cannot be undone.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Blocked conversation deleted</string>
     <string name="spam_conversations_cleared">Blocked conversations cleared</string>
     <string name="spam_messages_cleared">Blocked messages cleared</string>

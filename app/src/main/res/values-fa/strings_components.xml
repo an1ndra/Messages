@@ -72,8 +72,14 @@
     <string name="action_contact">مخاطب</string>
     <string name="action_info">اطلاعات</string>
     <string name="common_add">افزودن</string>
-    <string name="contact_people_selected">%1$d انتخاب‌شده</string>
-    <string name="contact_people_count">%1$d نفر</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d انتخاب‌شده</item>
+        <item quantity="other">%1$d انتخاب‌شده</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d نفر</item>
+        <item quantity="other">%1$d نفر</item>
+    </plurals>
     <string name="contact_selected">انتخاب‌شده</string>
     <string name="contact_remove_people">حذف از گروه</string>
     <string name="contact_group_photo">عکس گروه</string>

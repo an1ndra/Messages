@@ -5,10 +5,14 @@ object KeywordFilter {
     enum class Route { INBOX, TRASH }
 
     /** True when [body] contains any non-blank keyword, case-insensitively. */
-    fun isBlocked(body: String, keywords: Set<String>): Boolean {
-        if (keywords.isEmpty()) return false
+    fun isBlocked(body: String, keywords: Set<String>): Boolean =
+        matchedKeyword(body, keywords) != null
+
+    /** The first non-blank keyword [body] contains, case-insensitively, or null. */
+    fun matchedKeyword(body: String, keywords: Set<String>): String? {
+        if (keywords.isEmpty()) return null
         val lower = body.lowercase()
-        return keywords.any { it.isNotBlank() && lower.contains(it.lowercase()) }
+        return keywords.firstOrNull { it.isNotBlank() && lower.contains(it.lowercase()) }
     }
 
     /** Blocked messages are routed to Trash so they stay recoverable. */

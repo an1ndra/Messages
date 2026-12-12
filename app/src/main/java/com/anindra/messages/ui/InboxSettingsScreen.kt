@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.compose.material3.OutlinedTextField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,7 +105,7 @@ fun InboxSettingsScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var archiving by remember(revision) { mutableStateOf(vm.settings.archivingEnabled) }
     var pinned by remember(revision) { mutableStateOf(vm.settings.pinnedEnabled) }
@@ -120,7 +121,7 @@ fun InboxSettingsScreen(
     var delayDialog by remember { mutableStateOf(false) }
     var calendarDialog by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
-    val blockedNumbers by vm.blockedNumbers().collectAsState(initial = emptyList())
+    val blockedNumbers by vm.blockedNumbers().collectAsStateWithLifecycle(emptyList())
 
     if (showSwipeActions) {
         SwipeActionsScreen(
@@ -239,8 +240,8 @@ fun InboxSettingsScreen(
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_blocking_title),
-                    subtitle = context.getString(
-                        R.string.settings_blocked_numbers_count, blockedNumbers.size
+                    subtitle = context.resources.getQuantityString(
+                        R.plurals.settings_blocked_numbers_count, blockedNumbers.size, blockedNumbers.size
                     ),
                     onClick = { showBlocked = true }
                 )
@@ -395,8 +396,8 @@ internal fun InboxCategoryRulesScreen(
     scrollState: ScrollState = rememberScrollState()
 ) {
     BackHandler(onBack = onBack)
-    val revision by vm.settings.revision.collectAsState()
-    val rules by vm.categoryRules.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
+    val rules by vm.categoryRules.collectAsStateWithLifecycle()
     var categories by remember(revision) { mutableStateOf(vm.settings.inboxCategoriesEnabled) }
     var adding by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

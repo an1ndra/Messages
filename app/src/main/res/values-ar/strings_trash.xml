@@ -12,7 +12,14 @@
     <string name="trash_messages_empty_message">تُحفظ الرسائل المحذوفة هنا حتى تحذفها</string>
     <string name="trash_empty_is_empty">سلة المحذوفات فارغة</string>
     <string name="trash_empty_message">تُحذف المحادثات المحذوفة نهائيًا بعد 30 يومًا</string>
-    <string name="trash_empty_confirm">هل تريد حذف جميع المحادثات %d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="zero">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="one">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="two">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="few">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="many">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+        <item quantity="other">هل تريد حذف جميع المحادثات %1$d من سلة المحذوفات؟ لا يمكن التراجع عن هذا الإجراء.</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">حذف %s نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="trash_deleted_on">تم الحذف %s</string>
     <string name="trash_reason_blocked">كلمة</string>

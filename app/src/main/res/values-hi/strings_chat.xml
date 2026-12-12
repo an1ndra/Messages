@@ -19,6 +19,7 @@
     <string name="chat_media_location">स्थान</string>
     <string name="location_use_mine">मेरा स्थान उपयोग करें</string>
     <string name="location_hint">स्थान लिंक चिपकाएँ या जगह लिखें</string>
+    <string name="location_precision_warning">प्राप्तकर्ता यह स्थान देखेगा। यदि केवल मोटा क्षेत्र चाहिए तो पहले इसे संपादित करें।</string>
     <string name="mms_download_title">संदेश डाउनलोड हो रहा है</string>
     <string name="mms_download_text">आपका ऑपरेटर इसे ला रहा है</string>
     <string name="mms_download_failed_title">संदेश डाउनलोड नहीं हो सका</string>
@@ -126,13 +127,19 @@
     <string name="chat_status_retry">पुनः प्रयास करने के लिए टैप करें</string>
     <string name="chat_draft_prefix">"ड्राफ्ट: "</string>
     <string name="chat_scheduled_prefix">"निर्धारित: "</string>
-    <string name="chat_sending_countdown">%d सेकंड में भेजा जा रहा है...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">%1$d सेकंड में भेजा जा रहा है...</item>
+        <item quantity="other">%1$d सेकंड में भेजा जा रहा है...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">आप %s जैसे अल्फ़ान्यूमेरिक प्रेषकों को संदेश नहीं भेज सकते। केवल फ़ोन नंबर समर्थित हैं।</string>
     <string name="chat_alphanumeric_notice">%s उत्तर प्राप्त नहीं कर सकता। केवल फ़ोन नंबर समर्थित हैं।</string>
     <string name="chat_unlock_dialog">अनलॉक करें</string>
     <string name="chat_lock_dialog">लॉक करें</string>
     <string name="chat_message_deleted">संदेश हटाया गया</string>
-    <string name="chat_messages_deleted">%d संदेश हटाए गए</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d संदेश हटाया गया</item>
+        <item quantity="other">%1$d संदेश हटाए गए</item>
+    </plurals>
     <string name="chat_trash">कूड़े में भेजें</string>
     <string name="status_not_sent">भेजा नहीं गया</string>
     <string name="chat_search_result">खोज परिणाम</string>
@@ -148,7 +155,14 @@
     <string name="chat_starred">संदेश स्टार किया गया</string>
     <string name="chat_unstarred">स्टार हटाया गया</string>
     <string name="chat_message_starred">स्टार किया गया संदेश</string>
-    <string name="chat_album_photos">%1$d फ़ोटो</string>
-    <string name="chat_album_more">%1$d और फ़ोटो</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d फ़ोटो</item>
+        <item quantity="other">%1$d फ़ोटो</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d और फ़ोटो</item>
+        <item quantity="other">%1$d और फ़ोटो</item>
+    </plurals>
     <string name="chat_album_previous">पिछली फ़ोटो</string>
+    <string name="chat_video_too_large">यह वीडियो आपके ऑपरेटर की MMS सीमा के लिए बहुत बड़ा है</string>
 </resources>

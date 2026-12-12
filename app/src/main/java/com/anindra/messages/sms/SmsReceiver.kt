@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import android.util.Log
 import com.anindra.messages.data.KeywordFilter
 import com.anindra.messages.data.MessageBody
 import com.anindra.messages.data.ReactionFallback
@@ -12,6 +13,43 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+
+/**
+ * The subscription an incoming broadcast arrived on, read from the four
+ * extras platforms variously carry it under. First positive value wins;
+ * 0 and negatives mean "absent" (subscription ids are positive), so the
+ * result is either a real id or -1 for the system default.
+ */
+internal object SubscriptionIdExtractor {
+    val KEYS: List<String> = listOf(
+        "subscription",
+        "android.telephony.extra.SUBSCRIPTION_INDEX",
+        "phone",
+        "simId"
+    )
+
+    fun firstPositive(candidates: List<Int>): Int =
+        candidates.firstOrNull { it > 0 } ?: -1
+
+    fun fromIntent(intent: Intent): Int =
+        firstPositive(KEYS.map { intent.getIntExtra(it, -1) })
+}
+
+/**
+ * Groups the PDUs of one broadcast into messages. Segments of one long SMS
+ * share the sender and (to the minute) the service-centre timestamp, while
+ * two separate texts from the same sender in one broadcast usually fall in
+ * different buckets — grouping by address alone merged those into one
+ * message with the bodies concatenated.
+ */
+internal object IncomingGrouping {
+    const val BUCKET_MS = 60_000L
+
+    fun bucket(timestampMillis: Long): Long = Math.floorDiv(timestampMillis, BUCKET_MS)
+
+    fun key(address: String, timestampMillis: Long): Pair<String, Long> =
+        address to bucket(timestampMillis)
+}
 
 /** Stores incoming SMS into the local database and posts a notification. */
 class SmsReceiver : BroadcastReceiver() {
@@ -25,7 +63,8 @@ class SmsReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 processIncoming(context, intent)
-            } catch (_: Exception) {
+            } catch (t: Throwable) {
+                Log.w("SmsReceiver", "incoming SMS failed", t)
             } finally {
                 wakeLock.safeRelease()
                 pendingResult.finish()
@@ -45,22 +84,25 @@ class SmsReceiver : BroadcastReceiver() {
 
         // A long SMS arrives as one broadcast holding every multipart PDU;
         // segments of the same sender must be joined or each shows up as its
-        // own message + notification.
-        val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-            .filter { it.originatingAddress != null && !it.messageBody.isNullOrEmpty() }
-        val subId: Int = run {
-            val fromIntent = intent.getIntExtra("subscription", -1)
-            if (fromIntent > 0) return@run fromIntent
-            val fromExtra = intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1)
-            if (fromExtra > 0) return@run fromExtra
-            val fromPhone = intent.getIntExtra("phone", -1)
-            if (fromPhone > 0) return@run fromPhone
-            val fromSim = intent.getIntExtra("simId", -1)
-            if (fromSim > 0) return@run fromSim
-            -1
+        // own message + notification. Malformed PDUs (no address or no body)
+        // are dropped by mapNotNull and counted, never force-unwrapped.
+        val rawMsgs = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        val total = rawMsgs?.size ?: 0
+        val msgs = rawMsgs?.mapNotNull { msg ->
+            val address = msg.originatingAddress?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val body = msg.messageBody?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            Triple(address, body, msg.timestampMillis)
+        }.orEmpty()
+        val dropped = total - msgs.size
+        if (dropped > 0) {
+            Log.w("SmsReceiver", "dropped $dropped malformed PDU(s) of $total")
         }
-        for ((address, parts) in msgs.groupBy { it.originatingAddress!! }) {
-            val body = MessageBody.normalize(parts.joinToString("") { it.messageBody!! })
+        val subId: Int = SubscriptionIdExtractor.fromIntent(intent)
+        for ((_, group) in msgs.groupBy { IncomingGrouping.key(it.first, it.third) }) {
+            val address = group.first().first
+            val body = MessageBody.normalize(group.joinToString("") { it.second })
 
             // Blocked sender: keep the message in the "Spam & blocked" folder
             // (no notification, no sound) instead of dropping it.
@@ -91,7 +133,7 @@ class SmsReceiver : BroadcastReceiver() {
                     val values = android.content.ContentValues().apply {
                         put(Telephony.Sms.ADDRESS, address)
                         put(Telephony.Sms.BODY, body)
-                        put(Telephony.Sms.DATE, parts.first().timestampMillis)
+                        put(Telephony.Sms.DATE, group.first().third)
                         put(Telephony.Sms.READ, 0)
                         put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
                         put(Telephony.Sms.SUBSCRIPTION_ID, subId)
@@ -120,7 +162,7 @@ class SmsReceiver : BroadcastReceiver() {
             // lookup of the sender: a group started from that chat carries the
             // same number, and resolving it again posted the group's record for
             // a private text (#524).
-            NotificationHelper.show(context, address, body, conversationId = convoId)
+            NotificationHelper.show(context, address, body, conversationId = convoId, subId = subId)
         }
     }
 }

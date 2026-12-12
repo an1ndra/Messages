@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
@@ -849,15 +850,15 @@ fun ChatScreen(
     val toolbarSlide = motionSpring<IntOffset>(reduceMotion)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val convo by remember(conversationId) { vm.conversationById(conversationId) }.collectAsState(initial = null)
-    val membershipRevision by vm.membershipRevision.collectAsState()
+    val convo by remember(conversationId) { vm.conversationById(conversationId) }.collectAsStateWithLifecycle(null)
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     var isGroupConversation by remember(conversationId, membershipRevision) {
         mutableStateOf(false)
     }
     LaunchedEffect(conversationId, membershipRevision) {
         isGroupConversation = vm.isGroup(conversationId)
     }
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -953,12 +954,12 @@ fun ChatScreen(
     val messagesFlow = remember(conversationId) { vm.messages(conversationId) }
     val messages by messagesFlow
         .onEach { messagesLoaded = true }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(emptyList())
 
     // Scheduled rows live in their own table, so they are merged into the list
     // by send time rather than read back as messages. A message that has not
     // fired yet has no row at all, which is why this cannot come from `messages`.
-    val allScheduled by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val allScheduled by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val chatRows = rememberChatRows(messages, allScheduled, conversationId)
     // Row indices and message indices stop agreeing once pending rows are
     // interleaved, so map each row to its position in `messages` (or -1). Without
@@ -980,7 +981,7 @@ fun ChatScreen(
     val searchMatches by remember(conversationId, activeSearch, hideLinks) {
         if (activeSearch == null) flowOf(emptyList())
         else vm.messageIdsMatching(conversationId, activeSearch, hideLinks)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
     // Which match is in focus: the newest one by default, moved by the
     // previous/next buttons. Stored as an id override rather than an index,
     // because an index shifts whenever the thread changes and the old
@@ -1010,10 +1011,12 @@ fun ChatScreen(
     // Read through the settings revision, not remembered once: a switch flipped
     // in Settings has to reach a chat that is already composed, or the chat
     // keeps saying "SMS" for messages that really were delivered.
-    val settingsRevision by vm.settings.revision.collectAsState()
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
     val deliveryReports = remember(settingsRevision) { vm.deliveryReportsEnabled() }
     var draft by remember { mutableStateOf("") }
     var draftLoaded by remember { mutableStateOf(false) }
+    var lastSavedDraft by remember { mutableStateOf<String?>(null) }
+    var lastDraftSaveAt by remember { mutableLongStateOf(0L) }
     var showEmoji by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     // The attachment tray takes the keyboard's place rather than covering the
@@ -1125,6 +1128,7 @@ fun ChatScreen(
     // The cap belongs to the line, not to the chat: switching SIM has to
     // re-read the profile instead of keeping the first line's length.
     val voiceMaxSeconds = remember(currentSimId) { vm.voiceNoteMaxSeconds() }
+    val carrierCapBytes = remember(currentSimId) { vm.carrierMaxMessageSize() }
 
     var numberIsBlocked by remember { mutableStateOf(false) }
     var showBlockedDialog by remember { mutableStateOf(false) }
@@ -1233,7 +1237,7 @@ fun ChatScreen(
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia()
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris ->
         uris.filter { it !in pendingMedia }.forEach { pendingMedia.add(it) }
     }
@@ -1243,7 +1247,22 @@ fun ChatScreen(
     val videoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null && uri !in pendingMedia) pendingMedia.add(uri)
+        if (uri != null && uri !in pendingMedia) {
+            // Pre-flight against the carrier cap before staging: an oversized
+            // clip can only fail later at the raw fitter, after being read.
+            scope.launch(Dispatchers.IO) {
+                val verdict = com.anindra.messages.data.VideoFitProbe.probe(context, uri, carrierCapBytes)
+                withContext(Dispatchers.Main) {
+                    if (verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LARGE_BYTES ||
+                        verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LONG
+                    ) {
+                        Toast.makeText(context, R.string.chat_video_too_large, Toast.LENGTH_LONG).show()
+                    } else if (uri !in pendingMedia) {
+                        pendingMedia.add(uri)
+                    }
+                }
+            }
+        }
     }
 
     // Audio files are picked through the document picker: the photo picker only
@@ -1409,7 +1428,7 @@ fun ChatScreen(
         val text = selectedText()
         if (text.isNotBlank()) {
             val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.chat_messages_label), text))
+            com.anindra.messages.data.SensitiveClipboard.copySensitive(context, context.getString(R.string.chat_messages_label), text)
             Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
         }
     }
@@ -1458,7 +1477,7 @@ fun ChatScreen(
         clearSelection()
         scope.launch {
             val result = snackbarHostState.showSnackbar(
-                message = if (ids.size == 1) context.getString(R.string.chat_message_deleted) else String.format(context.getString(R.string.chat_messages_deleted), ids.size),
+                message = if (ids.size == 1) context.getString(R.string.chat_message_deleted) else context.resources.getQuantityString(R.plurals.chat_messages_deleted, ids.size, ids.size),
                 actionLabel = context.getString(R.string.action_undo),
                 duration = SnackbarDuration.Long
             )
@@ -1491,7 +1510,15 @@ fun ChatScreen(
                             // user actually authenticated, instead of trusting a
                             // boolean that UI-hooking tools can flip.
                             val cipher = result.cryptoObject?.cipher
-                            val authenticated = cipher == null || MessageLockCrypto.proveAuth(cipher)
+                            // Fail closed when a cipher was requested: a missing
+                            // CryptoObject is not proof. Cipher-less acceptance
+                            // remains only for the pre-R fallback above, where
+                            // authCipher is null and no crypto-bound prompt ran.
+                            val authenticated = if (authCipher != null) {
+                                cipher != null && MessageLockCrypto.proveAuth(cipher)
+                            } else {
+                                true
+                            }
                             activity.runOnUiThread {
                                 if (authenticated) {
                                     targets.forEach { vm.setLocked(it.id, false) }
@@ -1513,8 +1540,9 @@ fun ChatScreen(
                     prompt.authenticate(info)
                 }
             } else {
-                targets.forEach { vm.setLocked(it.id, false) }
-                unlockedIds = MessageLockState.onUnlock(unlockedIds, targets.map { it.id })
+                // No credential enrolled: keep the messages locked instead of
+                // revealing them with no authentication at all.
+                Toast.makeText(context, context.getString(R.string.lock_setup_needed), Toast.LENGTH_SHORT).show()
             }
             clearSelection()
         }
@@ -1684,6 +1712,26 @@ fun ChatScreen(
         if (current != null && !draftLoaded) {
             draftLoaded = true
             numberIsBlocked = vm.isNumberBlocked(current.address)
+        }
+    }
+    // Debounced draft autosave: typing survives process death, not only a
+    // clean back-navigation. The first loaded value is the stored draft, so
+    // it is adopted as "already saved" rather than rewritten.
+    LaunchedEffect(draft, draftLoaded) {
+        if (!draftLoaded || !vm.settings.draftsEnabled) return@LaunchedEffect
+        val saved = lastSavedDraft
+        if (saved == null) {
+            lastSavedDraft = draft
+            lastDraftSaveAt = System.currentTimeMillis()
+            return@LaunchedEffect
+        }
+        if (draft == saved) return@LaunchedEffect
+        delay(DraftAutosave.DEBOUNCE_MS)
+        val latestSaved = lastSavedDraft ?: return@LaunchedEffect
+        if (DraftAutosave.shouldSave(draftLoaded, draft, latestSaved, System.currentTimeMillis(), lastDraftSaveAt)) {
+            vm.saveDraft(conversationId, draft)
+            lastSavedDraft = draft
+            lastDraftSaveAt = System.currentTimeMillis()
         }
     }
 
@@ -1935,19 +1983,24 @@ fun ChatScreen(
                                 Box(
                                     Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(2.dp)
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                                        .size(A11y.touchTarget(48.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
                                         .clickable { pendingMedia.remove(uri) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.common_close),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Box(
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.common_close),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2386,7 +2439,7 @@ fun ChatScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            String.format(context.getString(R.string.chat_sending_countdown), sendCountdown),
+                            context.resources.getQuantityString(R.plurals.chat_sending_countdown, sendCountdown, sendCountdown),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -2515,8 +2568,8 @@ fun ChatScreen(
     }
 
     if (showForwardPicker) {
-        val vmContacts by vm.contacts.collectAsState()
-        val vmConversations by vm.conversations.collectAsState(initial = emptyList())
+        val vmContacts by vm.contacts.collectAsStateWithLifecycle()
+        val vmConversations by vm.conversations.collectAsStateWithLifecycle(emptyList())
         ForwardPicker(
             contacts = vmContacts,
             conversations = vmConversations,
@@ -2755,30 +2808,28 @@ internal fun ChatSearchBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                IconButton(
-                    onClick = onPrevious,
-                    enabled = matchIndex > 0,
-                    modifier = Modifier.size(36.dp)
-                ) {
+            IconButton(
+                onClick = onPrevious,
+                enabled = matchIndex > 0,
+                modifier = Modifier.size(A11y.touchTarget(36.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
+            ) {
                     Icon(
                         Icons.Rounded.KeyboardArrowUp,
                         stringResource(R.string.chat_search_previous),
                         modifier = Modifier.size(28.dp)
                     )
                 }
-                IconButton(
-                    onClick = onNext,
-                    enabled = matchIndex in 0 until matchCount - 1,
-                    modifier = Modifier.size(36.dp)
-                ) {
+            IconButton(
+                onClick = onNext,
+                enabled = matchIndex in 0 until matchCount - 1,
+                modifier = Modifier.size(A11y.touchTarget(36.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
+            ) {
                     Icon(
                         Icons.Rounded.KeyboardArrowDown,
                         stringResource(R.string.chat_search_next),
                         modifier = Modifier.size(28.dp)
                     )
                 }
-            }
         }
     )
 }
@@ -3213,8 +3264,18 @@ private fun rememberLinkedText(
     onLinkClick: (String) -> Unit = {},
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     searchQuery: String? = null,
-    searchHighlightAlpha: Float = 1f
+    searchHighlightAlpha: Float = 1f,
+    onOtpClick: ((String) -> Unit)? = null
 ): AnnotatedString {
+    val otpContext = LocalContext.current
+    val effectiveOtpClick: (String) -> Unit = onOtpClick ?: { code ->
+        com.anindra.messages.data.SensitiveClipboard.copySensitive(
+            otpContext,
+            otpContext.getString(R.string.chat_copied),
+            OtpTapCopy.clipboardText(code)
+        )
+        Toast.makeText(otpContext, otpContext.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
+    }
     val linkColor = if (highlight) textColor.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
     val searchBackground = MaterialTheme.colorScheme.tertiaryContainer.copy(
         alpha = 0.6f * searchHighlightAlpha.coerceIn(0f, 1f)
@@ -3226,7 +3287,7 @@ private fun rememberLinkedText(
     // hideUrls memoizes, so this is a cache hit on recomposition.
     val base = if (hide) {
         remember(body) {
-            styledBody(hideUrls(body), linkColor, emptyMap(), null)
+            styledBody(hideUrls(body), linkColor, emptyMap(), null, null)
         }
     } else {
         produceState(AnnotatedString(body), body, highlight, textColor, linkColor) {
@@ -3239,7 +3300,7 @@ private fun rememberLinkedText(
                             (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
                         }
                 } else emptyMap()
-                styledBody(body, linkColor, urls, onLinkClick)
+                styledBody(body, linkColor, urls, onLinkClick, effectiveOtpClick)
             }
         }.value
     }
@@ -3261,7 +3322,8 @@ private fun styledBody(
     body: String,
     linkColor: Color,
     urls: Map<IntRange, String>,
-    onLinkClick: ((String) -> Unit)?
+    onLinkClick: ((String) -> Unit)?,
+    onOtpClick: ((String) -> Unit)? = null
 ): AnnotatedString {
     val iso = BidiText.isolateNumberRuns(body, urls.keys.toList())
     android.util.Log.d(
@@ -3289,6 +3351,17 @@ private fun styledBody(
             val range = iso.remap(r)
             out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
             out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+            // Tap the highlighted code to copy just it (the moment OTP
+            // highlighting exists for); the pure offset rule is OtpTapCopy.
+            onOtpClick?.let { onClick ->
+                out.addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "otp",
+                        linkInteractionListener = { onClick(body.substring(r)) }
+                    ),
+                    range.first, range.last + 1
+                )
+            }
         }
     return out.toAnnotatedString()
 }
@@ -3326,7 +3399,7 @@ internal fun LinkWarningDialog(url: String, onDismiss: () -> Unit, onOpen: () ->
                 TextButton(onClick = {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                             as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.chat_link_label), url))
+                    com.anindra.messages.data.SensitiveClipboard.copySensitive(context, context.getString(R.string.chat_link_label), url)
                     Toast.makeText(context, context.getString(R.string.chat_link_copied), Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }) { Text(stringResource(R.string.chat_copy_link)) }

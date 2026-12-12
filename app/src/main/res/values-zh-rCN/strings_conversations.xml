@@ -39,7 +39,10 @@
     <string name="convo_close_search">关闭搜索</string>
     <string name="convo_back_to_inbox">返回收件箱</string>
     <string name="spam_empty">清空</string>
-    <string name="spam_empty_confirm">这将从此标签页中删除全部 %d 个项目。此操作无法撤销。</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+        <item quantity="other">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+    </plurals>
     <string name="spam_conversation_deleted">已删除已屏蔽的对话</string>
     <string name="spam_conversations_cleared">已清空已屏蔽的对话</string>
     <string name="spam_messages_cleared">已清空已屏蔽的消息</string>

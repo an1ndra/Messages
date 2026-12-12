@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">予約されたメッセージはありません</string>
     <string name="settings_scheduled_search">連絡先で検索</string>
     <string name="settings_scheduled_reschedule">送信時刻を変更</string>
+    <string name="settings_scheduled_edit_body">メッセージ本文を編集</string>
     <string name="settings_scheduled_no_match">その名前に一致する予約済みメッセージはありません</string>
     <string name="settings_scheduled_meta">宛先: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d 件予約済み</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d 件予約済み</item>
+            <item quantity="other">%1$d 件予約済み</item>
+        </plurals>
     <string name="settings_link_behaviour_title">リンクの動作</string>
     <string name="settings_link_behaviour_subtitle">非表示・強調・警告</string>
     <string name="settings_link_needs_highlight">先に「リンクを強調」をオンにしてください</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">メッセージ送信をブロックした番号をブロック</string>
     <string name="settings_blocked_numbers_title">ブロックした番号</string>
     <string name="settings_blocked_numbers_none">なし</string>
-    <string name="settings_blocked_numbers_count">%1$d 件ブロック</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d 件ブロック</item>
+        <item quantity="other">%1$d 件ブロック</item>
+    </plurals>
     <string name="blocked_numbers_title">ブロックした番号</string>
     <string name="blocked_numbers_empty">ブロックした番号はありません</string>
     <string name="blocked_numbers_empty_message">ブロックした番号からメッセージを受信することはできません。</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">自動削除</string>
     <string name="settings_choose_retention">ゴミ箱、ブロックしたメッセージ、ブロックした送信者に適用されます:</string>
     <string name="settings_retention_subtitle">ゴミ箱、ブロックしたメッセージ、ブロックした送信者は自動的に削除されます</string>
-    <string name="settings_retention_days">%d 日</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d 日</item>
+        <item quantity="other">%1$d 日</item>
+    </plurals>
     <string name="settings_retention_trash">削除した会話</string>
     <string name="settings_retention_trash_desc">ゴミ箱に移動した会話</string>
     <string name="settings_retention_keyword">ブロックしたメッセージ</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">ブロックした番号からの会話</string>
     <string name="settings_retention_after">削除までの期間</string>
     <string name="settings_retention_turned_off">このフォルダーでは自動削除がオフです</string>
-    <string name="settings_retention_action_active">%d 日後に自動削除</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">%1$d 日後に自動削除</item>
+        <item quantity="other">%1$d 日後に自動削除</item>
+    </plurals>
     <string name="settings_retention_action_off">このフォルダーでは自動削除がオフです</string>
     <string name="settings_retention_keep_trash">削除した会話を保持する期間</string>
     <string name="settings_retention_keep_spam">ブロックしたメッセージと送信者を保持する期間</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">PINなしでバックアップしますか？</string>
     <string name="settings_backup_unencrypted_warning">このバックアップは暗号化されません。ファイルを入手した人は誰でもすべてのメッセージを読めます。ファイルがこの端末外に出る可能性や共有される可能性がある場合はPINを使用してください。</string>
     <string name="settings_backup_unencrypted_confirm">それでもバックアップ</string>
+    <string name="settings_pin_error_too_short_6">PINは6桁以上である必要があります</string>
+    <string name="settings_periodic_backup_unencrypted_warning">定期バックアップは暗号化されません。ファイルを取得した人はすべてのメッセージを読むことができます。最新の数件のみ保持されます。</string>
     <string name="settings_backup_saved_location_unencrypted">暗号化されていないバックアップを%sに保存しました</string>
     <string name="settings_import_title">メッセージをインポート</string>
     <string name="settings_import_subtitle">バックアップを復元</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">インド暦（サカ）</string>
     <string name="calendar_coptic">コプト暦</string>
     <string name="convo_your_prefix">"あなた: "</string>
-    <string name="settings_restored_msg">%s件のメッセージを復元しました。既存の会話を保持。</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d件のメッセージを復元しました。既存の会話を保持。</item>
+        <item quantity="other">%1$d件のメッセージを復元しました。既存の会話を保持。</item>
+    </plurals>
     <string name="settings_sim_default">既定（システム）</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">バックアップに失敗しました</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">設定を検索</string>
     <string name="settings_search_none">一致する設定がありません</string>
     <string name="settings_theme_dynamic">ダイナミック</string>
+    <string name="settings_theme_dynamic_amoled">ダイナミック AMOLED</string>
     <string name="settings_general_title">一般設定</string>
 </resources>

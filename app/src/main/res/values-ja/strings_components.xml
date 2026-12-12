@@ -72,8 +72,14 @@
     <string name="action_contact">連絡先</string>
     <string name="action_info">情報</string>
     <string name="common_add">追加</string>
-    <string name="contact_people_selected">%1$d件を選択中</string>
-    <string name="contact_people_count">%1$d人</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d件を選択中</item>
+        <item quantity="other">%1$d件を選択中</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d人</item>
+        <item quantity="other">%1$d人</item>
+    </plurals>
     <string name="contact_selected">選択済み</string>
     <string name="contact_remove_people">グループから削除</string>
     <string name="contact_group_photo">グループ写真</string>

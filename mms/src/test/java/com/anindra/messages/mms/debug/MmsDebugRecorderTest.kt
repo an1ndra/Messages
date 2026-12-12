@@ -148,7 +148,7 @@ class MmsDebugRecorderTest {
         )
 
         assertEquals(
-            "[send]pdu size=1234 from=insert-address-token to=+15551230000/TYPE=PLMN " +
+            "[send]pdu size=1234 from=insert-address-token to=+***0000/TYPE=PLMN " +
                 "msgSize=900 " +
                 "parts=smil.xml/application/smil/cid=smil.xml/cl=-/100B;" +
                 "image/image/jpeg/cid=image/cl=-/800B " +

@@ -18,11 +18,19 @@ import java.util.Locale
  */
 object LocationShare {
 
-    /** Six decimals is about 10 cm, which is finer than any phone's fix. */
-    private const val DECIMALS = 6
+    /**
+     * Five decimals is about 1.1 m — street level, but not the ~10 cm a
+     * six-decimal link advertised. The recipient gets a rough area unless the
+     * sender edits the dialog's field to be more precise on purpose.
+     */
+    internal const val DECIMALS = 5
+
+    /** Pure formatter for the coordinates alone; [geoLink] wraps it. */
+    internal fun formatCoordinates(latitude: Double, longitude: Double): String =
+        String.format(Locale.ROOT, "%.${DECIMALS}f,%.${DECIMALS}f", latitude, longitude)
 
     fun geoLink(latitude: Double, longitude: Double): String =
-        "geo:" + String.format(Locale.ROOT, "%.${DECIMALS}f,%.${DECIMALS}f", latitude, longitude)
+        "geo:" + formatCoordinates(latitude, longitude)
 
     /** The same link with a human label, which is what most people will read. */
     fun geoLink(latitude: Double, longitude: Double, label: String): String {

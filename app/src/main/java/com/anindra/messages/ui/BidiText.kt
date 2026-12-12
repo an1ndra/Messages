@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import java.text.BreakIterator
+import java.util.Locale
+
 /** Render-layer bidi helpers. Inside RTL text (Persian, Arabic, Hebrew) a
  *  number written with separators — or with a leading '+'/'(' — is split into
  *  several directional runs, and Unicode places those runs right-to-left, so
@@ -310,5 +313,39 @@ object BidiText {
             }
         }
         return Isolated(sb.toString(), offsetMap, lines.map { it.direction })
+    }
+
+    /**
+     * A name's avatar initial: the first grapheme cluster holding a letter,
+     * uppercased in [locale].
+     *
+     * The old `firstOrNull { it.isLetter() }?.uppercase()` worked on UTF-16
+     * chars, so it split surrogate pairs (a supplementary-plane letter or an
+     * emoji), dropped combining marks ("e\u0301" became a bare "E"), and
+     * uppercased in whatever locale the default happened to be (Turkish "i"
+     * came out as "I"). Grapheme clusters keep ZWJ sequences, skin tones and
+     * flags whole; a name with no letter at all (emoji only) keeps its first
+     * cluster as-is instead of disappearing into the silhouette.
+     */
+    fun initials(name: String?, locale: Locale = Locale.getDefault()): String? {
+        if (name.isNullOrBlank()) return null
+        val breaker = BreakIterator.getCharacterInstance(locale)
+        breaker.setText(name)
+        var firstGrapheme: String? = null
+        var start = breaker.first()
+        var end = breaker.next()
+        while (end != BreakIterator.DONE) {
+            val cluster = name.substring(start, end)
+            if (firstGrapheme == null) firstGrapheme = cluster
+            var i = 0
+            while (i < cluster.length) {
+                val cp = cluster.codePointAt(i)
+                if (Character.isLetter(cp)) return cluster.uppercase(locale)
+                i += Character.charCount(cp)
+            }
+            start = end
+            end = breaker.next()
+        }
+        return firstGrapheme
     }
 }

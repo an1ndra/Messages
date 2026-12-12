@@ -2,9 +2,9 @@ package com.anindra.messages.data
 
 /**
  * What a forward should hand to the SMS framework for a given source message.
- * Text stays an SMS; a message carrying an attachment — a picture or a voice
- * note — is re-sent as MMS carrying that attachment, not as an SMS with an
- * (often empty) caption.
+ * Text stays an SMS; a message carrying an attachment — a picture, a voice
+ * note or a clip — is re-sent as MMS carrying that attachment, not as an SMS
+ * with an (often empty) caption.
  */
 sealed interface ForwardPlan {
 
@@ -21,9 +21,16 @@ sealed interface ForwardPlan {
     companion object {
         private const val MEDIA_IMAGE = "image"
         private const val MEDIA_AUDIO = "audio"
+        private const val MEDIA_VIDEO = "video"
 
-        /** The kinds this app both stores and can send back out. */
-        private val FORWARDABLE = setOf(MEDIA_IMAGE, MEDIA_AUDIO)
+        /**
+         * The kinds this app both stores and can send back out. A clip used to
+         * be missing here, so forwarding one sent its (usually empty) caption
+         * as a bare SMS and dropped the clip the user meant to pass on — the
+         * send path carries video as happily as pictures, it was only this
+         * list that refused.
+         */
+        private val FORWARDABLE = setOf(MEDIA_IMAGE, MEDIA_AUDIO, MEDIA_VIDEO)
 
         /** [body] has already had links hidden if the "hide links" setting is on. */
         fun of(msg: Message, body: String): ForwardPlan =

@@ -40,7 +40,10 @@
     <string name="convo_close_search">Fechar pesquisa</string>
     <string name="convo_back_to_inbox">Voltar à caixa de entrada</string>
     <string name="spam_empty">Esvaziar</string>
-    <string name="spam_empty_confirm">Isso removerá todos os %d itens desta guia. Não pode ser desfeito.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Isso removerá todos os %1$d itens desta guia. Não pode ser desfeito.</item>
+        <item quantity="other">Isso removerá todos os %1$d itens desta guia. Não pode ser desfeito.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Conversa bloqueada excluída</string>
     <string name="spam_conversations_cleared">Conversas bloqueadas limpas</string>
     <string name="spam_messages_cleared">Mensagens bloqueadas limpas</string>

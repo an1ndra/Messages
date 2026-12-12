@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">대화 열기</string>
     <string name="access_conversation_options">대화 옵션</string>
-    <string name="access_unread">읽지 않음 %1$d개</string>
+    <plurals name="access_unread">
+        <item quantity="one">읽지 않음 %1$d개</item>
+        <item quantity="other">읽지 않음 %1$d개</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">접근성 모드</string>
     <string name="settings_accessibility_subtitle">큰 글자, 높은 대비, 모션 줄이기</string>

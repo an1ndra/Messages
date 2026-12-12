@@ -12,7 +12,10 @@
     <string name="trash_messages_empty_message">Les messages que vous supprimez restent ici jusqu\'à leur suppression</string>
     <string name="trash_empty_is_empty">La corbeille est vide</string>
     <string name="trash_empty_message">Les conversations supprimées sont définitivement supprimées après 30 jours</string>
-    <string name="trash_empty_confirm">Supprimer toutes les %d conversations de la corbeille ? Cela ne peut pas être annulé.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Supprimer %1$d conversation de la corbeille ? Cela ne peut pas être annulé.</item>
+        <item quantity="other">Supprimer toutes les %1$d conversations de la corbeille ? Cela ne peut pas être annulé.</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">Supprimer définitivement %s ? Cela ne peut pas être annulé.</string>
     <string name="trash_deleted_on">Supprimé le %s</string>
     <string name="trash_reason_blocked">Mot-clé</string>

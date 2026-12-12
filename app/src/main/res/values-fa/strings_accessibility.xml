@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">باز کردن گفتگو</string>
     <string name="access_conversation_options">گزینه‌های گفتگو</string>
-    <string name="access_unread">%1$d خوانده‌نشده</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d خوانده‌نشده</item>
+        <item quantity="other">%1$d خوانده‌نشده</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">حالت دسترس‌پذیری</string>
     <string name="settings_accessibility_subtitle">متن بزرگ‌تر، کنتراست بالا و کاهش حرکت</string>

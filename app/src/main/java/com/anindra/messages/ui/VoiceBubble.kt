@@ -3,6 +3,7 @@ package com.anindra.messages.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
@@ -117,6 +120,18 @@ internal fun VoiceBubble(
                         .weight(1f)
                         .height(24.dp)
                         .padding(horizontal = 4.dp)
+                        // Tap a place in the waveform to hear from there: the
+                        // tap's fraction of the bar is the fraction of the
+                        // note. seekOrStart loads the note first when this
+                        // bubble is not the one currently loaded.
+                        .pointerInput(uri, total) {
+                            detectTapGestures { offset ->
+                                if (total > 0 && size.width > 0) {
+                                    val fraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    VoicePlayback.seekOrStart(context, uri, (fraction * total).toInt())
+                                }
+                            }
+                        }
                 ) {
                     val gap = size.width / (bars.size * 2f - 1f)
                     val barWidth = gap.coerceAtLeast(1f)
@@ -136,8 +151,22 @@ internal fun VoiceBubble(
                     text = lengthText,
                     style = MaterialTheme.typography.labelMedium,
                     color = ink.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(start = 6.dp, end = 8.dp)
+                    modifier = Modifier.padding(start = 6.dp, end = 2.dp)
                 )
+                // Playback rate: the label is the value itself (1×, 1.5×, …),
+                // so no string resource is needed to offer it — and the rate
+                // is the player's, shared by every bubble on screen.
+                TextButton(
+                    onClick = { VoicePlayback.cycleSpeed() },
+                    modifier = Modifier.padding(end = 2.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = VoicePlayback.formatSpeed(state.speed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent
+                    )
+                }
             }
             if (body.text.isNotBlank()) {
                 Text(

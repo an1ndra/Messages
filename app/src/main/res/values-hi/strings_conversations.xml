@@ -40,7 +40,10 @@
     <string name="convo_close_search">खोज बंद करें</string>
     <string name="convo_back_to_inbox">इनबॉक्स पर वापस जाएं</string>
     <string name="spam_empty">खाली करें</string>
-    <string name="spam_empty_confirm">इससे इस टैब के सभी %d आइटम हट जाएंगे। इसे वापस नहीं लाया जा सकता।</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">इससे इस टैब का %1$d आइटम हट जाएगा। इसे वापस नहीं लाया जा सकता।</item>
+        <item quantity="other">इससे इस टैब के सभी %1$d आइटम हट जाएंगे। इसे वापस नहीं लाया जा सकता।</item>
+    </plurals>
     <string name="spam_conversation_deleted">अवरुद्ध बातचीत हटाई गई</string>
     <string name="spam_conversations_cleared">अवरुद्ध बातचीतें खाली की गईं</string>
     <string name="spam_messages_cleared">अवरुद्ध संदेश खाली किए गए</string>

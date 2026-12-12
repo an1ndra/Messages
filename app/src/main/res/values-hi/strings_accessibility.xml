@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">संवाद खोलें</string>
     <string name="access_conversation_options">संवाद विकल्प</string>
-    <string name="access_unread">%1$d अपठित</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d अपठित</item>
+        <item quantity="other">%1$d अपठित</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">सुगम्यता मोड</string>
     <string name="settings_accessibility_subtitle">बड़ा टेक्स्ट, अधिक कंट्रास्ट और कम गति</string>

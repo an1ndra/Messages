@@ -19,6 +19,7 @@ android {
         targetSdk = 36
         versionCode = 37
         versionName = "1.0.34"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // RELEASE_KEYSTORE lets a throwaway key stand in for a side build without
@@ -44,6 +45,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             val ksFile = releaseKeystore
             signingConfig = if (ksFile.exists() &&
@@ -78,8 +80,8 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
-    implementation("androidx.biometric:biometric:1.1.0")
-    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -96,12 +98,56 @@ dependencies {
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.glance.preview)
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    // L11 deferred wiring: libs.androidx.compose.ui.test.junit4 is catalogued
+    // (BOM-managed) but intentionally not wired yet. BOM 2026.11.01 maps it to
+    // 1.13.0, which was not in the local Gradle cache at audit time (only
+    // 1.12.1 was). Lead must verify online resolution, then add:
+    //   androidTestImplementation(platform(libs.androidx.compose.bom))
+    //   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // assembleDebug/testDebugUnitTest do not resolve androidTest configs.
 
     // Test-only: production still sends through the vendored stack. This is
     // what lets the interop test prove the two stacks read each other's PDUs
     // before the app is switched over to :mms.
     testImplementation(project(":mms"))
     // Real org.json on the unit-test classpath; the android.jar stubs throw.
-    testImplementation("org.json:json:20260814")
+    testImplementation(libs.org.json)
+}
+
+// Fail fast on an unsigned release build locally: signingConfig stays null
+// when the keystore/passwords above are absent, and AGP would otherwise
+// happily assemble an unsigned APK. Presence checks only - secret values are
+// never read here. CI (GitHub Actions sets CI=true) is exempt because the
+// release workflow already fails on missing secrets and verifies the APK
+// certificate with apksigner after the build.
+abstract class VerifyReleaseSigningTask : DefaultTask() {
+    @get:org.gradle.api.tasks.Input
+    abstract val signingConfigured: org.gradle.api.provider.Property<Boolean>
+
+    @get:org.gradle.api.tasks.Input
+    abstract val ciEnvironment: org.gradle.api.provider.Property<Boolean>
+
+    @org.gradle.api.tasks.TaskAction
+    fun verify() {
+        if (!signingConfigured.get() && !ciEnvironment.get()) {
+            throw org.gradle.api.GradleException(
+                "Release signing is not configured (no keystore/passwords). " +
+                    "Set RELEASE_KEYSTORE, KEYSTORE_PASSWORD and KEY_PASSWORD, " +
+                    "or build assembleDebug instead of assembleRelease."
+            )
+        }
+    }
+}
+
+val verifyReleaseSigning = tasks.register(
+    "verifyReleaseSigning",
+    VerifyReleaseSigningTask::class.java
+) {
+    signingConfigured.set(android.buildTypes.getByName("release").signingConfig != null)
+    ciEnvironment.set(System.getenv("CI") != null)
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    dependsOn(verifyReleaseSigning)
 }

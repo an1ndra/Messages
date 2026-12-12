@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">예약된 메시지가 없습니다</string>
     <string name="settings_scheduled_search">연락처로 검색</string>
     <string name="settings_scheduled_reschedule">보내는 시간 변경</string>
+    <string name="settings_scheduled_edit_body">메시지 텍스트 편집</string>
     <string name="settings_scheduled_no_match">해당 이름과 일치하는 예약 메시지가 없습니다</string>
     <string name="settings_scheduled_meta">받는 사람: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d개 예약됨</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d개 예약됨</item>
+            <item quantity="other">%1$d개 예약됨</item>
+        </plurals>
     <string name="settings_link_behaviour_title">링크 동작</string>
     <string name="settings_link_behaviour_subtitle">가리기, 강조, 경고</string>
     <string name="settings_link_needs_highlight">먼저 “링크 강조”를 켜세요</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">메시지를 보내는 번호 차단</string>
     <string name="settings_blocked_numbers_title">차단된 번호</string>
     <string name="settings_blocked_numbers_none">없음</string>
-    <string name="settings_blocked_numbers_count">%1$d개 차단됨</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d개 차단됨</item>
+        <item quantity="other">%1$d개 차단됨</item>
+    </plurals>
     <string name="blocked_numbers_title">차단된 번호</string>
     <string name="blocked_numbers_empty">차단된 번호가 없습니다</string>
     <string name="blocked_numbers_empty_message">차단한 번호는 메시지를 보낼 수 없습니다.</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">자동 삭제</string>
     <string name="settings_choose_retention">휴지통, 차단된 메시지 및 차단된 발신자에 적용됩니다:</string>
     <string name="settings_retention_subtitle">휴지통, 차단된 메시지 및 차단된 발신자는 자동으로 삭제됩니다</string>
-    <string name="settings_retention_days">%d일</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d일</item>
+        <item quantity="other">%1$d일</item>
+    </plurals>
     <string name="settings_retention_trash">삭제된 대화</string>
     <string name="settings_retention_trash_desc">휴지통으로 옮긴 대화</string>
     <string name="settings_retention_keyword">차단된 메시지</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">차단한 번호와의 대화</string>
     <string name="settings_retention_after">삭제 시점</string>
     <string name="settings_retention_turned_off">이 폴더에서는 자동 삭제가 꺼져 있습니다</string>
-    <string name="settings_retention_action_active">%d일 후 자동 삭제</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">%1$d일 후 자동 삭제</item>
+        <item quantity="other">%1$d일 후 자동 삭제</item>
+    </plurals>
     <string name="settings_retention_action_off">이 폴더에서는 자동 삭제가 꺼져 있습니다</string>
     <string name="settings_retention_keep_trash">삭제된 대화 보관 기간</string>
     <string name="settings_retention_keep_spam">차단된 메시지 및 발신자 보관 기간</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">PIN 없이 백업할까요?</string>
     <string name="settings_backup_unencrypted_warning">이 백업은 암호화되지 않습니다. 파일을 얻은 사람은 누구나 모든 메시지를 읽을 수 있습니다. 파일이 이 기기를 떠나거나 공유될 수 있다면 PIN을 사용하세요.</string>
     <string name="settings_backup_unencrypted_confirm">그래도 백업</string>
+    <string name="settings_pin_error_too_short_6">PIN은 최소 6자리여야 합니다</string>
+    <string name="settings_periodic_backup_unencrypted_warning">정기 백업은 암호화되지 않습니다. 파일을 가진 사람은 누구나 모든 메시지를 읽을 수 있습니다. 최신 복사본만 유지됩니다.</string>
     <string name="settings_backup_saved_location_unencrypted">암호화되지 않은 백업을 %s에 저장했습니다</string>
     <string name="settings_import_title">메시지 가져오기</string>
     <string name="settings_import_subtitle">백업 복원</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">인도력 (사카)</string>
     <string name="calendar_coptic">콥트력</string>
     <string name="convo_your_prefix">"나: "</string>
-    <string name="settings_restored_msg">%s개의 메시지가 복원되었습니다. 기존 대화가 유지됩니다.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d개의 메시지가 복원되었습니다. 기존 대화가 유지됩니다.</item>
+        <item quantity="other">%1$d개의 메시지가 복원되었습니다. 기존 대화가 유지됩니다.</item>
+    </plurals>
     <string name="settings_sim_default">기본 (시스템)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">백업 실패</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">설정 검색</string>
     <string name="settings_search_none">일치하는 설정 없음</string>
     <string name="settings_theme_dynamic">다이내믹</string>
+    <string name="settings_theme_dynamic_amoled">다이나믹 AMOLED</string>
     <string name="settings_general_title">일반 설정</string>
 </resources>

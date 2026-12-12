@@ -73,4 +73,31 @@ object MessageSearch {
      */
     fun step(index: Int, delta: Int, count: Int): Int =
         if (count <= 0) -1 else (index + delta).coerceIn(0, count - 1)
+
+    /** [query] escaped for a SQL `LIKE ? ESCAPE '\'` pattern, so `%` and `_`
+     *  in a query stay literal. Callers wrap it in `%…%` themselves. */
+    fun likeEscape(query: String): String =
+        query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+    /** A contains-pattern for [query] under the [likeEscape] rule. */
+    fun likePattern(query: String): String = "%${likeEscape(query)}%"
+
+    /** Whitespace-separated terms of [query], for tokenised matching. */
+    fun searchTokens(query: String): List<String> =
+        query.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+    /**
+     * An FTS5 `MATCH` expression for [query]: every token quoted and
+     * prefix-matched, joined with `AND`. Null for a blank query. This is
+     * groundwork only — the repository still answers with LIKE, because a
+     * trigram/token index changes substring semantics, so switching needs
+     * its own migration and verification rather than a query swap.
+     */
+    fun ftsMatch(query: String): String? {
+        val tokens = searchTokens(query)
+        if (tokens.isEmpty()) return null
+        return tokens.joinToString(" AND ") { token ->
+            "\"" + token.replace("\"", "\"\"") + "\"*"
+        }
+    }
 }

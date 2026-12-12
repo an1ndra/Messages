@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,9 +84,9 @@ fun SpamBlockedScreen(
     messageListState: LazyListState = rememberLazyListState()
 ) {
     BackHandler(onBack = onBack)
-    val conversations by vm.conversations.collectAsState(initial = emptyList())
+    val conversations by vm.conversations.collectAsStateWithLifecycle(emptyList())
     val blockedConversations = remember(conversations) { conversations.filter { it.blocked } }
-    val blockedMessages by vm.blockedMessages().collectAsState(initial = emptyList())
+    val blockedMessages by vm.blockedMessages().collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -196,7 +197,7 @@ fun SpamBlockedScreen(
         AlertDialog(
             onDismissRequest = { showEmptyDialog = false },
             title = { Text(stringResource(R.string.spam_empty)) },
-            text = { DialogText(String.format(context.getString(R.string.spam_empty_confirm), count)) },
+            text = { DialogText(context.resources.getQuantityString(R.plurals.spam_empty_confirm, count, count)) },
             confirmButton = {
                 TextButton(onClick = {
                     if (tab == 0) {

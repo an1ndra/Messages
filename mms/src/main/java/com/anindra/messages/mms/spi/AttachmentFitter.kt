@@ -38,8 +38,29 @@ sealed interface FitOutcome {
     /** The attachment could not be read or decoded at all. */
     object Unreadable : FitOutcome
 
-    /** Readable, but it cannot be made to fit even after downscaling. */
-    object TooLarge : FitOutcome
+    /**
+     * Readable, but it cannot be made to fit even after downscaling.
+     *
+     * Carries a [reason] so the caller can say *why* in diagnostics instead of
+     * every refusal collapsing into one "too large": a source already over the
+     * carrier byte budget (nothing re-encodes it smaller on the raw path), a
+     * budget already spent on headers/caption, and an image whose encode
+     * search ran out of steps are three different failures with three
+     * different fixes.
+     */
+    data class TooLarge(val reason: TooLargeReason = TooLargeReason.UNKNOWN) : FitOutcome {
+        val reasonCode: String get() = reason.code
+    }
+}
+
+/** Why an attachment did not fit; the [code] is the diagnostic spelling. */
+enum class TooLargeReason(val code: String) {
+    UNKNOWN("too_large"),
+    NO_BUDGET("no_budget"),
+    SOURCE_OVER_BUDGET("source_over_budget"),
+    VIDEO_OVER_BUDGET("video_over_budget"),
+    GIF_OVER_BUDGET("gif_over_budget"),
+    IMAGE_SEARCH_EXHAUSTED("image_search_exhausted"),
 }
 
 /** Largest part of the budget the text body may claim, leaving room for SMIL and headers. */

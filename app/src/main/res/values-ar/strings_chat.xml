@@ -19,6 +19,7 @@
     <string name="chat_media_location">الموقع</string>
     <string name="location_use_mine">استخدم موقعي</string>
     <string name="location_hint">الصق رابط موقع أو اكتب مكانًا</string>
+    <string name="location_precision_warning">يمكن للمستقبِل رؤية هذا الموقع. عدّله أولاً إذا أردت منطقة تقريبية فقط.</string>
     <string name="mms_download_title">تنزيل رسالة</string>
     <string name="mms_download_text">جارٍ إحضارها من مشغّلك</string>
     <string name="mms_download_failed_title">تعذّر تنزيل الرسالة</string>
@@ -126,13 +127,27 @@
     <string name="chat_status_retry">انقر للمحاولة مرة أخرى</string>
     <string name="chat_draft_prefix">"مسودة: "</string>
     <string name="chat_scheduled_prefix">"مجدولة: "</string>
-    <string name="chat_sending_countdown">جارٍ الإرسال خلال %d ثانية...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="zero">جارٍ الإرسال خلال %1$d ثانية...</item>
+        <item quantity="one">جارٍ الإرسال خلال %1$d ثانية...</item>
+        <item quantity="two">جارٍ الإرسال خلال %1$d ثانيتان...</item>
+        <item quantity="few">جارٍ الإرسال خلال %1$d ثوانٍ...</item>
+        <item quantity="many">جارٍ الإرسال خلال %1$d ثانية...</item>
+        <item quantity="other">جارٍ الإرسال خلال %1$d ثانية...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">لا يمكنك إرسال رسائل إلى مرسلين بأحرف وأرقام مثل %s. يتم دعم أرقام الهواتف فقط.</string>
     <string name="chat_alphanumeric_notice">لا يمكن لـ %s استقبال الردود. المدعوم هو أرقام الهواتف فقط.</string>
     <string name="chat_unlock_dialog">فتح القفل</string>
     <string name="chat_lock_dialog">قفل</string>
     <string name="chat_message_deleted">تم حذف الرسالة</string>
-    <string name="chat_messages_deleted">تم حذف %d رسائل</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="zero">تم حذف %1$d رسالة</item>
+        <item quantity="one">تم حذف %1$d رسالة</item>
+        <item quantity="two">تم حذف %1$d رسالتان</item>
+        <item quantity="few">تم حذف %1$d رسائل</item>
+        <item quantity="many">تم حذف %1$d رسالة</item>
+        <item quantity="other">تم حذف %1$d رسائل</item>
+    </plurals>
     <string name="chat_trash">نقل إلى سلة المحذوفات</string>
     <string name="status_not_sent">لم تُرسَل</string>
     <string name="chat_search_result">نتيجة البحث</string>
@@ -148,7 +163,22 @@
     <string name="chat_starred">تم تمييز الرسالة</string>
     <string name="chat_unstarred">أُزيل التمييز</string>
     <string name="chat_message_starred">رسالة مميزة</string>
-    <string name="chat_album_photos">%1$d صور</string>
-    <string name="chat_album_more">%1$d صور إضافية</string>
+    <plurals name="chat_album_photos">
+        <item quantity="zero">%1$d صورة</item>
+        <item quantity="one">%1$d صورة</item>
+        <item quantity="two">%1$d صورتان</item>
+        <item quantity="few">%1$d صور</item>
+        <item quantity="many">%1$d صورة</item>
+        <item quantity="other">%1$d صور</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="zero">%1$d صورة إضافية</item>
+        <item quantity="one">%1$d صورة إضافية</item>
+        <item quantity="two">%1$d صورتان إضافيتان</item>
+        <item quantity="few">%1$d صور إضافية</item>
+        <item quantity="many">%1$d صورة إضافية</item>
+        <item quantity="other">%1$d صور إضافية</item>
+    </plurals>
     <string name="chat_album_previous">الصور السابقة</string>
+    <string name="chat_video_too_large">هذا الفيديو كبير جدًا لحد MMS لدى مشغّلك</string>
 </resources>

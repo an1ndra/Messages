@@ -99,14 +99,15 @@ class NotificationChannelWiringTest {
         // Nothing reads the column any more — a chat's tone belongs to its system
         // channel — but backups written before the change still carry it, so the
         // schema and the restore path keep it rather than paying for a migration.
-        val repo = src("data/Repository.kt")
+        // Schema and its migrations live in Db since its extraction.
+        val schema = src("data/Db.kt")
         assertTrue(
             "fresh schema lost the sound column",
-            repo.contains("notifications_enabled INTEGER NOT NULL DEFAULT 1,\n                sound TEXT NOT NULL DEFAULT ''")
+            schema.contains("notifications_enabled INTEGER NOT NULL DEFAULT 1,\n                sound TEXT NOT NULL DEFAULT ''")
         )
         assertTrue(
             "no v29 migration for the sound column",
-            repo.contains("ALTER TABLE conversation_notifications ADD COLUMN sound TEXT NOT NULL DEFAULT ''")
+            schema.contains("ALTER TABLE conversation_notifications ADD COLUMN sound TEXT NOT NULL DEFAULT ''")
         )
     }
 

@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.Intent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -62,7 +63,7 @@ private const val DAYS_SPAM = "spam"
 fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var sendSound by remember(revision) { mutableStateOf(vm.settings.sendSoundEnabled) }
     var receiveSound by remember(revision) { mutableStateOf(vm.settings.receiveSoundEnabled) }
@@ -147,7 +148,7 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var retentionOn by remember(revision) { mutableStateOf(vm.settings.retentionEnabled) }
     var retentionTrash by remember(revision) { mutableStateOf(vm.settings.retentionTrash) }
@@ -197,7 +198,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     SettingsRow(
                         position = RowPosition.MIDDLE,
                         title = stringResource(R.string.settings_retention_keep_trash),
-                        subtitle = context.getString(R.string.settings_retention_days, trashDays),
+                        subtitle = context.resources.getQuantityString(R.plurals.settings_retention_days, trashDays, trashDays),
                         onClick = { daysDialog = true; daysTarget = DAYS_TRASH }
                     )
                 }
@@ -217,7 +218,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     SettingsRow(
                         position = RowPosition.LAST,
                         title = stringResource(R.string.settings_retention_keep_spam),
-                        subtitle = context.getString(R.string.settings_retention_days, spamDays),
+                        subtitle = context.resources.getQuantityString(R.plurals.settings_retention_days, spamDays, spamDays),
                         onClick = { daysDialog = true; daysTarget = DAYS_SPAM }
                     )
                 }
@@ -259,7 +260,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                                 }
                             )
                             Spacer(Modifier.padding(start = 8.dp))
-                            Text(context.getString(R.string.settings_retention_days, days))
+                            Text(context.resources.getQuantityString(R.plurals.settings_retention_days, days, days))
                         }
                     }
                 }
@@ -279,7 +280,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 fun LinkSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var hideLinks by remember(revision) { mutableStateOf(vm.settings.hideLinks) }
     var highlightLinks by remember(revision) { mutableStateOf(vm.settings.highlightLinks) }

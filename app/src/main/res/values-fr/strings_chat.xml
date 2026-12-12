@@ -19,6 +19,7 @@
     <string name="chat_media_location">Position</string>
     <string name="location_use_mine">Utiliser ma position</string>
     <string name="location_hint">Collez un lien vers un lieu ou saisissez un lieu</string>
+    <string name="location_precision_warning">Le destinataire verra ce lieu. Modifiez-le d\'abord pour n\'indiquer qu\'une zone approximative.</string>
     <string name="mms_download_title">Téléchargement du message</string>
     <string name="mms_download_text">Votre opérateur est en train de le récupérer</string>
     <string name="mms_download_failed_title">Impossible de télécharger le message</string>
@@ -121,13 +122,19 @@
     <string name="chat_status_retry">Appuyez pour réessayer</string>
     <string name="chat_draft_prefix">"Brouillon : "</string>
     <string name="chat_scheduled_prefix">"Planifié : "</string>
-    <string name="chat_sending_countdown">Envoi dans %d secondes...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Envoi dans %1$d seconde...</item>
+        <item quantity="other">Envoi dans %1$d secondes...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Vous ne pouvez pas envoyer de messages à des expéditeurs alphanumériques comme %s. Seuls les numéros de téléphone sont pris en charge.</string>
     <string name="chat_alphanumeric_notice">%s ne peut pas recevoir de réponses. Seuls les numéros de téléphone sont pris en charge.</string>
     <string name="chat_unlock_dialog">Déverrouiller</string>
     <string name="chat_lock_dialog">Verrouiller</string>
     <string name="chat_message_deleted">Message supprimé</string>
-    <string name="chat_messages_deleted">%d messages supprimés</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d message supprimé</item>
+        <item quantity="other">%1$d messages supprimés</item>
+    </plurals>
     <string name="chat_trash">Déplacer dans la corbeille</string>
     <string name="status_not_sent">Non envoyé</string>
     <string name="chat_search_result">Résultats de recherche</string>
@@ -143,7 +150,14 @@
     <string name="chat_starred">Message ajouté aux favoris</string>
     <string name="chat_unstarred">Supprimé des favoris</string>
     <string name="chat_message_starred">Message ajouté aux favoris</string>
-    <string name="chat_album_photos">%1$d photos</string>
-    <string name="chat_album_more">%1$d photos supplémentaires</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d photo supplémentaire</item>
+        <item quantity="other">%1$d photos supplémentaires</item>
+    </plurals>
     <string name="chat_album_previous">Photos précédentes</string>
+    <string name="chat_video_too_large">Cette vidéo dépasse la limite MMS de votre opérateur</string>
 </resources>

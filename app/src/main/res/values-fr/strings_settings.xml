@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">Aucun message planifié</string>
     <string name="settings_scheduled_search">Recherche par contact</string>
     <string name="settings_scheduled_reschedule">Modifier l\'heure d\'envoi</string>
+    <string name="settings_scheduled_edit_body">Modifier le texte du message</string>
     <string name="settings_scheduled_no_match">Aucun message planifié ne correspond à ce nom</string>
     <string name="settings_scheduled_meta">À: %1$s · %2$s</string>
-    <string name="settings_scheduled_count">%d planifié(s)</string>
+    <plurals name="settings_scheduled_count">
+        <item quantity="one">%1$d planifié</item>
+        <item quantity="other">%1$d planifié(s)</item>
+    </plurals>
     <string name="settings_link_behaviour_title">Comportement des liens</string>
     <string name="settings_link_behaviour_subtitle">Masquer, mettre en évidence, avertir</string>
     <string name="settings_link_needs_highlight">Activez d\'abord l’option \"Surligner les liens\"</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">Bloquer les numéros qui vous envoient des messages</string>
     <string name="settings_blocked_numbers_title">Numéros bloqués</string>
     <string name="settings_blocked_numbers_none">Aucun</string>
-    <string name="settings_blocked_numbers_count">%1$d bloqués</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d bloqué</item>
+        <item quantity="other">%1$d bloqués</item>
+    </plurals>
     <string name="blocked_numbers_title">Numéros bloqués</string>
     <string name="blocked_numbers_empty">Aucun numéro bloqué</string>
     <string name="blocked_numbers_empty_message">Les numéros que vous bloquez ne peuvent pas vous envoyer de messages.</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">Suppression automatique</string>
     <string name="settings_choose_retention">S\'applique à la corbeille, aux messages bloqués et aux expéditeurs bloqués :</string>
     <string name="settings_retention_subtitle">La corbeille, les messages bloqués et les expéditeurs bloqués sont supprimés automatiquement</string>
-    <string name="settings_retention_days">%d jours</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
     <string name="settings_retention_trash">Conversations supprimées</string>
     <string name="settings_retention_trash_desc">Conversations que vous avez déplacées dans la corbeille</string>
     <string name="settings_retention_keyword">Messages bloqués</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">Conversations de numéros que vous avez bloqués</string>
     <string name="settings_retention_after">Supprimer après</string>
     <string name="settings_retention_turned_off">La suppression automatique est désactivée pour ce dossier</string>
-    <string name="settings_retention_action_active">Suppression automatique après %d jours</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">Suppression automatique après %1$d jour</item>
+        <item quantity="other">Suppression automatique après %1$d jours</item>
+    </plurals>
     <string name="settings_retention_action_off">La suppression automatique est désactivée pour ce dossier</string>
     <string name="settings_retention_keep_trash">Conserver les conversations supprimées pendant</string>
     <string name="settings_retention_keep_spam">Conserver les messages et expéditeurs bloqués pendant</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">Sauvegarder sans code PIN ?</string>
     <string name="settings_backup_unencrypted_warning">Cette sauvegarde ne sera pas chiffrée. Toute personne qui mettra la main sur ce fichier pourra lire tous vos messages. Utilisez un code PIN si le fichier est susceptible de quitter cet appareil ou d\'être partagé.</string>
     <string name="settings_backup_unencrypted_confirm">Sauvegarder quand même</string>
+    <string name="settings_pin_error_too_short_6">Le PIN doit comporter au moins 6 chiffres</string>
+    <string name="settings_periodic_backup_unencrypted_warning">Les sauvegardes périodiques ne sont pas chiffrées. Toute personne disposant du fichier peut lire tous vos messages. Seules les copies les plus récentes sont conservées.</string>
     <string name="settings_backup_saved_location_unencrypted">Sauvegarde non chiffrée enregistrée dans %s</string>
     <string name="settings_import_title">Importer des messages</string>
     <string name="settings_import_subtitle">Importer un fichier de base de données de sauvegarde</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">Indien (Saka)</string>
     <string name="calendar_coptic">Copte</string>
     <string name="convo_your_prefix">"Vous : "</string>
-    <string name="settings_restored_msg">%s messages restaurés. Les conversations existantes conservées.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d message restauré. Les conversations existantes conservées.</item>
+        <item quantity="other">%1$d messages restaurés. Les conversations existantes conservées.</item>
+    </plurals>
     <string name="settings_sim_default">Par défaut (système)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">Échec de la sauvegarde</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">Paramètres de recherche</string>
     <string name="settings_search_none">Aucun paramètre ne correspond</string>
     <string name="settings_theme_dynamic">Dynamique</string>
+    <string name="settings_theme_dynamic_amoled">AMOLED dynamique</string>
     <string name="settings_general_title">Paramètres généraux</string>
 </resources>

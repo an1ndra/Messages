@@ -50,4 +50,40 @@ object ImageSizing {
         }
         return sample
     }
+
+    /**
+     * The correction an EXIF orientation asks for, as rotation plus flips.
+     *
+     * [orientation] is the raw `EXIF` value (1..8, mirroring
+     * `android.media.ExifInterface.ORIENTATION_*`): 1 normal, 2 flip
+     * horizontal, 3 rotate 180, 4 flip vertical, 5 transpose, 6 rotate 90 CW,
+     * 7 transverse, 8 rotate 270 CW. Anything else — including a missing tag —
+     * is the identity. Pure so the mapping is pinned without a decoder.
+     */
+    data class ExifTransform(
+        val degreesClockwise: Int = 0,
+        val flipHorizontal: Boolean = false,
+        val flipVertical: Boolean = false,
+    ) {
+        val isIdentity: Boolean
+            get() = degreesClockwise == 0 && !flipHorizontal && !flipVertical
+
+        /** A quarter turn swaps the axes, so the effective dimensions swap too. */
+        val swapsAxes: Boolean get() = degreesClockwise % 180 != 0
+    }
+
+    fun exifTransform(orientation: Int): ExifTransform = when (orientation) {
+        2 -> ExifTransform(flipHorizontal = true)
+        3 -> ExifTransform(degreesClockwise = 180)
+        4 -> ExifTransform(flipVertical = true)
+        5 -> ExifTransform(degreesClockwise = 90, flipHorizontal = true)
+        6 -> ExifTransform(degreesClockwise = 90)
+        7 -> ExifTransform(degreesClockwise = 270, flipHorizontal = true)
+        8 -> ExifTransform(degreesClockwise = 270)
+        else -> ExifTransform()
+    }
+
+    /** [width]x[height] as the picture is meant to be seen, EXIF applied. */
+    fun orientedSize(width: Int, height: Int, transform: ExifTransform): Size =
+        if (transform.swapsAxes) Size(height, width) else Size(width, height)
 }

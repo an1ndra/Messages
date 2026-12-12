@@ -29,7 +29,10 @@
     <string name="keywords_empty">Aucun mot-clé bloqué pour l\'instant.</string>
     <string name="keywords_remove">Supprimer le mot-clé</string>
     <string name="keywords_subtitle_none">Aucun</string>
-    <string name="keywords_subtitle_count">%1$d bloqués</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d bloqué</item>
+        <item quantity="other">%1$d bloqués</item>
+    </plurals>
     <string name="diagnostics_title">Diagnostic</string>
     <string name="diagnostics_subtitle">Diagnostic de l\'appareil et de l\'application pour résoudre les problèmes</string>
     <string name="diagnostics_save">Enregistrer</string>

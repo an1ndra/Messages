@@ -40,7 +40,10 @@
     <string name="convo_close_search">검색 닫기</string>
     <string name="convo_back_to_inbox">받은 편지함으로 돌아가기</string>
     <string name="spam_empty">비우기</string>
-    <string name="spam_empty_confirm">이 탭의 모든 %d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">이 탭의 모든 %1$d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</item>
+        <item quantity="other">이 탭의 모든 %1$d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</item>
+    </plurals>
     <string name="spam_conversation_deleted">차단된 대화 삭제됨</string>
     <string name="spam_conversations_cleared">차단된 대화가 모두 삭제됨</string>
     <string name="spam_messages_cleared">차단된 메시지가 모두 삭제됨</string>

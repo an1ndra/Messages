@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">没有定时消息</string>
     <string name="settings_scheduled_search">按联系人搜索</string>
     <string name="settings_scheduled_reschedule">更改发送时间</string>
+    <string name="settings_scheduled_edit_body">编辑消息文本</string>
     <string name="settings_scheduled_no_match">没有匹配该名称的定时消息</string>
     <string name="settings_scheduled_meta">发送给：%1$s · %2$s</string>
-        <string name="settings_scheduled_count">已定时 %d 条</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">已定时 %1$d 条</item>
+            <item quantity="other">已定时 %1$d 条</item>
+        </plurals>
     <string name="settings_link_behaviour_title">链接行为</string>
     <string name="settings_link_behaviour_subtitle">隐藏、高亮、警告</string>
     <string name="settings_link_needs_highlight">请先开启“突出显示链接”</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">阻止对方无法向您发送消息</string>
     <string name="settings_blocked_numbers_title">已阻止的号码</string>
     <string name="settings_blocked_numbers_none">无</string>
-    <string name="settings_blocked_numbers_count">已阻止 %1$d 个</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">已阻止 %1$d 个</item>
+        <item quantity="other">已阻止 %1$d 个</item>
+    </plurals>
     <string name="blocked_numbers_title">已阻止的号码</string>
     <string name="blocked_numbers_empty">没有已阻止的号码</string>
     <string name="blocked_numbers_empty_message">你阻止的号码无法向你发送消息。</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">自动删除</string>
     <string name="settings_choose_retention">适用于回收站、被阻止的消息和被阻止的发送者：</string>
     <string name="settings_retention_subtitle">回收站、被阻止的消息和被阻止的发送者会自动清除</string>
-    <string name="settings_retention_days">%d 天</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
     <string name="settings_retention_trash">已删除的对话</string>
     <string name="settings_retention_trash_desc">你移入回收站的对话</string>
     <string name="settings_retention_keyword">被阻止的消息</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">来自你已阻止的号码的对话</string>
     <string name="settings_retention_after">删除时间</string>
     <string name="settings_retention_turned_off">此文件夹已关闭自动删除</string>
-    <string name="settings_retention_action_active">%d 天后自动删除</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">%1$d 天后自动删除</item>
+        <item quantity="other">%1$d 天后自动删除</item>
+    </plurals>
     <string name="settings_retention_action_off">此文件夹已关闭自动删除</string>
     <string name="settings_retention_keep_trash">保留已删除的对话</string>
     <string name="settings_retention_keep_spam">保留被阻止的消息和发送者</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">不使用 PIN 备份？</string>
     <string name="settings_backup_unencrypted_warning">此备份不会被加密。任何拿到该文件的人都能读取你的所有消息。如果文件可能会离开此设备或被分享，请使用 PIN。</string>
     <string name="settings_backup_unencrypted_confirm">仍然备份</string>
+    <string name="settings_pin_error_too_short_6">PIN 码至少需要 6 位数字</string>
+    <string name="settings_periodic_backup_unencrypted_warning">定期备份未加密。任何获取该文件的人都可以阅读您的所有消息。仅保留最新的几份副本。</string>
     <string name="settings_backup_saved_location_unencrypted">未加密的备份已保存到 %s</string>
     <string name="settings_import_title">导入消息</string>
     <string name="settings_import_subtitle">恢复备份</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">印度历（塞迦）</string>
     <string name="calendar_coptic">科普特历</string>
     <string name="convo_your_prefix">"我："</string>
-    <string name="settings_restored_msg">已还原 %s 条消息。现有对话已保留。</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">已还原 %1$d 条消息。现有对话已保留。</item>
+        <item quantity="other">已还原 %1$d 条消息。现有对话已保留。</item>
+    </plurals>
     <string name="settings_sim_default">默认（系统）</string>
     <string name="settings_sim_label_format">%s（SIM %s）</string>
     <string name="settings_backup_failed">备份失败</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_none">没有匹配��设置</string>
     <string name="settings_theme_dynamic">动态</string>
+    <string name="settings_theme_dynamic_amoled">动态 AMOLED</string>
     <string name="settings_general_title">通用设置</string>
 </resources>

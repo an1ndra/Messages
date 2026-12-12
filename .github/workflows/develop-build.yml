@@ -50,6 +50,12 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Building $V from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
 
+      # Unit tests gate the manual build too. Runs once, no retry - test
+      # failures are real; only the assemble step below retries on cold-cache
+      # dependency failures.
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       # Signing is optional: with keystore secrets the APK is release-signed
       # (installs as an update over a released build); otherwise a debug APK is
       # produced, which is always installable but has a different signature.

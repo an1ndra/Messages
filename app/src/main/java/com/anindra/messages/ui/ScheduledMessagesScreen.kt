@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TimePicker
@@ -71,14 +73,16 @@ import java.time.ZoneOffset
 fun ScheduledMessagesScreen(
     vm: AppViewModel,
     onBack: () -> Unit,
-    onOpenChat: (conversationId: Long) -> Unit
+    onOpenChat: (conversationId: Long) -> Unit,
+    onEditScheduledBody: (id: Long, body: String) -> Unit = { _, _ -> }
 ) {
-    val scheduled by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val scheduled by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<ScheduledMessage?>(null) }
+    var editingBody by remember { mutableStateOf<ScheduledMessage?>(null) }
 
-    val contacts by vm.contacts.collectAsState()
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
 
     fun labelFor(sm: ScheduledMessage): String {
         val key = phoneKey(sm.address)
@@ -180,6 +184,7 @@ fun ScheduledMessagesScreen(
                             body = sm.body,
                             timestamp = sm.timestamp,
                             onOpenChat = { onOpenChat(sm.conversationId) },
+                            onEditBody = { editingBody = sm },
                             onReschedule = { editing = sm },
                             onCancel = { vm.cancelScheduledMessage(sm.id) }
                         )
@@ -201,6 +206,58 @@ fun ScheduledMessagesScreen(
             onDismiss = { editing = null }
         )
     }
+
+    // Edit a queued message's text before it goes. Save is only offered for a
+    // changed, non-blank body — the repository rejects a blank one.
+    editingBody?.let { sm ->
+        var text by remember(sm.id) { mutableStateOf(sm.body) }
+        val trimmed = text.trim()
+        val changed = trimmed.isNotEmpty() && trimmed != sm.body.trim()
+        AlertDialog(
+            onDismissRequest = { editingBody = null },
+            title = { Text(stringResource(R.string.settings_scheduled_edit_body)) },
+            text = {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.settings_scheduled_edit_body)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEditScheduledBody(sm.id, trimmed)
+                        editingBody = null
+                    },
+                    enabled = changed
+                ) {
+                    Text(stringResource(R.string.settings_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingBody = null }) {
+                    Text(stringResource(R.string.chat_cancel))
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Which queued rows a reboot must re-arm and which are already due. Alarms
+ * do not survive a reboot, so the boot path re-arms the future rows and
+ * sends the overdue ones at once instead of leaving them queued forever.
+ */
+internal object ScheduledRearmPlan {
+
+    data class Plan(val rearm: List<ScheduledMessage>, val overdue: List<ScheduledMessage>)
+
+    fun plan(rows: List<ScheduledMessage>, nowMillis: Long): Plan {
+        val (overdue, rearm) = rows.partition { it.timestamp <= nowMillis }
+        return Plan(rearm = rearm, overdue = overdue)
+    }
 }
 
 @Composable
@@ -211,7 +268,8 @@ internal fun ScheduledRow(
     timestamp: Long,
     onOpenChat: () -> Unit,
     onReschedule: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onEditBody: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val is24Hour = is24HourFormat(context)
@@ -259,6 +317,19 @@ internal fun ScheduledRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (onEditBody != null) {
+                IconButton(
+                    onClick = onEditBody,
+                    modifier = Modifier.size(A11y.touchTarget(32.dp))
+                ) {
+                    Icon(
+                        Icons.Rounded.Edit,
+                        stringResource(R.string.settings_scheduled_edit_body),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             IconButton(
                 onClick = onReschedule,

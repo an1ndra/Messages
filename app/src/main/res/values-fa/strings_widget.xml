@@ -7,5 +7,8 @@
     <string name="widget_locked_body">برای باز کردن ضربه بزنید</string>
     <string name="widget_list_description">گفتگوهای اخیر</string>
     <string name="widget_unread_description">پیام‌های خوانده‌نشده شما</string>
-    <string name="widget_unread_content_description">%1$d خوانده‌نشده</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d خوانده‌نشده</item>
+        <item quantity="other">%1$d خوانده‌نشده</item>
+    </plurals>
 </resources>

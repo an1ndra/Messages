@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.telephony.TelephonyManager
 import com.anindra.messages.data.MmsDownloadBudget
 import com.anindra.messages.data.MmsProviderReader
 import com.anindra.messages.data.MmsRecheckScheduler
@@ -53,6 +54,32 @@ internal object MmsDownloader {
     private val attempts = ConcurrentHashMap<String, Attempt>()
 
     private fun budget(context: Context) = MmsDownloadBudget.forContext(context)
+
+    /**
+     * Largest announced PDU an *unattended* fetch will pull down. A carrier's
+     * own cap is a few hundred KB; an announcement claiming megabytes is
+     * either a provider glitch or a message nobody should pay roaming rates
+     * to discover — it stays announced for a manual retry either way.
+     */
+    const val MAX_AUTO_DOWNLOAD_BYTES = 1_048_576L
+
+    /**
+     * Whether an automatic (non-user) request may go out now: not roaming,
+     * and no announced size over [MAX_AUTO_DOWNLOAD_BYTES]. An unknown size
+     * (-1, the provider carries no `m_size`) is not a reason to defer — the
+     * roaming check alone gates those. A user-initiated retry is never
+     * gated: they asked, on whatever network they are on.
+     */
+    fun autoRequestAllowed(roaming: Boolean, announcedSizeBytes: Long, userInitiated: Boolean): Boolean =
+        userInitiated || (!roaming && announcedSizeBytes <= MAX_AUTO_DOWNLOAD_BYTES)
+
+    /** Roaming on the line the announcement arrived on; false when unknown. */
+    fun isRoaming(context: Context, subscriptionId: Int): Boolean = runCatching {
+        val manager = context.getSystemService(TelephonyManager::class.java) ?: return@runCatching false
+        val forSubscription =
+            if (subscriptionId > 0) manager.createForSubscriptionId(subscriptionId) else manager
+        forSubscription.isNetworkRoaming
+    }.getOrDefault(false)
 
     /**
      * A notification arrived: store it, then fetch everything announced.
@@ -168,6 +195,9 @@ internal object MmsDownloader {
     /** Re-requests any announced MMS still waiting to be fetched, covering a
      *  WAP broadcast that was missed while the app was not the default handler. */
     fun requestPending(context: Context) {
+        // Orphans from dead processes, swept before the pending rows are read
+        // so a live announcement's fresh staging file is never a candidate.
+        MmsStaging.pruneStale(context)
         val rows = try {
             MmsProviderReader(context.contentResolver).pendingDownloads()
         } catch (t: Throwable) {
@@ -204,13 +234,34 @@ internal object MmsDownloader {
     /**
      * Asks the platform to fetch the announced MMS [row] from its
      * Content-Location. Refused while a previous attempt for the same message
-     * is still inside its backoff window, once its budget is spent, and
-     * impossible at all without a location.
+     * is still inside its backoff window, once its budget is spent, impossible
+     * at all without a location, and — for unattended requests — while
+     * roaming or when the announced size is over [MAX_AUTO_DOWNLOAD_BYTES].
+     * [userInitiated] retries skip that last gate.
      */
-    fun request(context: Context, row: MmsSupport.PendingDownload): Boolean {
+    fun request(
+        context: Context,
+        row: MmsSupport.PendingDownload,
+        userInitiated: Boolean = false,
+    ): Boolean {
         val location = MmsSupport.downloadLocation(row.contentLocation)
         if (location == null) {
             MmsTrace.w(TAG, "announced MMS ${row.id} has no Content-Location to fetch")
+            return false
+        }
+        // Roaming + announced-size gate, before any budget is spent: deferring
+        // here costs nothing (the row stays announced and eligible), while
+        // recording the attempt would burn the automatic budget on a fetch
+        // nobody chose to pay for. This sweep is the unattended path — the
+        // :mms receive path already refuses to auto-download while roaming,
+        // and this downloader was the one route around it.
+        val roaming = isRoaming(context, row.subscriptionId)
+        if (!autoRequestAllowed(roaming, row.sizeBytes, userInitiated)) {
+            MmsTrace.i(
+                TAG,
+                "MMS download for ${row.id} deferred (roaming=$roaming, " +
+                    "announced=${row.sizeBytes}B); will retry when eligible"
+            )
             return false
         }
         val key = MmsSupport.messageContentUri(row.id)
@@ -436,7 +487,9 @@ internal object MmsDownloader {
             return
         }
         MmsTrace.i(TAG, "MMS $key retry requested by the user")
-        request(context, row)
+        // The user tapped the failure notice: their network, their choice —
+        // the roaming/size gate covers only unattended fetches.
+        request(context, row, userInitiated = true)
     }
 
     private fun scheduleRetry(

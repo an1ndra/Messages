@@ -133,7 +133,7 @@ class MmsFacadeTest {
         var seen = 0
         val fitter = RecordingFitter { request ->
             seen++
-            if (seen == 2) FitOutcome.TooLarge
+            if (seen == 2) FitOutcome.TooLarge()
             else FitOutcome.Fitted(request.bytes, request.mimeType, 0, 0)
         }
         val outcome = runBlocking { mms(transport = transport, fitter = fitter).send(message(attachments = attachments)) }
@@ -148,7 +148,7 @@ class MmsFacadeTest {
             mms(fitter = RecordingFitter { FitOutcome.Unreadable }).send(message())
         }
         val tooLarge = runBlocking {
-            mms(fitter = RecordingFitter { FitOutcome.TooLarge }).send(message())
+            mms(fitter = RecordingFitter { FitOutcome.TooLarge() }).send(message())
         }
 
         assertEquals(SendOutcome.Rejected(SendRejection.ATTACHMENT_UNREADABLE), unreadable)
@@ -182,7 +182,7 @@ class MmsFacadeTest {
         val pdu = recorder.snapshot().single { it.name == "pdu" }
         assertEquals("send", pdu.category)
         assertTrue("expected a submission line, got $pdu", pdu.toString().contains("from=insert-address-token"))
-        assertTrue(pdu.toString().contains("to=+15551230000/TYPE=PLMN"))
+        assertTrue(pdu.toString().contains("to=+***0000/TYPE=PLMN")) // masked at the facts boundary
         assertTrue(pdu.toString().contains("parts=smil.xml/application/smil"))
         assertTrue(pdu.toString().contains("headers=8c.98.8d."))
     }

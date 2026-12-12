@@ -7,5 +7,8 @@
     <string name="widget_locked_body">Zum Entsperren tippen</string>
     <string name="widget_list_description">Neueste Unterhaltungen</string>
     <string name="widget_unread_description">Ihre ungelesenen Nachrichten</string>
-    <string name="widget_unread_content_description">%1$d ungelesen</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d ungelesen</item>
+        <item quantity="other">%1$d ungelesen</item>
+    </plurals>
 </resources>

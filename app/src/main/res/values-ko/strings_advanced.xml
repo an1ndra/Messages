@@ -29,7 +29,10 @@
     <string name="keywords_empty">차단된 키워드가 아직 없습니다.</string>
     <string name="keywords_remove">키워드 제거</string>
     <string name="keywords_subtitle_none">없음</string>
-    <string name="keywords_subtitle_count">%1$d개 차단됨</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d개 차단됨</item>
+        <item quantity="other">%1$d개 차단됨</item>
+    </plurals>
     <string name="diagnostics_title">진단</string>
     <string name="diagnostics_subtitle">문제 해결을 위한 기기 및 앱 진단</string>
     <string name="diagnostics_save">저장</string>

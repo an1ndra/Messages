@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.anindra.messages.MessagesApplication
+import com.anindra.messages.data.MmsRetry
 import com.anindra.messages.data.MmsSupport
+import com.anindra.messages.data.VideoFitProbe
 import com.anindra.messages.mms.OutgoingAttachment
 import com.anindra.messages.mms.OutgoingMessage
 import com.anindra.messages.mms.SendOutcome
@@ -52,6 +54,33 @@ internal object MmsSender {
         if (MmsSupport.isImage(mimeType)) IMAGE_READ_CAP_BYTES
         else carrierMaxMessageSize.toLong().coerceAtLeast(0)
 
+    /**
+     * Ceiling on the bytes staged for one message, across every attachment.
+     *
+     * [readLimit] is per part, and every part is held in memory at once until
+     * the stack has fitted it: a ten-picture album at the image cap each was
+     * licensed to stage 320MB before anything noticed. The cap that matters
+     * is the carrier's, and the *fitted* result of an image album is at most
+     * one carrier message, so a cumulative source cap well above any real
+     * album's raw total loses nothing legitimate — it only stops a runaway
+     * selection from taking the process with it before the fitter runs.
+     */
+    const val MAX_CUMULATIVE_READ_BYTES = 64L * 1024 * 1024
+
+    /** True when staging [nextBytes] more keeps the running total under [cap]. */
+    fun withinCumulativeCap(totalSoFar: Long, nextBytes: Int, cap: Long = MAX_CUMULATIVE_READ_BYTES): Boolean =
+        totalSoFar >= 0L && nextBytes >= 0 && totalSoFar + nextBytes <= cap
+
+    /**
+     * What a finished send's platform result means for its row — the send-side
+     * reading of [MmsRetry.classify], named here so the status receiver asks
+     * one question instead of re-deriving WAIT_FOR_DATA vs terminal from a
+     * raw code. A send with no data network is deferred, not failed (see
+     * [MmsRetry.SendDisposition]).
+     */
+    fun sendDisposition(resultCode: Int, httpStatus: Int = 0): MmsRetry.SendDisposition =
+        MmsRetry.sendDisposition(resultCode, httpStatus)
+
     /** @return true when the platform has the message (or the carrier took it). */
     fun send(
         context: Context,
@@ -74,14 +103,39 @@ internal object MmsSender {
                 "parts=${media.size} mimes=$mimeTypes cap=${maxSize}B"
         )
         val attachments = ArrayList<OutgoingAttachment>(media.size)
+        var stagedBytes = 0L
         for (index in media.indices) {
             val uri = media[index]
             val mimeType = mimeTypes.getOrNull(index).orEmpty().ifBlank {
                 MmsSupport.defaultAttachmentMime(app.contentResolver.getType(uri), uri.toString())
             }
+            // A clip is probed before it is read: nothing downstream can shrink
+            // it, so an over-budget video reading whole is pure wasted memory
+            // ending in the same refusal. The probe names the reason (bytes,
+            // duration) instead of the generic unreadable/over-cap line below.
+            // An UNREADABLE probe does not stop the send — a container this
+            // device's retriever cannot open may still be one the carrier
+            // accepts byte-for-byte, and the raw fitter is the arbiter then.
+            if (MmsSupport.isVideo(mimeType)) {
+                val verdict = VideoFitProbe.probe(app, uri, maxSize.toLong())
+                if (verdict.reason == VideoFitProbe.Reason.TOO_LARGE_BYTES ||
+                    verdict.reason == VideoFitProbe.Reason.TOO_LONG ||
+                    verdict.reason == VideoFitProbe.Reason.NO_BUDGET
+                ) {
+                    MmsTrace.w(
+                        TAG,
+                        "MMS not sent: video pre-flight ${verdict.describe()} budget=${maxSize}B uri=$uri",
+                    )
+                    return false
+                }
+            }
+            // The per-part cap, narrowed by what is already staged: the
+            // cumulative ceiling is the one that bounds peak memory.
+            val remaining = (MAX_CUMULATIVE_READ_BYTES - stagedBytes).coerceAtLeast(0L)
+            val limit = minOf(readLimit(mimeType, maxSize), remaining)
             val bytes = try {
                 app.contentResolver.openInputStream(uri)?.use {
-                    AttachmentReader.readBounded(it, readLimit(mimeType, maxSize))
+                    AttachmentReader.readBounded(it, limit)
                 }
             } catch (t: Throwable) {
                 MmsTrace.w(TAG, "could not read attachment $uri", t)
@@ -91,6 +145,15 @@ internal object MmsSender {
                 MmsTrace.w(TAG, "MMS not sent: attachment $uri unreadable or over the size cap")
                 return false
             }
+            if (!withinCumulativeCap(stagedBytes, bytes.size)) {
+                MmsTrace.w(
+                    TAG,
+                    "MMS not sent: staged attachments exceed the cumulative cap " +
+                        "($stagedBytes + ${bytes.size} > $MAX_CUMULATIVE_READ_BYTES bytes)",
+                )
+                return false
+            }
+            stagedBytes += bytes.size
             attachments.add(OutgoingAttachment(mimeType, bytes))
         }
         val outcome = kotlinx.coroutines.runBlocking {

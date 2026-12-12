@@ -12,7 +12,10 @@
     <string name="trash_messages_empty_message">您删除的消息会保留在此处，直到您将其移除</string>
     <string name="trash_empty_is_empty">回收站是空的</string>
     <string name="trash_empty_message">已删除的对话会在 30 天后永久移除</string>
-    <string name="trash_empty_confirm">确定要从回收站删除所有 %d 条对话吗？此操作无法恢复。</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">确定要从回收站删除所有 %1$d 条对话吗？此操作无法恢复。</item>
+        <item quantity="other">确定要从回收站删除所有 %1$d 条对话吗？此操作无法恢复。</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">确定要永久删除「%s」吗？此操作无法恢复。</string>
     <string name="trash_deleted_on">于 %s 删除</string>
     <string name="trash_reason_blocked">关键词</string>

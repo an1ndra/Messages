@@ -19,6 +19,7 @@
     <string name="chat_media_location">موقعیت</string>
     <string name="location_use_mine">از موقعیت من استفاده کن</string>
     <string name="location_hint">پیوند موقعیت را بچسبان یا یک مکان بنویس</string>
+    <string name="location_precision_warning">گیرنده این موقعیت را می‌بیند. اگر فقط یک محدوده تقریبی می‌خواهید، اول آن را ویرایش کنید.</string>
     <string name="mms_download_title">در حال دانلود پیام</string>
     <string name="mms_download_text">اپراتور آن را دریافت می‌کند</string>
     <string name="mms_download_failed_title">پیام دانلود نشد</string>
@@ -127,13 +128,19 @@
     <string name="chat_status_retry">برای تلاش مجدد ضربه بزنید</string>
     <string name="chat_draft_prefix">"پیش‌نویس: "</string>
     <string name="chat_scheduled_prefix">"زمان‌بندی‌شده: "</string>
-    <string name="chat_sending_countdown">ارسال تا %d ثانیه دیگر...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">ارسال تا %1$d ثانیه دیگر...</item>
+        <item quantity="other">ارسال تا %1$d ثانیه دیگر...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">نمی‌توانید به فرستنده‌های الفبایی مانند %s پیام بفرستید. فقط شماره‌های تلفن پشتیبانی می‌شوند.</string>
     <string name="chat_alphanumeric_notice">%s نمی‌تواند پاسخ دریافت کند. فقط شماره‌های تلفن پشتیبانی می‌شوند.</string>
     <string name="chat_unlock_dialog">باز کردن قفل</string>
     <string name="chat_lock_dialog">قفل کردن</string>
     <string name="chat_message_deleted">پیام حذف شد</string>
-    <string name="chat_messages_deleted">%d پیام حذف شد</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d پیام حذف شد</item>
+        <item quantity="other">%1$d پیام حذف شد</item>
+    </plurals>
     <string name="chat_trash">انتقال به سطل زباله</string>
     <string name="status_not_sent">ارسال نشد</string>
     <string name="chat_search_result">نتیجه جستجو</string>
@@ -149,7 +156,14 @@
     <string name="chat_starred">پیام ستاره‌دار شد</string>
     <string name="chat_unstarred">ستاره حذف شد</string>
     <string name="chat_message_starred">پیام ستاره‌دار</string>
-    <string name="chat_album_photos">%1$d عکس</string>
-    <string name="chat_album_more">%1$d عکس دیگر</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d عکس</item>
+        <item quantity="other">%1$d عکس</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d عکس دیگر</item>
+        <item quantity="other">%1$d عکس دیگر</item>
+    </plurals>
     <string name="chat_album_previous">عکس‌هاای پیشین</string>
+    <string name="chat_video_too_large">این ویدیو برای محدودیت MMS اپراتور شما بیش از حد بزرگ است</string>
 </resources>

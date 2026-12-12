@@ -326,9 +326,10 @@ class MmsSupportTest {
         ))
         assertEquals("image", content.mediaType)
         assertEquals(4L, content.mediaId)
-        // The audio part is still present, but only one attachment is shown, so
-        // it is reported rather than silently dropped.
-        assertEquals(1, content.omittedParts)
+        // The audio part is now a row of its own (voice notes must not be
+        // dropped on import), so nothing is omitted any more.
+        assertEquals(0, content.omittedParts)
+        assertEquals(listOf(3L), content.audioIds)
     }
 
     @Test

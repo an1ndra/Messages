@@ -19,6 +19,7 @@
     <string name="chat_media_location">Standort</string>
     <string name="location_use_mine">Meinen Standort verwenden</string>
     <string name="location_hint">Standortlink einfügen oder Ort eingeben</string>
+    <string name="location_precision_warning">Der Empfänger sieht diesen Standort. Bearbeite ihn vorher für einen groben Bereich.</string>
     <string name="mms_download_title">Nachricht wird heruntergeladen</string>
     <string name="mms_download_text">Ihr Mobilfunkanbieter lädt es</string>
     <string name="mms_download_failed_title">Nachricht konnte nicht heruntergeladen werden</string>
@@ -121,13 +122,19 @@
     <string name="chat_status_retry">Tippen zum wiederholen</string>
     <string name="chat_draft_prefix">"Entwurf: "</string>
     <string name="chat_scheduled_prefix">"Geplant: "</string>
-    <string name="chat_sending_countdown">Senden in %d Sekunden…</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Senden in %1$d Sekunde…</item>
+        <item quantity="other">Senden in %1$d Sekunden…</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Sie können keine Nachrichten an alphanumerische Absender wie %s senden. Nur Telefonnummern werden unterstützt.</string>
     <string name="chat_alphanumeric_notice">%s kann keine Antworten empfangen. Nur Telefonnummern werden unterstützt.</string>
     <string name="chat_unlock_dialog">Entsperren</string>
     <string name="chat_lock_dialog">Sperren</string>
     <string name="chat_message_deleted">Nachricht gelöscht</string>
-    <string name="chat_messages_deleted">%d Nachrichten gelöscht</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d Nachricht gelöscht</item>
+        <item quantity="other">%1$d Nachrichten gelöscht</item>
+    </plurals>
     <string name="chat_trash">In den Papierkorb verschieben</string>
     <string name="status_not_sent">Nicht gesendet</string>
     <string name="chat_search_result">Suchergebnis</string>
@@ -143,7 +150,14 @@
     <string name="chat_starred">Nachricht markiert</string>
     <string name="chat_unstarred">Markierung entfernt</string>
     <string name="chat_message_starred">Markierte Nachricht</string>
-    <string name="chat_album_photos">%1$d Fotos</string>
-    <string name="chat_album_more">%1$d weitere Fotos</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d Foto</item>
+        <item quantity="other">%1$d Fotos</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d weiteres Foto</item>
+        <item quantity="other">%1$d weitere Fotos</item>
+    </plurals>
     <string name="chat_album_previous">Vorherige Fotos</string>
+    <string name="chat_video_too_large">Dieses Video ist für das MMS-Limit deines Anbieters zu groß</string>
 </resources>

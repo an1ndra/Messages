@@ -32,8 +32,12 @@ class GroupStartsEmptyTest {
     private val repo: String
         get() = locate("app/src/main/java/com/anindra/messages/data/Repository.kt")
 
+    // Schema and its migrations live in Db; sync behaviour stays in Repository.
+    private val dbSrc: String
+        get() = locate("app/src/main/java/com/anindra/messages/data/Db.kt")
+
     private val createStatement: String
-        get() = repo.substringAfter("override fun onCreate(db: SQLiteDatabase)")
+        get() = dbSrc.substringAfter("override fun onCreate(db: SQLiteDatabase)")
             .substringBefore("createdDatabase")
 
     @Test
@@ -50,7 +54,7 @@ class GroupStartsEmptyTest {
 
     @Test
     fun `every existing database is migrated off the constraint`() {
-        val src = repo
+        val src = dbSrc
         assertTrue(
             "SQLite cannot drop a column constraint in place, so the table must be rebuilt",
             src.contains("ALTER TABLE conversations RENAME TO conversations_preunique")

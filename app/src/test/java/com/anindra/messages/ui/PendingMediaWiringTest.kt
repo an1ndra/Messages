@@ -34,7 +34,7 @@ class PendingMediaWiringTest {
     fun theGalleryPickersAllowSeveralPhotosInOnePass() {
         assertTrue(
             "the gallery must use the multi-select picker",
-            chat.contains("ActivityResultContracts.PickMultipleVisualMedia()"),
+            chat.contains("ActivityResultContracts.PickMultipleVisualMedia("), // capped at 10 staged attachments
         )
         assertTrue(
             "the multi-select picker is limited to pictures",

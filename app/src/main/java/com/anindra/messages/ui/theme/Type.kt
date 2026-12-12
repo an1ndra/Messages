@@ -52,13 +52,32 @@ object AppFonts {
     }
 }
 
+/**
+ * One step heavier for the accessibility bold option, capped at Bold.
+ * Forcing every role to Bold flattened the type hierarchy (body at the
+ * same weight as headlines); a step preserves the ordering the styles
+ * already carry, and a role already Bold or heavier is left alone.
+ */
+internal fun steppedBoldWeight(weight: FontWeight?): FontWeight {
+    val w = (weight ?: FontWeight.Normal).weight
+    return when {
+        w < FontWeight.Medium.weight -> FontWeight.Medium
+        w < FontWeight.SemiBold.weight -> FontWeight.SemiBold
+        w < FontWeight.Bold.weight -> FontWeight.Bold
+        else -> weight ?: FontWeight.Bold
+    }
+}
+
 fun messagesTypography(
     family: FontFamily = FontFamily.Default,
     base: Typography = Typography(),
     bold: Boolean = false
 ): Typography {
     fun style(s: TextStyle): TextStyle =
-        s.copy(fontFamily = family, fontWeight = if (bold) FontWeight.Bold else s.fontWeight)
+        s.copy(
+            fontFamily = family,
+            fontWeight = if (bold) steppedBoldWeight(s.fontWeight) else s.fontWeight
+        )
     return base.copy(
         displayLarge = style(base.displayLarge),
         displayMedium = style(base.displayMedium),

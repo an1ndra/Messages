@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">هیچ پیام زمان‌بندی‌شده‌ای نیست</string>
     <string name="settings_scheduled_search">جستجو بر اساس مخاطب</string>
     <string name="settings_scheduled_reschedule">تغییر زمان ارسال</string>
+    <string name="settings_scheduled_edit_body">ویرایش متن پیام</string>
     <string name="settings_scheduled_no_match">هیچ پیام زمان‌بندی‌شده‌ای با آن نام مطابقت ندارد</string>
     <string name="settings_scheduled_meta">به: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d زمان‌بندی‌شده</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d زمان‌بندی‌شده</item>
+            <item quantity="other">%1$d زمان‌بندی‌شده</item>
+        </plurals>
     <string name="settings_link_behaviour_title">رفتار پیوندها</string>
     <string name="settings_link_behaviour_subtitle">پنهان کردن، برجسته کردن، هشدار</string>
     <string name="settings_link_needs_highlight">ابتدا «برجسته کردن پیوندها» را روشن کنید</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">مسدود کردن شماره‌هایی که به شما پیام می‌دهند</string>
     <string name="settings_blocked_numbers_title">شماره‌های مسدود</string>
     <string name="settings_blocked_numbers_none">هیچ</string>
-    <string name="settings_blocked_numbers_count">%1$d مسدود</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d مسدود</item>
+        <item quantity="other">%1$d مسدود</item>
+    </plurals>
     <string name="blocked_numbers_title">شماره‌های مسدود</string>
     <string name="blocked_numbers_empty">هیچ شماره مسدودی نیست</string>
     <string name="blocked_numbers_empty_message">شماره‌هایی که مسدود می‌کنید نمی‌توانند به شما پیام بدهند.</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">حذف خودکار</string>
     <string name="settings_choose_retention">روی سطل زباله، پیام‌های مسدود و فرستنده‌های مسدود اعمال می‌شود:</string>
     <string name="settings_retention_subtitle">سطل زباله، پیام‌های مسدود و فرستنده‌های مسدود خودکار حذف می‌شوند</string>
-    <string name="settings_retention_days">%d روز</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d روز</item>
+        <item quantity="other">%1$d روز</item>
+    </plurals>
     <string name="settings_retention_trash">گفتگوهای حذف‌شده</string>
     <string name="settings_retention_trash_desc">گفتگوهایی که به سطل زباله منتقل کرده‌اید</string>
     <string name="settings_retention_keyword">پیام‌های مسدود</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">گفتگوهای شماره‌هایی که مسدود کرده‌اید</string>
     <string name="settings_retention_after">حذف پس از</string>
     <string name="settings_retention_turned_off">حذف خودکار برای این پوشه خاموش است</string>
-    <string name="settings_retention_action_active">حذف خودکار پس از %d روز</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">حذف خودکار پس از %1$d روز</item>
+        <item quantity="other">حذف خودکار پس از %1$d روز</item>
+    </plurals>
     <string name="settings_retention_action_off">حذف خودکار برای این پوشه خاموش است</string>
     <string name="settings_retention_keep_trash">نگه داشتن گفتگوهای حذف‌شده برای</string>
     <string name="settings_retention_keep_spam">نگه داشتن پیام‌ها و فرستنده‌های مسدود برای</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">بدون پین پشتیبان گرفته شود؟</string>
     <string name="settings_backup_unencrypted_warning">این پشتیبان رمزنگاری نمی‌شود. هر کس فایل را داشته باشد می‌تواند همه پیام‌های شما را بخواند. اگر ممکن است فایل از این دستگاه خارج شود یا به اشتراک گذاشته شود، از پین استفاده کنید.</string>
     <string name="settings_backup_unencrypted_confirm">در هر حال پشتیبان بگیر</string>
+    <string name="settings_pin_error_too_short_6">پین باید حداقل 6 رقم باشد</string>
+    <string name="settings_periodic_backup_unencrypted_warning">پشتیبان‌گیری‌های دوره‌ای رمزگذاری نشده‌اند. هر کسی که فایل را داشته باشد می‌تواند همه پیام‌های شما را بخواند. فقط جدیدترین نسخه‌ها نگهداری می‌شوند.</string>
     <string name="settings_backup_saved_location_unencrypted">پشتیبان رمزنگاری‌نشده در %s ذخیره شد</string>
     <string name="settings_import_title">وارد کردن پیام‌ها</string>
     <string name="settings_import_subtitle">بازیابی یک پشتیبان</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">هندی (ساکا)</string>
     <string name="calendar_coptic">قبطی</string>
     <string name="convo_your_prefix">"شما: "</string>
-    <string name="settings_restored_msg">%s پیام بازیابی شد. گفتگوهای موجود حفظ شدند.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d پیام بازیابی شد. گفتگوهای موجود حفظ شدند.</item>
+        <item quantity="other">%1$d پیام بازیابی شد. گفتگوهای موجود حفظ شدند.</item>
+    </plurals>
     <string name="settings_sim_default">پیش‌فرض (سیستم)</string>
     <string name="settings_sim_label_format">%s (سیم‌کارت %s)</string>
     <string name="settings_backup_failed">پشتیبان‌گیری ناموفق بود</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">جستجوی تنظیمات</string>
     <string name="settings_search_none">هیچ تنظیمی مطابقت ندارد</string>
     <string name="settings_theme_dynamic">پویا</string>
+    <string name="settings_theme_dynamic_amoled">AMOLED پویا</string>
     <string name="settings_general_title">تنظیمات عمومی</string>
 </resources>

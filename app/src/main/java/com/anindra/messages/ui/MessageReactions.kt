@@ -1,5 +1,7 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.data.EmojiRecents
+
 /**
  * Local, UI-only message reactions (issue #188). A reaction never leaves the
  * device as a reaction; [toggle] just edits the per-message emoji map that is
@@ -9,6 +11,21 @@ object MessageReactions {
 
     /** The emoji the reaction bar offers, shared with the composer's emoji panel. */
     val EMOJI = listOf("👍", "😂", "❤️", "🔥", "😢", "😮", "🙏", "🎉")
+
+    /** How many emoji the reaction bar shows at once. */
+    const val BAR_SIZE = 8
+
+    /**
+     * The bar contents for a user with [recents]: what they reach for lately
+     * first, then the defaults, de-duplicated and capped at [BAR_SIZE]. With
+     * no recents this is exactly [EMOJI], as the bar has always been.
+     */
+    fun barEmojis(recents: List<String> = emptyList()): List<String> =
+        (EmojiRecents.normalize(recents) + EMOJI).distinct().take(BAR_SIZE)
+
+    /** [recents] with [emoji] moved to the front; see [EmojiRecents.record]. */
+    fun recordRecent(recents: List<String>, emoji: String): List<String> =
+        EmojiRecents.record(recents, emoji)
 
     /**
      * Tap-to-toggle: an emoji is either on the message (count 1) or absent.

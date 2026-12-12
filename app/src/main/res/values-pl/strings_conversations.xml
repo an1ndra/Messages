@@ -40,7 +40,12 @@
     <string name="convo_close_search">Zamknij wyszukiwanie</string>
     <string name="convo_back_to_inbox">Wróć do skrzynki odbiorczej</string>
     <string name="spam_empty">Opróżnij</string>
-    <string name="spam_empty_confirm">Spowoduje to usunięcie wszystkich %d elementów z tej karty. Nie można tego cofnąć.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Spowoduje to usunięcie %1$d elementu z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="few">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="many">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="other">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Usunięto zablokowaną rozmowę</string>
     <string name="spam_conversations_cleared">Usunięto zablokowane rozmowy</string>
     <string name="spam_messages_cleared">Usunięto zablokowane wiadomości</string>

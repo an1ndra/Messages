@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -96,8 +97,8 @@ internal fun AlbumGrid(
     val extra = ImageAlbum.nextPageCount(uris.size, current)
     val cs = MaterialTheme.colorScheme
     val previousDescription = stringResource(R.string.chat_album_previous)
-    val moreDescription = stringResource(R.string.chat_album_more, extra)
-    val description = stringResource(R.string.chat_album_photos, uris.size)
+    val moreDescription = pluralStringResource(R.plurals.chat_album_more, extra, extra)
+    val description = pluralStringResource(R.plurals.chat_album_photos, uris.size, uris.size)
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = if (isMe) Alignment.End else Alignment.Start,

@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
+import com.anindra.messages.mms.spi.MmsReportText
 import com.anindra.messages.ui.theme.AppMarkBlue
 
 /**
@@ -158,7 +159,11 @@ internal fun diagnosticsForIssue(
     limit: Int = AboutLinks.ISSUE_BODY_LIMIT,
     urlLimit: Int = AboutLinks.ISSUE_URL_LIMIT
 ): String {
-    val lines = condenseChannels(report.trimEnd()).lines()
+    // Defence in depth for the issue URL: the diagnostics are already masked
+    // at the recorder boundary, but this text is percent-encoded into a URL
+    // handed to a browser, so any number or fetch URL that reaches it (a
+    // throwable message, a provider row) is scrubbed here too.
+    val lines = condenseChannels(MmsReportText.scrubbed(report).trimEnd()).lines()
     fun fits(count: Int): Boolean {
         val candidate = lines.take(count).joinToString("\n").trimEnd()
         val note = noteFor(count < lines.size)

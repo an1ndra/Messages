@@ -29,7 +29,10 @@
     <string name="keywords_empty">尚无已屏蔽的关键词。</string>
     <string name="keywords_remove">移除关键词</string>
     <string name="keywords_subtitle_none">无</string>
-    <string name="keywords_subtitle_count">已屏蔽 %1$d 个</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">已屏蔽 %1$d 个</item>
+        <item quantity="other">已屏蔽 %1$d 个</item>
+    </plurals>
     <string name="diagnostics_title">诊断</string>
     <string name="diagnostics_subtitle">用于排查问题的设备和应用诊断信息</string>
     <string name="diagnostics_save">保存</string>

@@ -223,9 +223,11 @@ fun ConversationAvatar(
     }
 }
 
-/** First letter of a display name, the way Google Messages paints an avatar. */
+/** First letter of a display name, the way Google Messages paints an avatar.
+ *  Grapheme-aware: combining marks, ZWJ/flag clusters and supplementary-plane
+ *  letters stay whole, and uppercasing uses the caller's locale. */
 fun avatarInitials(name: String?): String? =
-    name?.firstOrNull { it.isLetter() }?.uppercase()
+    BidiText.initials(name)?.takeIf { it.any(Char::isLetter) }
 
 /** Google-Messages style contact avatar: contact photo if available, else silhouette. */
 @Composable

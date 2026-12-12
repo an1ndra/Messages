@@ -151,6 +151,13 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                     .forEach { nm.cancel(it.tag, it.id) }
                 nm.deleteNotificationChannel("messages_nudge")
             }
+            // Safety net, not the primary path: BootReceiver re-arms after a
+            // reboot, but a missed/late boot broadcast or a re-granted
+            // exact-alarm permission would otherwise leave queued rows with
+            // no alarm until the next reboot. Re-arming on every start is
+            // idempotent (same PendingIntent per id replaces the old alarm),
+            // and past-due rows dispatch now, as at boot.
+            com.anindra.messages.sms.ScheduledMessageSender.rescheduleAll(this@MessagesApplication)
             // A queued message's countdown card outlives neither a restart of
             // the app nor a killed shade entry, so the pending rows are
             // reconciled on every start (#475).
