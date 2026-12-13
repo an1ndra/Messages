@@ -392,7 +392,11 @@ object MmsSupport {
         val videos = parts.filter { it.id > 0 && isVideo(it.mime) }
         val contacts = parts.filter { it.id > 0 && isVCard(it.mime) }
         val text = parts.filter { mime(it.mime) == "text/plain" }.mapNotNull { it.text }
-            .filter { it.isNotBlank() }.joinToString("\n")
+            .filter { it.isNotBlank() }
+            // The provider keeps a text part as the network declared it, so an
+            // MMS carries the same Latin-1 read of UTF-8 an SMS can (#652).
+            .map(Mojibake::repair)
+            .joinToString("\n")
         val shownIds = (images + videos + contacts).map { it.id }.toSet()
         val omitted = parts.count {
             mime(it.mime) !in setOf("text/plain", "application/smil") &&

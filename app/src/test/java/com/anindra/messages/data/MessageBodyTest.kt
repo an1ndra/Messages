@@ -39,4 +39,29 @@ class MessageBodyTest {
         assertEquals("", MessageBody.normalize("\n\n"))
         assertEquals("", MessageBody.normalize("   "))
     }
+
+    /** An inbound body is read again before it is filed, so a Wordle grid that
+     *  arrived as `â¬›` triples is stored as squares (#652). */
+    @Test
+    fun inboundReadsAGridOfSquaresAgain() {
+        val grid = "Wordle 2,002 4/6*\n\n⬛⬛🟨⬛⬛"
+        val broken = String(
+            grid.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        assertEquals(grid, MessageBody.inbound(broken))
+    }
+
+    @Test
+    fun inboundStillTrimsAndLeavesCleanTextAlone() {
+        assertEquals("hello", MessageBody.inbound("hello\n"))
+        assertEquals("Café", MessageBody.inbound("Café"))
+    }
+
+    /** Outgoing text is the sender's own: only trimming applies. */
+    @Test
+    fun normalizeDoesNotRepair() {
+        val broken = "\u00E2\u00AC\u009B"
+        assertEquals(broken, MessageBody.normalize(broken))
+    }
 }
