@@ -168,7 +168,10 @@ object ContactLookup {
 
     /** Drops the cached contact index so the next scan re-reads Contacts. */
     fun invalidateIndex() {
-        synchronized(indexLock) { indexEntries = null }
+        synchronized(indexLock) {
+            indexGeneration++
+            indexEntries = null
+        }
     }
 
     private data class IndexEntry(
@@ -183,51 +186,64 @@ object ContactLookup {
     @Volatile private var indexEntries: List<IndexEntry>? = null
     private val indexLock = Any()
 
+    // Guarded by indexLock; bumped by invalidateIndex() so a build that started
+    // before the drop cannot resurrect the index it was replacing.
+    private var indexGeneration = 0
+
     private fun index(context: Context): List<IndexEntry> {
+        indexEntries?.let { return it }
+        val gen: Int
         synchronized(indexLock) {
             indexEntries?.let { return it }
-            val out = mutableListOf<IndexEntry>()
-            var failed = false
-            try {
-                context.contentResolver.query(
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    arrayOf(NUMBER, CONTACT_ID,
-                        ContactsContract.Contacts.DISPLAY_NAME,
-                        ContactsContract.Contacts.PHOTO_URI,
-                        ContactsContract.Contacts.PHOTO_ID),
-                    null, null, null
-                )?.use { c ->
-                    val numIdx = c.getColumnIndex(NUMBER)
-                    // Phone._ID and Contacts._ID are both "_id"; on the phone table
-                    // "_id" is the data row, so the contact id is CONTACT_ID.
-                    val idIdx = c.getColumnIndex(CONTACT_ID)
-                    val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
-                    val photoIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
-                    val photoIdIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
-                    while (c.moveToNext()) {
-                        val n = if (numIdx >= 0) c.getString(numIdx) else null
-                        val digits = n?.filter { it.isDigit() } ?: ""
-                        if (digits.length < MIN_MATCH_DIGITS) continue
-                        out += IndexEntry(
-                            n ?: "",
-                            digits,
-                            if (nameIdx >= 0) c.getString(nameIdx) else null,
-                            if (idIdx >= 0) (c.getString(idIdx) ?: "") else "",
-                            if (photoIdx >= 0) c.getString(photoIdx) else null,
-                            if (photoIdIdx >= 0 && !c.isNull(photoIdIdx)) c.getLong(photoIdIdx) else null
-                        )
-                    }
-                }
-            } catch (_: Exception) {
-                failed = true
-            }
-            // A failed read (the permission is not granted yet, or the provider
-            // briefly refused) must not be remembered: the empty list it left
-            // made every avatar resolve to "no photo" for the rest of the
-            // process, even after the grant.
-            if (!failed) indexEntries = out
-            return out
+            gen = indexGeneration
         }
+        // The full-table query runs unlocked: holding indexLock across it let
+        // one thread's rebuild stall every other lookup (#640).
+        val out = mutableListOf<IndexEntry>()
+        var failed = false
+        try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(NUMBER, CONTACT_ID,
+                    ContactsContract.Contacts.DISPLAY_NAME,
+                    ContactsContract.Contacts.PHOTO_URI,
+                    ContactsContract.Contacts.PHOTO_ID),
+                null, null, null
+            )?.use { c ->
+                val numIdx = c.getColumnIndex(NUMBER)
+                // Phone._ID and Contacts._ID are both "_id"; on the phone table
+                // "_id" is the data row, so the contact id is CONTACT_ID.
+                val idIdx = c.getColumnIndex(CONTACT_ID)
+                val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+                val photoIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
+                val photoIdIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
+                while (c.moveToNext()) {
+                    val n = if (numIdx >= 0) c.getString(numIdx) else null
+                    val digits = n?.filter { it.isDigit() } ?: ""
+                    if (digits.length < MIN_MATCH_DIGITS) continue
+                    out += IndexEntry(
+                        n ?: "",
+                        digits,
+                        if (nameIdx >= 0) c.getString(nameIdx) else null,
+                        if (idIdx >= 0) (c.getString(idIdx) ?: "") else "",
+                        if (photoIdx >= 0) c.getString(photoIdx) else null,
+                        if (photoIdIdx >= 0 && !c.isNull(photoIdIdx)) c.getLong(photoIdIdx) else null
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            failed = true
+        }
+        // A failed read (the permission is not granted yet, or the provider
+        // briefly refused) must not be remembered: the empty list it left
+        // made every avatar resolve to "no photo" for the rest of the
+        // process, even after the grant.
+        if (!failed) {
+            synchronized(indexLock) {
+                if (indexGeneration == gen) indexEntries = out
+            }
+        }
+        return out
     }
 
     /**
