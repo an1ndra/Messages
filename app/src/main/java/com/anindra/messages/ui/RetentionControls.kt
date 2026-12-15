@@ -44,7 +44,7 @@ fun AutoDeleteDurationAction(
     val context = LocalContext.current
     var dialog by remember { mutableStateOf(false) }
     val label = if (active) {
-        context.getString(R.string.settings_retention_action_active, days)
+        context.resources.getQuantityString(R.plurals.settings_retention_action_active, days, days)
     } else {
         stringResource(R.string.settings_retention_action_off)
     }
@@ -93,7 +93,7 @@ fun AutoDeleteDurationAction(
                                 },
                                 modifier = Modifier.size(40.dp)
                             )
-                            Text(context.getString(R.string.settings_retention_days, option))
+                            Text(context.resources.getQuantityString(R.plurals.settings_retention_days, option, option))
                         }
                     }
                 }

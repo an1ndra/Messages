@@ -664,6 +664,53 @@ private fun InputBarEmptyPreview() {
 }
 
 @PreviewLightDark
+@Preview(name = "Compose input bar, near the SMS limit", showBackground = true, widthDp = 380)
+@Composable
+private fun InputBarNearLimitPreview() {
+    MessagesTheme(mode = "system") {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            InputBar(
+                draft = "a".repeat(155),
+                placeholder = "Text message",
+                onDraftChange = {},
+                onSend = {},
+                onEmojiToggle = {},
+                onAttach = {},
+                showEmojiButton = true
+            )
+        }
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Compose input bar, text only", showBackground = true, widthDp = 380)
+@Composable
+private fun InputBarTextOnlyPreview() {
+    MessagesTheme(mode = "system") {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            InputBar(
+                draft = "Running ten minutes late",
+                placeholder = "Text message",
+                onDraftChange = {},
+                onSend = {},
+                onEmojiToggle = {},
+                onAttach = {},
+                attachEnabled = false,
+                showEmojiButton = false
+            )
+        }
+    }
+}
+
+@PreviewLightDark
 @Preview(name = "Attach tray", showBackground = true, widthDp = 412, heightDp = 380)
 @Composable
 private fun AttachTrayPreview() {

@@ -32,7 +32,8 @@ class ChatHeaderSeedTest {
     fun theHeaderStartsFromTheListsCopy() {
         assertTrue(
             "the chat must seed its conversation from the list's copy",
-            chat.contains("mutableStateOf(vm.cachedConversation(conversationId))")
+            chat.contains("vm.cachedConversation(conversationId)") &&
+                chat.contains("collectAsStateWithLifecycle(convoSeed)")
         )
         assertFalse(
             "the header must not start at null and wait for the flow",

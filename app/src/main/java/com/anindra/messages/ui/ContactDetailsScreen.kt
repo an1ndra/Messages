@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.ClipData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
@@ -135,9 +136,8 @@ onBack: () -> Unit,
     val copyNumber = remember(context) {
         NumberCopy(
             write = { number ->
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(
-                    ClipData.newPlainText(context.getString(R.string.icon_copy), number)
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.icon_copy), number
                 )
             },
             notify = {
@@ -149,8 +149,8 @@ onBack: () -> Unit,
             }
         )
     }
-    val convo by vm.conversationById(conversationId).collectAsState(initial = null)
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val convo by vm.conversationById(conversationId).collectAsStateWithLifecycle(null)
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -181,14 +181,14 @@ onBack: () -> Unit,
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var showBlockDialog by remember { mutableStateOf(false) }
-    val bubbleRevision by vm.settings.revision.collectAsState()
+    val bubbleRevision by vm.settings.revision.collectAsStateWithLifecycle()
     var bubbleEnabled by remember(bubbleRevision) {
         mutableStateOf(vm.settings.bubblesFor(conversationId))
     }
     var numberIsBlocked by remember { mutableStateOf(false) }
     LaunchedEffect(address) { numberIsBlocked = vm.isNumberBlocked(address) }
 
-    val membershipRevision by vm.membershipRevision.collectAsState()
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     // Null until the participant table has answered. Seeding this with the
     // conversation's primary address made a group render as that one person's
     // 1:1 page for the first frame — avatar, number, Call/Contact, Block —
@@ -544,7 +544,7 @@ onBack: () -> Unit,
                 ) {
                     Text(
                         if (isGroup) {
-                            context.getString(R.string.contact_people_count, recipients.size)
+                            context.resources.getQuantityString(R.plurals.contact_people_count, recipients.size, recipients.size)
                         } else {
                             stringResource(R.string.contact_one_person)
                         },

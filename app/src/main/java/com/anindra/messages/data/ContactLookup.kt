@@ -148,7 +148,7 @@ object ContactLookup {
     fun canonical(number: String): String? {
         val e164 = PhoneNumberUtils.toE164(number, PhoneNumberUtils.region())
         if (e164 != null) return e164
-        val digits = number.filter { it.isDigit() }
+        val digits = digitsOnly(number)
         if (digits.isEmpty()) return null
         return if (digits.length > MIN_MATCH_DIGITS) digits.takeLast(MIN_MATCH_DIGITS) else digits
     }
@@ -161,17 +161,54 @@ object ContactLookup {
      */
     fun compareDigits(a: String?, b: String?): Boolean {
         if (a.isNullOrEmpty() || b.isNullOrEmpty()) return false
-        val x = a.filter { it.isDigit() }.takeLast(MIN_MATCH_DIGITS)
-        val y = b.filter { it.isDigit() }.takeLast(MIN_MATCH_DIGITS)
+        val x = trailingDigits(a)
+        val y = trailingDigits(b)
         return x.length == MIN_MATCH_DIGITS && x == y
     }
 
-    /** Drops the cached contact index so the next scan re-reads Contacts. */
-    fun invalidateIndex() {
-        synchronized(indexLock) { indexEntries = null }
+    /** Digits of [input] in order, no allocation when there is nothing to strip. */
+    internal fun digitsOnly(input: String): String {
+        var allDigits = true
+        for (c in input) if (c !in '0'..'9') { allDigits = false; break }
+        if (allDigits) return input
+        val out = StringBuilder(input.length)
+        for (c in input) if (c in '0'..'9') out.append(c)
+        return out.toString()
     }
 
-    private data class IndexEntry(
+    /** The last [max] digits of [input], without building the full digit run. */
+    internal fun trailingDigits(input: String, max: Int = MIN_MATCH_DIGITS): String {
+        if (max <= 0) return ""
+        val out = CharArray(max)
+        var n = 0
+        for (i in input.indices.reversed()) {
+            val c = input[i]
+            if (c in '0'..'9') {
+                out[n++] = c
+                if (n == max) break
+            }
+        }
+        return buildString(n) { for (i in n - 1 downTo 0) append(out[i]) }
+    }
+
+    /** Bucket key for [digits]: its trailing subscriber digits. */
+    internal fun tailKey(digits: String): String = digits.takeLast(MIN_MATCH_DIGITS)
+
+    /** Groups index entries by trailing digits, so [match] is a bucket walk
+     *  instead of a scan of every phone row in Contacts. */
+    internal fun bucketByTail(entries: List<IndexEntry>): Map<String, List<IndexEntry>> =
+        entries.groupBy { tailKey(it.digits) }
+
+    /** Drops the cached contact index so the next scan re-reads Contacts. */
+    fun invalidateIndex() {
+        synchronized(indexLock) {
+            indexGeneration++
+            indexEntries = null
+            indexByTail = null
+        }
+    }
+
+    internal data class IndexEntry(
         val number: String,
         val digits: String,
         val name: String?,
@@ -180,54 +217,84 @@ object ContactLookup {
         val photoId: Long?
     )
 
+    /** Cap on cached phone rows; beyond this the index stops growing rather
+     *  than holding an unbounded copy of the whole Contacts phone table. */
+    internal const val MAX_INDEX_ENTRIES = 32768
+
     @Volatile private var indexEntries: List<IndexEntry>? = null
+    @Volatile private var indexByTail: Map<String, List<IndexEntry>>? = null
     private val indexLock = Any()
 
+    // Guarded by indexLock; bumped by invalidateIndex() so a build that started
+    // before the drop cannot resurrect the index it was replacing.
+    private var indexGeneration = 0
+
     private fun index(context: Context): List<IndexEntry> {
+        indexEntries?.let { return it }
+        val gen: Int
         synchronized(indexLock) {
             indexEntries?.let { return it }
-            val out = mutableListOf<IndexEntry>()
-            var failed = false
-            try {
-                context.contentResolver.query(
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    arrayOf(NUMBER, CONTACT_ID,
-                        ContactsContract.Contacts.DISPLAY_NAME,
-                        ContactsContract.Contacts.PHOTO_URI,
-                        ContactsContract.Contacts.PHOTO_ID),
-                    null, null, null
-                )?.use { c ->
-                    val numIdx = c.getColumnIndex(NUMBER)
-                    // Phone._ID and Contacts._ID are both "_id"; on the phone table
-                    // "_id" is the data row, so the contact id is CONTACT_ID.
-                    val idIdx = c.getColumnIndex(CONTACT_ID)
-                    val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
-                    val photoIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
-                    val photoIdIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
-                    while (c.moveToNext()) {
-                        val n = if (numIdx >= 0) c.getString(numIdx) else null
-                        val digits = n?.filter { it.isDigit() } ?: ""
-                        if (digits.length < MIN_MATCH_DIGITS) continue
-                        out += IndexEntry(
-                            n ?: "",
-                            digits,
-                            if (nameIdx >= 0) c.getString(nameIdx) else null,
-                            if (idIdx >= 0) (c.getString(idIdx) ?: "") else "",
-                            if (photoIdx >= 0) c.getString(photoIdx) else null,
-                            if (photoIdIdx >= 0 && !c.isNull(photoIdIdx)) c.getLong(photoIdIdx) else null
-                        )
-                    }
-                }
-            } catch (_: Exception) {
-                failed = true
-            }
-            // A failed read (the permission is not granted yet, or the provider
-            // briefly refused) must not be remembered: the empty list it left
-            // made every avatar resolve to "no photo" for the rest of the
-            // process, even after the grant.
-            if (!failed) indexEntries = out
-            return out
+            gen = indexGeneration
         }
+        // The full-table query runs unlocked: holding indexLock across it let
+        // one thread's rebuild stall every other lookup (#640).
+        val out = mutableListOf<IndexEntry>()
+        var failed = false
+        try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(NUMBER, CONTACT_ID,
+                    ContactsContract.Contacts.DISPLAY_NAME,
+                    ContactsContract.Contacts.PHOTO_URI,
+                    ContactsContract.Contacts.PHOTO_ID),
+                null, null, null
+            )?.use { c ->
+                val numIdx = c.getColumnIndex(NUMBER)
+                // Phone._ID and Contacts._ID are both "_id"; on the phone table
+                // "_id" is the data row, so the contact id is CONTACT_ID.
+                val idIdx = c.getColumnIndex(CONTACT_ID)
+                val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+                val photoIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_URI)
+                val photoIdIdx = c.getColumnIndex(ContactsContract.Contacts.PHOTO_ID)
+                while (c.moveToNext()) {
+                    val n = if (numIdx >= 0) c.getString(numIdx) else null
+                    val digits = n?.let { digitsOnly(it) } ?: ""
+                    if (digits.length < MIN_MATCH_DIGITS) continue
+                    out += IndexEntry(
+                        n ?: "",
+                        digits,
+                        if (nameIdx >= 0) c.getString(nameIdx) else null,
+                        if (idIdx >= 0) (c.getString(idIdx) ?: "") else "",
+                        if (photoIdx >= 0) c.getString(photoIdx) else null,
+                        if (photoIdIdx >= 0 && !c.isNull(photoIdIdx)) c.getLong(photoIdIdx) else null
+                    )
+                    if (out.size >= MAX_INDEX_ENTRIES) break
+                }
+            }
+        } catch (_: Exception) {
+            failed = true
+        }
+        // Providers repeat a number across rows; one copy per contact is
+        // all the bucket walk needs. A failed read (permission not yet
+        // granted, provider briefly refused) must not be remembered: the
+        // empty list it left made every avatar resolve to "no photo" for
+        // the rest of the process, even after the grant.
+        val deduped = out.distinctBy { it.id to it.digits }
+        if (!failed) {
+            synchronized(indexLock) {
+                if (indexGeneration == gen) {
+                    indexEntries = deduped
+                    indexByTail = bucketByTail(deduped)
+                }
+            }
+        }
+        return deduped
+    }
+
+    private fun indexBuckets(context: Context): Map<String, List<IndexEntry>> {
+        indexByTail?.let { return it }
+        index(context)
+        return indexByTail ?: emptyMap()
     }
 
     /**
@@ -313,11 +380,10 @@ object ContactLookup {
         rows.firstOrNull { it.first != null }
 
     private fun match(context: Context, number: String): IndexEntry? {
-        val wanted = number.filter { it.isDigit() }
+        val wanted = digitsOnly(number)
         if (wanted.length < MIN_MATCH_DIGITS) return null
-        val wantedTail = wanted.takeLast(MIN_MATCH_DIGITS)
-        val matches = index(context).filter {
-            it.digits.takeLast(MIN_MATCH_DIGITS) == wantedTail &&
+        val wantedTail = tailKey(wanted)
+        val matches = (indexBuckets(context)[wantedTail] ?: emptyList()).filter {
                 // libphonenumber decides, using the number's own country plan:
                 // trunk prefixes (0, 8, 06, …) and country codes are handled by
                 // metadata, and a same-tail number from another country is

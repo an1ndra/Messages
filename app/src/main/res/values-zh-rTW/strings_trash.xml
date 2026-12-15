@@ -12,7 +12,10 @@
     <string name="trash_messages_empty_message">您刪除的訊息會保留在此處，直到您將其移除</string>
     <string name="trash_empty_is_empty">垃圾桶是空的</string>
     <string name="trash_empty_message">已刪除的對話會在 30 天後永久移除</string>
-    <string name="trash_empty_confirm">確定要從垃圾桶刪除所有 %d 則對話嗎？此操作無法復原。</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">確定要從垃圾桶刪除所有 %1$d 則對話嗎？此操作無法復原。</item>
+        <item quantity="other">確定要從垃圾桶刪除所有 %1$d 則對話嗎？此操作無法復原。</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">確定要永久刪除「%s」嗎？此操作無法復原。</string>
     <string name="trash_deleted_on">於 %s 刪除</string>
     <string name="trash_reason_blocked">關鍵字</string>

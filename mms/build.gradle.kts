@@ -13,8 +13,16 @@ android {
     }
 
     lint {
+        // L11 integrator patch-note: abortOnError stays false until the lead
+        // runs lint once and generates a baseline, because flipping it on
+        // blind would fail :mms release builds on pre-existing findings.
+        // Integrator steps: (1) ./gradlew :mms:lintDebug, (2) commit the
+        // generated lint-baseline.xml here, (3) set abortOnError = true and
+        // baseline = file("lint-baseline.xml"). checkReleaseBuilds = true
+        // meanwhile gives release-lint coverage without failing on findings
+        // (abortOnError = false), so the findings are at least visible.
         abortOnError = false
-        checkReleaseBuilds = false
+        checkReleaseBuilds = true
     }
 
     compileOptions {
@@ -34,5 +42,5 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
 }

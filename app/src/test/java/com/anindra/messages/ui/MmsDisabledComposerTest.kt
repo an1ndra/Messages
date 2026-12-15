@@ -65,6 +65,22 @@ class MmsDisabledComposerTest {
     }
 
     @Test
+    fun theDraftTakesTheEmptyEmojiSlotWhenBothButtonsAreGone() {
+        assertTrue(
+            "one condition owns the leading slot",
+            chat.contains("val hasLeadingButton = attachEnabled || showEmojiButton")
+        )
+        assertTrue(
+            "the 48dp slot is composed only when a button fills it",
+            chat.contains("if (hasLeadingButton) {")
+        )
+        assertTrue(
+            "with neither button the draft starts past the pill's round edge, not in a reserved slot",
+            chat.contains("Spacer(Modifier.width(28.dp))")
+        )
+    }
+
+    @Test
     fun turningMmsOffTurnsTheEmojiSettingOnButItCanBeDisabledAfter() {
         assertTrue(
             "one helper owns the turn-off behaviour",
