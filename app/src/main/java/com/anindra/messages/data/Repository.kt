@@ -4415,6 +4415,11 @@ class Repository(private val context: Context) {
 
     private val contactCache = ContactNameCache()
 
+    private val contactRefreshRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val contactRefreshPending = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Volatile private var enterpriseDirectoryIds: List<Long>? = null
+
     fun contactNameFor(address: String): String? =
         contactCache.getOrResolve(address) { lookupContactName(it) }
 
@@ -4433,8 +4438,23 @@ class Repository(private val context: Context) {
         // must be found for a conversation addressed as "0701234567" even when
         // the platform's phone_lookup cannot resolve the country code.
         ContactLookup.scanNameFor(context, address)?.let { return it }
-        return try {
-            val dirs = context.contentResolver.query(
+        return enterpriseDirectories().firstNotNullOfOrNull { dir ->
+            queryPhoneLookup(
+                android.provider.ContactsContract.PhoneLookup.ENTERPRISE_CONTENT_FILTER_URI,
+                address, dir
+            )
+        }
+    }
+
+    /**
+     * Enterprise directory ids worth asking, cached for the process: the list
+     * changes only when a work profile appears, while asking per lookup put a
+     * provider query on every cache miss (#640).
+     */
+    private fun enterpriseDirectories(): List<Long> {
+        enterpriseDirectoryIds?.let { return it }
+        val dirs = try {
+            context.contentResolver.query(
                 android.provider.ContactsContract.Directory.ENTERPRISE_CONTENT_URI,
                 arrayOf(android.provider.ContactsContract.Directory._ID),
                 null, null, null
@@ -4443,16 +4463,12 @@ class Repository(private val context: Context) {
                 while (c.moveToNext()) ids.add(c.getLong(0))
                 ids
             } ?: emptyList()
-            dirs.filter { it != android.provider.ContactsContract.Directory.DEFAULT }
-                .firstNotNullOfOrNull { dir ->
-                    queryPhoneLookup(
-                        android.provider.ContactsContract.PhoneLookup.ENTERPRISE_CONTENT_FILTER_URI,
-                        address, dir
-                    )
-                }
         } catch (_: Exception) {
-            null
+            return emptyList()
         }
+        val filtered = dirs.filter { it != android.provider.ContactsContract.Directory.DEFAULT }
+        enterpriseDirectoryIds = filtered
+        return filtered
     }
 
     private fun queryPhoneLookup(base: android.net.Uri, address: String, directoryId: Long?): String? {
@@ -4498,6 +4514,12 @@ class Repository(private val context: Context) {
         // event, so a resume re-resolves every URI. The old entries are kept
         // until the fresh batch lands: expiring them first made every avatar
         // fall back to its initial for as long as the batch took.
+        if (!contactRefreshRunning.compareAndSet(false, true)) {
+            // A batch is already resolving: queue one more pass so a rename
+            // that landed mid-batch is not lost until the next resume.
+            contactRefreshPending.set(true)
+            return
+        }
         Thread {
             try {
                 val ids = mutableListOf<Long>()
@@ -4512,7 +4534,14 @@ class Repository(private val context: Context) {
                 }
                 // Resolve every contact (cached) up front, then issue a single
                 // CASE-based UPDATE instead of N+1 SELECT/UPDATE round trips.
-                val resolved = addresses.map { contactNameFor(it) ?: it }
+                val resolved = mutableListOf<String>()
+                for (address in addresses) {
+                    // A batch still querying while the app is cached is what
+                    // the system kills for excessive binder traffic (#640);
+                    // the next foreground resume re-runs it.
+                    if (!com.anindra.messages.sms.ForegroundTracker.isAppInForeground) return@Thread
+                    resolved += contactNameFor(address) ?: address
+                }
                 if (resolved.zip(addresses).all { (a, b) -> a == b }) {
                     // Names already match — skip the write entirely.
                     return@Thread
@@ -4527,6 +4556,9 @@ class Repository(private val context: Context) {
                 )
                 notifyChanged()
             } catch (_: Exception) {
+            } finally {
+                contactRefreshRunning.set(false)
+                if (contactRefreshPending.compareAndSet(true, false)) refreshContactNames()
             }
         }.start()
     }
