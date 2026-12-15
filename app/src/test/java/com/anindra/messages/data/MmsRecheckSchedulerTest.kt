@@ -75,7 +75,7 @@ class MmsRecheckSchedulerTest {
         )
         assertTrue(
             "a no-data failure must give the attempt back rather than spend it",
-            downloaderSource.contains("attempt.count = (attempt.count - 1)")
+            downloaderSource.contains("budget.refund(key)")
         )
         assertTrue(
             "a no-data or transient failure must arm the deferred re-check",

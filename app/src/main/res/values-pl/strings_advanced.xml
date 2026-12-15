@@ -29,7 +29,12 @@
     <string name="keywords_empty">Brak zablokowanych słów kluczowych.</string>
     <string name="keywords_remove">Usuń słowo kluczowe</string>
     <string name="keywords_subtitle_none">Brak</string>
-    <string name="keywords_subtitle_count">%1$d zablokowanych</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d zablokowane</item>
+        <item quantity="few">%1$d zablokowane</item>
+        <item quantity="many">%1$d zablokowanych</item>
+        <item quantity="other">%1$d zablokowanych</item>
+    </plurals>
     <string name="diagnostics_title">Diagnostyka</string>
     <string name="diagnostics_subtitle">Diagnostyka urządzenia i aplikacji do rozwiązywania problemów</string>
     <string name="diagnostics_save">Zapisz</string>

@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">कोई निर्धारित संदेश नहीं</string>
     <string name="settings_scheduled_search">संपर्क से खोजें</string>
     <string name="settings_scheduled_reschedule">भेजने का समय बदलें</string>
+    <string name="settings_scheduled_edit_body">संदेश टेक्स्ट संपादित करें</string>
     <string name="settings_scheduled_no_match">इस नाम से कोई निर्धारित संदेश नहीं मिला</string>
     <string name="settings_scheduled_meta">प्राप्तकर्ता: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d निर्धारित</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d निर्धारित</item>
+            <item quantity="other">%1$d निर्धारित</item>
+        </plurals>
     <string name="settings_link_behaviour_title">लिंक व्यवहार</string>
     <string name="settings_link_behaviour_subtitle">छिपाएँ, हाइलाइट करें, चेतावनी</string>
     <string name="settings_link_needs_highlight">पहले “लिंक हाइलाइट करें” चालू करें</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">संदेश भेजने से संख्याओं को ब्लॉक करें</string>
     <string name="settings_blocked_numbers_title">ब्लॉक किए गए नंबर</string>
     <string name="settings_blocked_numbers_none">कोई नहीं</string>
-    <string name="settings_blocked_numbers_count">%1$d ब्लॉक</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d ब्लॉक</item>
+        <item quantity="other">%1$d ब्लॉक</item>
+    </plurals>
     <string name="blocked_numbers_title">ब्लॉक किए गए नंबर</string>
     <string name="blocked_numbers_empty">कोई ब्लॉक किया गया नंबर नहीं</string>
     <string name="blocked_numbers_empty_message">आपके द्वारा ब्लॉक किए गए नंबर आपको संदेश नहीं भेज सकते।</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">स्वतः हटाएं</string>
     <string name="settings_choose_retention">कूड़ा, ब्लॉक किए गए संदेश और ब्लॉक किए गए प्रेषक पर लागू:</string>
     <string name="settings_retention_subtitle">कूड़ा, ब्लॉक किए गए संदेश और ब्लॉक किए गए प्रेषक स्वतः हटा दिए जाते हैं</string>
-    <string name="settings_retention_days">%d दिन</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
     <string name="settings_retention_trash">हटाए गए संवाद</string>
     <string name="settings_retention_trash_desc">आपके द्वारा कूड़े में भेजे गए संवाद</string>
     <string name="settings_retention_keyword">ब्लॉक किए गए संदेश</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">आपके द्वारा ब्लॉक किए गए नंबरों से आए संवाद</string>
     <string name="settings_retention_after">कब हटाएं</string>
     <string name="settings_retention_turned_off">इस फ़ोल्डर के लिए स्वतः हटाना बंद है</string>
-    <string name="settings_retention_action_active">%d दिनों बाद स्वतः हटाएं</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">%1$d दिन बाद स्वतः हटाएं</item>
+        <item quantity="other">%1$d दिनों बाद स्वतः हटाएं</item>
+    </plurals>
     <string name="settings_retention_action_off">इस फ़ोल्डर के लिए स्वतः हटाना बंद है</string>
     <string name="settings_retention_keep_trash">हटाए गए संवाद इस अवधि तक रखें</string>
     <string name="settings_retention_keep_spam">ब्लॉक किए गए संदेश और प्रेषक इस अवधि तक रखें</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">PIN के बिना बैकअप करें?</string>
     <string name="settings_backup_unencrypted_warning">यह बैकअप एन्क्रिप्ट नहीं किया जाएगा। फ़ाइल मिलने वाला कोई भी व्यक्ति आपके सभी संदेश पढ़ सकता है। यदि फ़ाइल इस डिवाइस से बाहर जा सकती है या साझा की जा सकती है तो PIN का उपयोग करें।</string>
     <string name="settings_backup_unencrypted_confirm">फिर भी बैकअप करें</string>
+    <string name="settings_pin_error_too_short_6">PIN कम से कम 6 अंकों का होना चाहिए</string>
+    <string name="settings_periodic_backup_unencrypted_warning">आवधिक बैकअप एन्क्रिप्ट नहीं होते हैं। फ़ाइल पाने वाला कोई भी व्यक्ति आपके सभी संदेश पढ़ सकता है। केवल नवीनतम प्रतियाँ रखी जाती हैं।</string>
     <string name="settings_backup_saved_location_unencrypted">अनएन्क्रिप्टेड बैकअप %s में सहेजा गया</string>
     <string name="settings_import_title">संदेश आयात करें</string>
     <string name="settings_import_subtitle">बैकअप पुनर्स्थापित करें</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">भारतीय (साका)</string>
     <string name="calendar_coptic">कॉप्टिक</string>
     <string name="convo_your_prefix">"आप: "</string>
-    <string name="settings_restored_msg">%s संदेश बहाल हुए। मौजूदा संवाद रखे गए।</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d संदेश बहाल हुआ। मौजूदा संवाद रखे गए।</item>
+        <item quantity="other">%1$d संदेश बहाल हुए। मौजूदा संवाद रखे गए।</item>
+    </plurals>
     <string name="settings_sim_default">डिफ़ॉल्ट (सिस्टम)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">बैकअप विफल</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">सेटिंग खोजें</string>
     <string name="settings_search_none">कोई सेटिंग मेल नहीं खाती</string>
     <string name="settings_theme_dynamic">डायनामिक</string>
+    <string name="settings_theme_dynamic_amoled">डायनामिक AMOLED</string>
     <string name="settings_general_title">सामान्य सेटिंग्स</string>
 </resources>

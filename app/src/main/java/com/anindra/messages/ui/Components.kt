@@ -235,6 +235,9 @@ fun ConversationAvatar(
     }
 }
 
+/** First letter of a display name, the way Google Messages paints an avatar.
+ *  Grapheme-aware: combining marks, ZWJ/flag clusters and supplementary-plane
+ *  letters stay whole, and uppercasing uses the caller's locale. */
 /**
  * The key one slot of a group's composite avatar draws through: the member's
  * address, so the slot can show that person's own picture and colour.
@@ -252,7 +255,7 @@ internal fun groupSlotKey(
 
 /** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
-    name?.firstOrNull { it.isLetter() }?.uppercase()
+    BidiText.initials(name)?.takeIf { it.any(Char::isLetter) }
 
 /**
  * The initial's text size for a circle of [size].
@@ -385,7 +388,7 @@ fun PersonAvatar(
  * keeps it on the profile row of the contacts provider, which is a different
  * cursor from a phone-number lookup.
  */
-private fun resolveOwnerPhotoUri(context: Context): String? = try {
+internal fun resolveOwnerPhotoUri(context: Context): String? = try {
     context.contentResolver.query(
         android.provider.ContactsContract.Profile.CONTENT_URI,
         arrayOf(android.provider.ContactsContract.CommonDataKinds.Photo.PHOTO_URI),
@@ -411,10 +414,19 @@ fun OwnerAvatar(
     tint: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val context = LocalContext.current
-    val photo by produceState<String?>(initialValue = null) {
+    val store = remember { com.anindra.messages.data.OwnerAvatarStore.forContext(context) }
+    val revision = store.revision
+    val devicePhoto by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { resolveOwnerPhotoUri(context) }
     }
-    val uri = photo
+    // The picked photo wins over the device profile; both fall back to the
+    // silhouette, through the one precedence the store owns.
+    val uri = remember(revision, devicePhoto) {
+        com.anindra.messages.data.OwnerAvatarStore.resolve(
+            custom = store.custom(),
+            deviceProfile = devicePhoto,
+        )
+    }
     if (uri != null) {
         coil3.compose.AsyncImage(
             model = uri,

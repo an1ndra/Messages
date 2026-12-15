@@ -3,7 +3,12 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">Otwórz rozmowę</string>
     <string name="access_conversation_options">Opcje rozmowy</string>
-    <string name="access_unread">%1$d nieprzeczytanych</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d nieprzeczytana</item>
+        <item quantity="few">%1$d nieprzeczytane</item>
+        <item quantity="many">%1$d nieprzeczytanych</item>
+        <item quantity="other">%1$d nieprzeczytanych</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">Tryb ułatwień dostępu</string>
     <string name="settings_accessibility_subtitle">Większy tekst, większy kontrast i ograniczone animacje</string>

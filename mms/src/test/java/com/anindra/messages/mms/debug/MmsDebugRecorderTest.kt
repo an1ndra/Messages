@@ -92,7 +92,7 @@ class MmsDebugRecorderTest {
 
         val events = recorder.snapshot()
         assertEquals(2, events.size)
-        assertEquals("[download]requested row=42 location=http://mmsc.test/mms?x=1 attempt=2", events[0].toString())
+        assertEquals("[download]requested row=42 location=http://mmsc.test/*** attempt=2", events[0].toString())
         assertEquals("[download]completed row=42 resultCode=1 httpStatus=404", events[1].toString())
     }
 
@@ -148,7 +148,7 @@ class MmsDebugRecorderTest {
         )
 
         assertEquals(
-            "[send]pdu size=1234 from=insert-address-token to=+15551230000/TYPE=PLMN " +
+            "[send]pdu size=1234 from=insert-address-token to=+***0000/TYPE=PLMN " +
                 "msgSize=900 " +
                 "parts=smil.xml/application/smil/cid=smil.xml/cl=-/100B;" +
                 "image/image/jpeg/cid=image/cl=-/800B " +

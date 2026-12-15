@@ -7,5 +7,10 @@
     <string name="widget_locked_body">Нажмите, чтобы разблокировать</string>
     <string name="widget_list_description">Недавние беседы</string>
     <string name="widget_unread_description">Непрочитанные сообщения</string>
-    <string name="widget_unread_content_description">%1$d непрочитанных</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d непрочитанное</item>
+        <item quantity="few">%1$d непрочитанных</item>
+        <item quantity="many">%1$d непрочитанных</item>
+        <item quantity="other">%1$d непрочитанных</item>
+    </plurals>
 </resources>

@@ -291,6 +291,22 @@ class MmsSupportTest {
         assertEquals("hi", content.body)
     }
 
+    /** A text part is stored as the network declared it, so the picture caption
+     *  can be a Latin-1 read of UTF-8 and is read again here (#652). */
+    @Test
+    fun readsAMangledCaptionAgain() {
+        val caption = "Wordle 2,002 4/6*\n\n⬛⬛🟨⬛⬛"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
     @Test
     fun readsAVoiceNotePartInsteadOfCallingItUnsupported() {
         val content = MmsSupport.content(listOf(
@@ -326,9 +342,10 @@ class MmsSupportTest {
         ))
         assertEquals("image", content.mediaType)
         assertEquals(4L, content.mediaId)
-        // The audio part is still present, but only one attachment is shown, so
-        // it is reported rather than silently dropped.
-        assertEquals(1, content.omittedParts)
+        // The audio part is now a row of its own (voice notes must not be
+        // dropped on import), so nothing is omitted any more.
+        assertEquals(0, content.omittedParts)
+        assertEquals(listOf(3L), content.audioIds)
     }
 
     @Test
@@ -542,5 +559,33 @@ class MmsSupportTest {
         assertEquals("contact", MmsSupport.mediaKind("text/x-vCard; charset=utf-8"))
         assertTrue(MmsSupport.isVCard("text/x-vcard"))
         assertFalse(MmsSupport.isVCard("text/plain"))
+    }
+
+    @Test
+    fun theImportSummaryCountsInsteadOfNamingTheMessages() {
+        // The line used to interpolate the list itself, so every report where an
+        // import brought new messages carried sender numbers and message text.
+        // #613's reporter pasted one, and #525's report shows another.
+        val line = MmsSupport.importSummary(offered = 2, imported = 2, complete = 31)
+        assertEquals("MMS import done: 2 offered, 2 imported, 31 complete", line)
+        assertFalse(line.contains("InboundMms"))
+        assertFalse("no address may appear", line.contains("+1"))
+    }
+
+    @Test
+    fun theImportLineGoesThroughThatSummary() {
+        val repo = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .map { java.io.File(it, "app/src/main/java/com/anindra/messages/data/Repository.kt") }
+            .firstOrNull { it.isFile }
+            ?.readText()
+            ?: error("Repository.kt not found")
+        assertTrue(
+            "the import summary is not used, so the line can drift back to printing the list",
+            repo.contains("MmsSupport.importSummary(offered, imported.size, linked)")
+        )
+        assertFalse(
+            "an unbraced interpolation of the list prints it whole",
+            Regex("[$]imported[.]").containsMatchIn(repo)
+        )
     }
 }

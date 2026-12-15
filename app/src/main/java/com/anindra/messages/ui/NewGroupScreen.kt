@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ fun NewGroupScreen(
     initialChosen: List<String> = emptyList()
 ) {
     BackHandler(onBack = onBack)
-    val contacts by vm.contacts.collectAsState()
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     // Back from the naming step returns here with the picks still made.
     var chosen by remember(initialChosen) { mutableStateOf(initialChosen) }
@@ -287,26 +288,10 @@ fun NewGroupScreen(
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
                                     else MaterialTheme.colorScheme.startChatListRow,
-                                    shape = when {
-                                        picked -> CircleShape
-                                        filtered.size == 1 -> RoundedCornerShape(14.dp)
-                                        // Google Messages rounds the group's outer
-                                        // corners only: the first card's top, the
-                                        // last card's bottom, and 2dp elsewhere.
-                                        index == 0 -> RoundedCornerShape(
-                                            topStart = 14.dp,
-                                            topEnd = 14.dp,
-                                            bottomStart = 2.dp,
-                                            bottomEnd = 2.dp
-                                        )
-                                        index == filtered.lastIndex -> RoundedCornerShape(
-                                            topStart = 2.dp,
-                                            topEnd = 2.dp,
-                                            bottomStart = 14.dp,
-                                            bottomEnd = 14.dp
-                                        )
-                                        else -> RoundedCornerShape(2.dp)
-                                    }
+                                    // One decision, shared with the new-chat
+                                    // list so the two pickers cannot drift.
+                                    shape = if (picked) CircleShape
+                                    else startChatRowShape(index, filtered.size)
                                 )
                                 .clickable {
                                     if (picked) {

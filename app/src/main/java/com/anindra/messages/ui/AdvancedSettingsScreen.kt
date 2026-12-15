@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.ClipData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
@@ -81,7 +83,7 @@ onOpenAccessibility: () -> Unit = {},
     BackHandler(enabled = !searching, onBack = onBack)
 
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
     var hideLinks by remember(revision) { mutableStateOf(vm.settings.hideLinks) }
     var highlightLinks by remember(revision) { mutableStateOf(vm.settings.highlightLinks) }
     var linkWarning by remember(revision) { mutableStateOf(vm.settings.linkOpenWarningEnabled) }
@@ -98,7 +100,7 @@ onOpenAccessibility: () -> Unit = {},
     var fontDialog by remember { mutableStateOf(false) }
     var keywordsDialog by remember { mutableStateOf(false) }
     var diagReport by remember { mutableStateOf<String?>(null) }
-    val scheduledForSearch by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val scheduledForSearch by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
 
     val searchResults = remember(query, revision, scheduledForSearch.size, vm.a11y.enabled,
         vm.settings.delayedSendingEnabled) {
@@ -357,7 +359,7 @@ onOpenAccessibility: () -> Unit = {},
                                 }
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.settings_retention_days, days))
+                            Text(pluralStringResource(R.plurals.settings_retention_days, days, days))
                         }
                     }
                 }
@@ -421,9 +423,8 @@ onOpenAccessibility: () -> Unit = {},
         DiagnosticsDialog(
             report = report,
             onCopy = {
-                val cm = context.getSystemService(ClipboardManager::class.java)
-                cm?.setPrimaryClip(
-                    ClipData.newPlainText(context.getString(R.string.diagnostics_clip_label), report)
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.diagnostics_clip_label), report
                 )
             },
             onDismiss = { diagReport = null }
@@ -451,7 +452,7 @@ fun transferLogSubtitle(vm: AppViewModel): String {
 @Composable
 private fun blockedKeywordsSubtitle(keywords: Set<String>): String =
     if (keywords.isEmpty()) stringResource(R.string.keywords_subtitle_none)
-    else stringResource(R.string.keywords_subtitle_count, keywords.size)
+    else pluralStringResource(R.plurals.keywords_subtitle_count, keywords.size, keywords.size)
 
 @Composable
 fun PermanentDeleteConfirmDialog(

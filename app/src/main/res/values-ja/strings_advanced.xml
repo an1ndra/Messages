@@ -29,7 +29,10 @@
     <string name="keywords_empty">ブロックしたキーワードはまだありません。</string>
     <string name="keywords_remove">キーワードを削除</string>
     <string name="keywords_subtitle_none">なし</string>
-    <string name="keywords_subtitle_count">%1$d 件ブロック</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d 件ブロック</item>
+        <item quantity="other">%1$d 件ブロック</item>
+    </plurals>
     <string name="diagnostics_title">診断</string>
     <string name="diagnostics_subtitle">トラブルシューティングのための端末とアプリの診断情報</string>
     <string name="diagnostics_save">保存</string>

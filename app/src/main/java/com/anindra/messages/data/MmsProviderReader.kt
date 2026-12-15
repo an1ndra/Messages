@@ -27,11 +27,8 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
 
     fun read(skip: Set<Long>, consume: (Message) -> Unit) {
         val threads = threadParticipants()
-        resolver.query(
-            Telephony.Mms.CONTENT_URI,
-            arrayOf("_id", "thread_id", "date", "msg_box", "m_type", "read", "sub_id"),
-            MmsSupport.PROVIDER_SELECTION, null, "date ASC, _id ASC"
-        )?.use { cursor ->
+        messageCursor()?.use { cursor ->
+            val subjectIndex = cursor.getColumnIndex("subject")
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 if (id <= 0 || id in skip) continue
@@ -46,7 +43,11 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
                         android.util.Log.i("RepoSync", "MMS skipped: group or unverified phone participants")
                         continue
                     }
-                    val content = MmsSupport.content(parts(id))
+                    // The subject is some handsets' whole message: no text part
+                    // at all, just these words. content() uses it only when
+                    // the parts carry no text of their own.
+                    val subject = if (subjectIndex >= 0) cursor.getString(subjectIndex).orEmpty() else ""
+                    val content = MmsSupport.content(parts(id), subject)
                     if (content.mediaRows().isEmpty() && content.body.isBlank()) continue
                     Message(
                         id, address, timestamp, box == 2, cursor.getInt(5) != 0,
@@ -64,6 +65,26 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
                 consume(message)
             }
         }
+    }
+
+    /**
+     * The MMS rows, with the subject when the provider carries that column.
+     *
+     * A provider without `subject` rejects the whole projection (the query
+     * throws rather than returning a cursor without the column), so the plain
+     * projection is the fallback — losing the subject is losing one handset's
+     * message text, losing the query is losing every MMS on the provider.
+     */
+    private fun messageCursor(): android.database.Cursor? {
+        val withSubject = arrayOf("_id", "thread_id", "date", "msg_box", "m_type", "read", "sub_id", "subject")
+        val plain = Array(withSubject.size - 1) { withSubject[it] }
+        fun query(columns: Array<String>) = runCatching {
+            resolver.query(
+                Telephony.Mms.CONTENT_URI, columns,
+                MmsSupport.PROVIDER_SELECTION, null, "date ASC, _id ASC"
+            )
+        }.getOrNull()
+        return query(withSubject) ?: query(plain)
     }
 
     /**
@@ -175,9 +196,11 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
                 val partId = it.getLong(0)
                 val mid = it.getLong(1)
                 val mime = it.getString(2).orEmpty()
-                if (partId > 0 && mid > 0 &&
-                    (MmsSupport.isImage(mime) || MmsSupport.isVideo(mime))
-                ) {
+                // Every kind that becomes a row counts here — audio and contact
+                // cards included. Counting only pictures and clips called a
+                // voice MMS complete with no voice row stored, so the import
+                // skipped it for good.
+                if (partId > 0 && mid > 0 && MmsSupport.isMediaPart(mime)) {
                     out.getOrPut(mid) { mutableListOf() }.add(partId)
                 }
             }
@@ -231,20 +254,29 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
      *  yet; the default SMS app has to fetch it before it can be imported.     *  The Content-Location (ct_l) is where the platform expects it to be
      *  fetched from — a row without one cannot be requested at all. */
     fun pendingDownloads(): List<MmsSupport.PendingDownload> {
-        val columns = arrayOf(
-            Telephony.Mms._ID, Telephony.Mms.CONTENT_LOCATION, MmsSupport.PROVIDER_SUBSCRIPTION_ID,
+        // Widest projection first, shedding one optional column at a time: a
+        // provider without `m_size` (or without `sub_id`, on single-SIM
+        // images) fails the whole query rather than returning a null column,
+        // so each absence falls back on its own instead of losing the rest.
+        val sized = arrayOf(
+            Telephony.Mms._ID, Telephony.Mms.CONTENT_LOCATION,
+            MmsSupport.PROVIDER_SUBSCRIPTION_ID, "m_size",
         )
-        val rows = runCatching { queryPending(columns, withSubscription = true) }
+        return runCatching { queryPending(sized, withSubscription = true, withSize = true) }
             .getOrElse {
-                // A single-SIM provider has no sub_id column at all, and naming
-                // it fails the whole query rather than returning a null column.
-                android.util.Log.w("MmsDownload", "provider has no sub_id; pending rows carry no line")
-                queryPending(columns.take(2).toTypedArray(), withSubscription = false)
+                runCatching { queryPending(sized.take(3).toTypedArray(), withSubscription = true, withSize = false) }
+                    .getOrElse {
+                        android.util.Log.w("MmsDownload", "provider has no sub_id; pending rows carry no line")
+                        queryPending(sized.take(2).toTypedArray(), withSubscription = false, withSize = false)
+                    }
             }
-        return rows
     }
 
-    private fun queryPending(columns: Array<String>, withSubscription: Boolean): List<MmsSupport.PendingDownload> {
+    private fun queryPending(
+        columns: Array<String>,
+        withSubscription: Boolean,
+        withSize: Boolean,
+    ): List<MmsSupport.PendingDownload> {
         val result = mutableListOf<MmsSupport.PendingDownload>()
         resolver.query(
             Telephony.Mms.CONTENT_URI,
@@ -256,7 +288,9 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
                 if (id <= 0) continue
                 result.add(
                     MmsSupport.PendingDownload(
-                        id, cursor.getString(1), if (withSubscription) cursor.getInt(2) else -1,
+                        id, cursor.getString(1),
+                        if (withSubscription) cursor.getInt(2) else -1,
+                        if (withSize) cursor.getLong(3) else -1L,
                     )
                 )
             }

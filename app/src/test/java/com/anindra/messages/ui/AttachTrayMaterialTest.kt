@@ -8,7 +8,8 @@ import java.io.File
 /**
  * The tray is built from Material 3 roles rather than picked colours: the page
  * colour behind it, surfaceContainerHighest cards, onSurfaceVariant labels and
- * one accent per tile from the scheme's primary/tertiary/secondary.
+ * one accent per tile from the scheme's two chromatic accents, primary and
+ * tertiary — never the muted secondary.
  */
 class AttachTrayMaterialTest {
 
@@ -35,7 +36,10 @@ class AttachTrayMaterialTest {
         assertTrue("color = colors.onSurfaceVariant" in source)
         assertTrue("colors.primary" in source)
         assertTrue("colors.tertiary" in source)
-        assertTrue("colors.secondary" in source)
+        assertFalse(
+            "secondary is the muted role: a tile tinted with it looks uncoloured",
+            "colors.secondary" in source
+        )
     }
 
     @Test

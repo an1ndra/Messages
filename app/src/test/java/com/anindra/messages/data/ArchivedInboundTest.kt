@@ -70,7 +70,7 @@ class ArchivedInboundTest {
         val mms = body("private fun importProviderMmsOnce()", "fun importDownloadedMms()")
         assertTrue(
             "an arriving MMS is a new message as well",
-            mms.contains("if (!message.isMe) unarchiveForInbound(cid)")
+            mms.contains("unarchiveForInbound(cid)") && mms.contains("Decision.DELIVER") // delivered MMS only; blocked mail must not unarchive
         )
     }
 

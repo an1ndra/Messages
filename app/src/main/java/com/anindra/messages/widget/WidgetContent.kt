@@ -57,7 +57,7 @@ internal suspend fun loadWidgetSnapshot(context: Context): WidgetSnapshot =
         )
         val now = System.currentTimeMillis()
         fun row(convo: Conversation) =
-            convo.toWidgetConversation(context, now, settings.hideLinks)
+            convo.toWidgetConversation(context, now, settings.hideLinks, settings.draftsEnabled)
         WidgetSnapshot(
             locked = false,
             list = WidgetData.listRows(inbox, WidgetData.MAX_LIST_ROWS).map(::row),
@@ -69,7 +69,8 @@ internal suspend fun loadWidgetSnapshot(context: Context): WidgetSnapshot =
 private fun Conversation.toWidgetConversation(
     context: Context,
     now: Long,
-    hideLinks: Boolean
+    hideLinks: Boolean,
+    draftsShown: Boolean
 ): WidgetConversation {
     val key = WidgetData.avatarKey(groupTitle, address)
     return WidgetConversation(
@@ -82,7 +83,8 @@ private fun Conversation.toWidgetConversation(
             scheduled = null,
             draftPrefix = context.getString(R.string.chat_draft_prefix),
             scheduledPrefix = context.getString(R.string.chat_scheduled_prefix),
-            yourPrefix = context.getString(R.string.convo_your_prefix)
+            yourPrefix = context.getString(R.string.convo_your_prefix),
+            draftsShown = draftsShown
         ),
         time = formatListTime(timestamp, now, context),
         unreadCount = unreadCount,

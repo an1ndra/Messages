@@ -85,7 +85,7 @@ class DiagnosticsReportTest {
         )
     )
 
-    private fun report() = DiagnosticsReport.format(
+    private fun report(mms: MmsDetails = MmsDetails()) = DiagnosticsReport.format(
         DiagnosticsData(
             device = device,
             app = app,
@@ -99,7 +99,8 @@ class DiagnosticsReportTest {
             phoneCount = 2,
             sims = sims,
             display = display,
-            timestamp = 0L
+            timestamp = 0L,
+            mms = mms
         )
     )
 
@@ -235,6 +236,30 @@ class DiagnosticsReportTest {
         val lines = details.providerLines()
         assertEquals("Provider MMS: newest multi-part #12345, 3 part(s)", lines.first())
         assertEquals(listOf("  seq=0 image/jpeg", "  seq=1 image/png", "  seq=2 image/webp"), lines.drop(1))
+    }
+
+    @Test
+    fun theReportSaysWhatIsHappeningToAnAnnouncedMms() {
+        // #613: the trace says what each transfer reported; this says what it
+        // means for the person reading their own report.
+        val text = report(
+            MmsDetails(
+                downloads = listOf(
+                    "Message #3: could not be fetched. The carrier's server timed out " +
+                        "(HTTP 504), on attempt 3 of 3, 12 minute(s) ago. The app has " +
+                        "stopped trying; tap the \"Couldn't download message\" " +
+                        "notification to try again."
+                )
+            )
+        )
+        assertTrue(text.contains("--- MMS downloads ---"))
+        assertTrue(text.contains("Message #3: could not be fetched."))
+        assertTrue(text.contains("stopped trying"))
+    }
+
+    @Test
+    fun withNothingPendingTheReportSaysSoRatherThanLeavingItBlank() {
+        assertTrue(report().contains("Nothing is waiting to be downloaded."))
     }
 
     @Test

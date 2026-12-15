@@ -50,8 +50,20 @@ internal object MessageImageFetcher : Fetcher.Factory<CoilUri> {
                 options.context.contentResolver.getType(uri)?.startsWith("image/") == true ->
                 MmsPartFetcher(uri, options)
             isContactPhoto(uri.toString()) -> ContactPhotoFetcher(uri, options)
+            // No-network pin-out: this app has no INTERNET permission and no
+            // network fetcher may be on the loader's classpath (see the
+            // Lane 1 integrator note on excluding coil-network-okhttp). A
+            // remote model must fail here rather than fall through to any
+            // default fetcher a future dependency might register.
+            uri.scheme.equals("http", ignoreCase = true) ||
+                uri.scheme.equals("https", ignoreCase = true) -> NetworkBlockedFetcher
             else -> null
         }
+    }
+
+    /** Refuses remote models outright; never opens a socket. */
+    private object NetworkBlockedFetcher : Fetcher {
+        override suspend fun fetch(): FetchResult? = null
     }
 
     /** `content://mms/part/<id>` — immutable once the part exists. */

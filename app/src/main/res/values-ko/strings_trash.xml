@@ -12,7 +12,10 @@
     <string name="trash_messages_empty_message">삭제한 메시지는 직접 삭제할 때까지 여기에 보관됩니다</string>
     <string name="trash_empty_is_empty">휴지통이 비어 있습니다</string>
     <string name="trash_empty_message">삭제된 대화는 30일 후 영구적으로 제거됩니다</string>
-    <string name="trash_empty_confirm">휴지통에서 %d개의 대화를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">휴지통에서 %1$d개의 대화를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</item>
+        <item quantity="other">휴지통에서 %1$d개의 대화를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">%s를 영구적으로 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</string>
     <string name="trash_deleted_on">%s에 삭제됨</string>
     <string name="trash_reason_blocked">키워드</string>
