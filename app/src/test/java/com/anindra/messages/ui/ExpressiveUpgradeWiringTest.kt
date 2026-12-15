@@ -49,7 +49,7 @@ class ExpressiveUpgradeWiringTest {
     fun theCatalogPinsTheStableComposeBom() {
         assertTrue(
             "the Compose BOM is not the Material 3 1.5.0 release",
-            Regex("""composeBom\s*=\s*"2026\.11\.01"""").containsMatchIn(catalog)
+            Regex("""composeBom\s*=\s*"2026\.12\.00"""").containsMatchIn(catalog)
         )
     }
 
