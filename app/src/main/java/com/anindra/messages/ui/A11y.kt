@@ -6,9 +6,14 @@ import androidx.compose.ui.unit.dp
 /** Pure accessibility helpers, kept out of composables so they stay unit-testable. */
 object A11y {
     const val MIN_TOUCH_DP = 48
+    const val LARGE_TOUCH_DP = 56
 
     /** Interactive controls must expose at least a 48dp touch target. */
     fun touchTarget(current: Dp): Dp = maxOf(current, MIN_TOUCH_DP.dp)
+
+    /** With large touch targets on, the floor rises to [LARGE_TOUCH_DP]. */
+    fun touchTarget(current: Dp, largeTargets: Boolean): Dp =
+        if (largeTargets) maxOf(current, LARGE_TOUCH_DP.dp) else touchTarget(current)
 
     /** Joins the non-blank parts of a screen-reader description with a period. */
     fun describe(vararg parts: String?): String =

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App-module lint config. Keep minimal: severity/abortOnError policy is owned
+     by the Gradle lint block (Lane 11), so this file must not raise any issue
+     to error severity on its own. -->
+<lint>
+    <issue id="OldTargetApi" severity="warning" />
+</lint>

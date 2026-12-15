@@ -1,5 +1,6 @@
 package com.anindra.messages.ui
 
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -61,6 +62,38 @@ fun verifyForAppLockChange(
     context: android.content.Context,
     onVerdict: (AppLockVerdict) -> Unit
 ) {
+    promptForProof(
+        context,
+        title = R.string.lock_change_app_lock_title,
+        subtitle = R.string.lock_change_app_lock_subtitle,
+        onVerdict = onVerdict
+    )
+}
+
+/**
+ * The same proof for opening the app itself. The unlock gate in MainActivity
+ * previously trusted a bare success callback (it read `result.cryptoObject`
+ * and granted the session anyway); routing it through here makes a missing
+ * or unproven cipher fail closed instead.
+ */
+fun verifyForAppUnlock(
+    context: android.content.Context,
+    onVerdict: (AppLockVerdict) -> Unit
+) {
+    promptForProof(
+        context,
+        title = R.string.lock_unlock_title,
+        subtitle = R.string.lock_title,
+        onVerdict = onVerdict
+    )
+}
+
+private fun promptForProof(
+    context: android.content.Context,
+    title: Int,
+    subtitle: Int,
+    onVerdict: (AppLockVerdict) -> Unit
+) {
     val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val activity = context as? FragmentActivity
@@ -79,16 +112,28 @@ fun verifyForAppLockChange(
 
     val executor: Executor = ContextCompat.getMainExecutor(activity)
     val authCipher = MessageLockCrypto.newAuthCipher()
+    if (authCipher == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // Fail closed: on R+ a CryptoObject is available, so a prompt result
+        // with no proven cipher is not proof. Refuse rather than show a
+        // prompt whose success would have to be taken on faith.
+        onVerdict(AppLockVerdict.Rejected)
+        return
+    }
     val prompt = BiometricPrompt(
         activity,
         executor,
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                // A null cipher is the device-credential path on API 29, where
-                // crypto-bound auth is not available; it stays accepted so a
-                // PIN-only user is not locked out of the setting.
-                val proofOk = result.cryptoObject?.cipher?.let { MessageLockCrypto.proveAuth(it) }
-                    ?: true
+                // Fail closed when a cipher was requested: a hooked callback
+                // that reports success without the CryptoObject is rejected,
+                // not accepted. The only accepted cipher-less path is the
+                // pre-R device-credential prompt above, where crypto-bound
+                // auth is not available (authCipher == null there).
+                val proofOk = if (authCipher != null) {
+                    result.cryptoObject?.cipher?.let { MessageLockCrypto.proveAuth(it) } ?: false
+                } else {
+                    true
+                }
                 onVerdict(appLockVerdict(hasActivity = true, canAuthenticate = true, proofOk = proofOk))
             }
 
@@ -104,8 +149,8 @@ fun verifyForAppLockChange(
         }
     )
     val info = BiometricPrompt.PromptInfo.Builder()
-        .setTitle(activity.getString(R.string.lock_change_app_lock_title))
-        .setSubtitle(activity.getString(R.string.lock_change_app_lock_subtitle))
+        .setTitle(activity.getString(title))
+        .setSubtitle(activity.getString(subtitle))
         .setAllowedAuthenticators(authenticators)
         .build()
     if (authCipher != null) {

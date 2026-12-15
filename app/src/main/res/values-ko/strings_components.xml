@@ -72,8 +72,14 @@
     <string name="action_contact">연락처</string>
     <string name="action_info">정보</string>
     <string name="common_add">추가</string>
-    <string name="contact_people_selected">%1$d명 선택됨</string>
-    <string name="contact_people_count">%1$d명</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d명 선택됨</item>
+        <item quantity="other">%1$d명 선택됨</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d명</item>
+        <item quantity="other">%1$d명</item>
+    </plurals>
     <string name="contact_selected">선택됨</string>
     <string name="contact_remove_people">그룹에서 제거</string>
     <string name="contact_group_photo">그룹 사진</string>

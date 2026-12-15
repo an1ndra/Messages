@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">Unterhaltung öffnen</string>
     <string name="access_conversation_options">Unterhaltungsoptionen</string>
-    <string name="access_unread">%1$d ungelesen</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d ungelesen</item>
+        <item quantity="other">%1$d ungelesen</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">Barrierefreiheitsmodus</string>
     <string name="settings_accessibility_subtitle">Größere Schrift, hoher Kontrast und reduzierte Bewegung</string>

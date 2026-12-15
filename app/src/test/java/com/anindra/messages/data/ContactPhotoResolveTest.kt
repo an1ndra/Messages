@@ -56,12 +56,13 @@ class ContactPhotoResolveTest {
             "indexEntries must only be assigned when the provider actually " +
                 "answered; a SecurityException before READ_CONTACTS was granted " +
                 "otherwise pinned an empty index for the whole process",
-            Regex("""if \(!failed\) \{[^}]*indexEntries = out""").containsMatchIn(index)
+            // Block form after dedupe+bucket caching joined this function.
+            Regex("""if \(!failed\) \{[\s\S]{0,240}?indexEntries = deduped""").containsMatchIn(index)
         )
         assertTrue(
             "a build that started before invalidateIndex() must not resurrect " +
                 "the dropped index (#640)",
-            Regex("""if \(indexGeneration == gen\) indexEntries = out""").containsMatchIn(index)
+            Regex("""if \(indexGeneration == gen\) \{[^}]*indexEntries = deduped""").containsMatchIn(index)
         )
     }
 }

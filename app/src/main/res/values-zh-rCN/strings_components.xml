@@ -72,8 +72,14 @@
     <string name="action_contact">联系人</string>
     <string name="action_info">信息</string>
     <string name="common_add">添加</string>
-    <string name="contact_people_selected">已选择 %1$d 个</string>
-    <string name="contact_people_count">%1$d 人</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">已选择 %1$d 个</item>
+        <item quantity="other">已选择 %1$d 个</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d 人</item>
+        <item quantity="other">%1$d 人</item>
+    </plurals>
     <string name="contact_selected">已选择</string>
     <string name="contact_remove_people">从群组中移除</string>
     <string name="contact_group_photo">群组照片</string>
