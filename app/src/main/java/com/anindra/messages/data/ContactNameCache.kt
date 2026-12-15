@@ -16,21 +16,36 @@ class ContactNameCache(
     private data class Entry(val name: String?, val at: Long)
 
     private val entries = HashMap<String, Entry>()
+    private val lock = Any()
+
+    // Bumped by invalidate() so a resolve that started before the drop cannot
+    // resurrect the entry it was replacing.
+    private var generation = 0
 
     /** The cached name for [address], or a fresh [resolve] when absent/expired. */
-    @Synchronized
     fun getOrResolve(address: String, resolve: (String) -> String?): String? {
-        val now = clock()
-        entries[address]?.let { if (now - it.at < ttlMs) return it.name }
+        val gen: Int
+        synchronized(lock) {
+            val now = clock()
+            entries[address]?.let { if (now - it.at < ttlMs) return it.name }
+            gen = generation
+        }
+        // resolve() queries the Contacts provider, so it runs unlocked: holding
+        // the monitor across it let a background batch starve the main thread
+        // into an ANR (#640).
         val name = resolve(address)
-        entries[address] = Entry(name, now)
+        synchronized(lock) {
+            if (generation == gen) entries[address] = Entry(name, clock())
+        }
         return name
     }
 
     /** Forgets every entry, so the next lookup re-reads the provider. */
-    @Synchronized
     fun invalidate() {
-        entries.clear()
+        synchronized(lock) {
+            generation++
+            entries.clear()
+        }
     }
 
     companion object {
