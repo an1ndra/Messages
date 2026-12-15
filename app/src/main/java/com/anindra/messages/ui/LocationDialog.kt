@@ -17,7 +17,8 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -137,6 +138,7 @@ internal fun LocationDialogContent(
 }
 
 /** The coordinates, how good they are, and the one control that asks again. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LocationStatusCard(state: LocationFixState, onReload: () -> Unit) {
     Surface(
@@ -177,9 +179,8 @@ internal fun LocationStatusCard(state: LocationFixState, onReload: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
+                            LoadingIndicator(
+                                modifier = Modifier.size(24.dp)
                             )
                             Column {
                                 Text(

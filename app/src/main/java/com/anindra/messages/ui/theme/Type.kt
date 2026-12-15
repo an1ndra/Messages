@@ -68,6 +68,20 @@ internal fun steppedBoldWeight(weight: FontWeight?): FontWeight {
     }
 }
 
+/**
+ * One step heavier for an emphasized role: Normal roles go to Medium and
+ * Medium roles to Bold, mirroring the M3 emphasized type scale. Roles
+ * already heavier are left alone, so emphasis never lightens a style.
+ */
+internal fun emphasizedWeight(weight: FontWeight?): FontWeight {
+    val w = (weight ?: FontWeight.Normal).weight
+    return when {
+        w <= FontWeight.Normal.weight -> FontWeight.Medium
+        w <= FontWeight.Medium.weight -> FontWeight.Bold
+        else -> weight ?: FontWeight.Bold
+    }
+}
+
 fun messagesTypography(
     family: FontFamily = FontFamily.Default,
     base: Typography = Typography(),
@@ -78,6 +92,13 @@ fun messagesTypography(
             fontFamily = family,
             fontWeight = if (bold) steppedBoldWeight(s.fontWeight) else s.fontWeight
         )
+    fun emphasized(s: TextStyle): TextStyle {
+        val bumped = emphasizedWeight(s.fontWeight)
+        return s.copy(
+            fontFamily = family,
+            fontWeight = if (bold) steppedBoldWeight(bumped) else bumped
+        )
+    }
     return base.copy(
         displayLarge = style(base.displayLarge),
         displayMedium = style(base.displayMedium),
@@ -93,6 +114,21 @@ fun messagesTypography(
         bodySmall = style(base.bodySmall),
         labelLarge = style(base.labelLarge),
         labelMedium = style(base.labelMedium),
-        labelSmall = style(base.labelSmall)
+        labelSmall = style(base.labelSmall),
+        displayLargeEmphasized = emphasized(base.displayLarge),
+        displayMediumEmphasized = emphasized(base.displayMedium),
+        displaySmallEmphasized = emphasized(base.displaySmall),
+        headlineLargeEmphasized = emphasized(base.headlineLarge),
+        headlineMediumEmphasized = emphasized(base.headlineMedium),
+        headlineSmallEmphasized = emphasized(base.headlineSmall),
+        titleLargeEmphasized = emphasized(base.titleLarge),
+        titleMediumEmphasized = emphasized(base.titleMedium),
+        titleSmallEmphasized = emphasized(base.titleSmall),
+        bodyLargeEmphasized = emphasized(base.bodyLarge),
+        bodyMediumEmphasized = emphasized(base.bodyMedium),
+        bodySmallEmphasized = emphasized(base.bodySmall),
+        labelLargeEmphasized = emphasized(base.labelLarge),
+        labelMediumEmphasized = emphasized(base.labelMedium),
+        labelSmallEmphasized = emphasized(base.labelSmall)
     )
 }

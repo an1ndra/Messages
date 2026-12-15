@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -39,6 +40,7 @@ import com.anindra.messages.ui.InboxCategoryChips
 import com.anindra.messages.ui.SearchScopeChips
 import com.anindra.messages.ui.SheetActionRow
 import com.anindra.messages.ui.StarredHitRow
+import com.anindra.messages.ui.EmptyStateHero
 import com.anindra.messages.ui.StartChatFab
 import com.anindra.messages.ui.SwipeActionDialog
 import com.anindra.messages.ui.SwipeActionPreview
@@ -225,6 +227,14 @@ private fun ExpressiveTabsPreview() {
             onSelect = {}
         )
     }
+}
+
+
+@PreviewLightDark
+@Preview(name = "Empty-state hero", showBackground = true, widthDp = 380)
+@Composable
+private fun EmptyStateHeroPreview() {
+    Stage { EmptyStateHero(Icons.Filled.Star) }
 }
 
 
