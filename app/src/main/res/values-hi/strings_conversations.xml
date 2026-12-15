@@ -7,28 +7,47 @@
     <string name="conversations_press_back_exit">बाहर निकलने के लिए फिर से बैक दबाएं</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">नाम या फ़ोन नंबर डालें</string>
+    <string name="new_group_mms_title">नया MMS समूह</string>
+    <string name="new_group_anyone_else">कोई और?</string>
+    <string name="new_group_title">नई समूह बातचीत</string>
     <string name="new_chat_title">नया संवाद</string>
-    <string name="new_chat_hint">नाम या फ़ोन नंबर दर्ज करें</string>
+    <string name="group_name_title">समूह का नाम जोड़ें</string>
+    <string name="group_name_field">समूह का नाम (वैकल्पिक)</string>
+    <string name="group_name_visibility">यह समूह नाम केवल आप देख सकते हैं</string>
+    <string name="group_name_clear">टेक्स्ट मिटाएं</string>
+    <string name="group_name_remaining">%1$s वर्ण बाकी हैं</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">मोबाइल %s</string>
+    <string name="new_chat_to">प्रति:</string>
+    <string name="new_chat_hint">नाम या फ़ोन नंबर डालें</string>
     <string name="new_chat_only_phone">केवल फ़ोन नंबरों को संदेश भेजे जा सकते हैं</string>
-    <string name="new_chat_send_to">“%s” को भेजें</string>
+    <string name="new_chat_send_to">%s पर भेजें</string>
     <string name="text_placeholder">पाठ संदेश</string>
     <string name="conversations_archived">संग्रहीत</string>
-    <string name="conversations_spam_blocked">स्पैम और ब्लॉक</string>
+    <string name="conversations_spam_blocked">ब्लॉक किया गया</string>
     <string name="conversations_back_to_top">ऊपर जाएँ</string>
-    <string name="conversations_spam_blocked_empty">कोई स्पैम या ब्लॉक किया गया संवाद नहीं</string>
+    <string name="conversations_spam_blocked_empty">कोई ब्लॉक किया गया संवाद नहीं</string>
     <string name="spam_tab_conversations">संवाद</string>
     <string name="spam_tab_messages">संदेश</string>
     <string name="spam_blocked_messages_empty">कोई ब्लॉक किया गया संदेश नहीं</string>
     <string name="spam_message_deleted">संदेश हटाया गया</string>
     <string name="conversations_messages">संदेश</string>
     <string name="conversations_me">मैं</string>
+    <string name="owner_avatar_title">आपकी प्रोफ़ाइल फ़ोटो</string>
+    <string name="owner_avatar_body">ऊपरी पट्टी के अवतार पर दिखती है।</string>
+    <string name="owner_avatar_add">फ़ोटो जोड़ें</string>
+    <string name="owner_avatar_remove">फ़ोटो हटाएँ</string>
     <string name="conversations_allow_sms_access">SMS पहुँच अनुमति दें</string>
     <string name="conversations_sms_permission">Messages को आपके SMS पढ़ने की अनुमति की आवश्यकता है ताकि आपके संदर्भ यहाँ दिखें।</string>
 
     <string name="convo_close_search">खोज बंद करें</string>
     <string name="convo_back_to_inbox">इनबॉक्स पर वापस जाएं</string>
     <string name="spam_empty">खाली करें</string>
-    <string name="spam_empty_confirm">इससे इस टैब के सभी %d आइटम हट जाएंगे। इसे वापस नहीं लाया जा सकता।</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">इससे इस टैब का %1$d आइटम हट जाएगा। इसे वापस नहीं लाया जा सकता।</item>
+        <item quantity="other">इससे इस टैब के सभी %1$d आइटम हट जाएंगे। इसे वापस नहीं लाया जा सकता।</item>
+    </plurals>
     <string name="spam_conversation_deleted">अवरुद्ध बातचीत हटाई गई</string>
     <string name="spam_conversations_cleared">अवरुद्ध बातचीतें खाली की गईं</string>
     <string name="spam_messages_cleared">अवरुद्ध संदेश खाली किए गए</string>
@@ -57,9 +76,12 @@
     <string name="inbox_category_spam">स्पैम</string>
     <string name="settings_inbox_rules_title">श्रेणियाँ और नियम</string>
     <string name="settings_inbox_rules_subtitle">किसी शब्द या प्रेषक को टैब में भेजें</string>
+    <string name="settings_inbox_rules_footer">नियम ऐप के अपने अनुमानों से पहले जाँचे जाते हैं। नियम सहेजने या हटाने से मेल खाने वाली बातचीत तुरंत दुबारा व्यवस्थित हो जाती है।</string>
     <string name="inbox_rules_add">नियम जोड़ें</string>
     <string name="inbox_rules_kind_keyword">कीवर्ड</string>
     <string name="inbox_rules_kind_sender">प्रेषक</string>
     <string name="inbox_rules_empty">अभी कोई नियम नहीं</string>
     <string name="inbox_rules_pattern_hint">शब्द या प्रेषक</string>
+    <string name="settings_inbox_categories_title">श्रेणियाँ दिखाएँ</string>
+    <string name="settings_inbox_categories_subtitle">मुख्य स्क्रीन पर श्रेणी टैब</string>
 </resources>

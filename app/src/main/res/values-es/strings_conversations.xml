@@ -7,28 +7,47 @@
     <string name="conversations_press_back_exit">Presionar atrás nuevamente para salir</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Escribe nombres o números de teléfono</string>
+    <string name="new_group_mms_title">Nuevo grupo MMS</string>
+    <string name="new_group_anyone_else">¿Alguien más?</string>
+    <string name="new_group_title">Nueva conversación grupal</string>
     <string name="new_chat_title">Conversación nueva</string>
-    <string name="new_chat_hint">Ingresa nombre o número de teléfono</string>
+    <string name="group_name_title">Añadir nombre del grupo</string>
+    <string name="group_name_field">Nombre del grupo (opcional)</string>
+    <string name="group_name_visibility">Solo tú puedes ver este nombre de grupo</string>
+    <string name="group_name_clear">Borrar texto</string>
+    <string name="group_name_remaining">Caracteres restantes: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Móvil %s</string>
+    <string name="new_chat_to">Para:</string>
+    <string name="new_chat_hint">Escribe un nombre o número de teléfono</string>
     <string name="new_chat_only_phone">Solo se puede enviar mensajes a números de teléfono</string>
-    <string name="new_chat_send_to">Enviar a «%s»</string>
+    <string name="new_chat_send_to">Enviar a %s</string>
     <string name="text_placeholder">Mensaje de texto</string>
     <string name="conversations_archived">Archivadas</string>
-    <string name="conversations_spam_blocked">Spam y bloqueadas</string>
+    <string name="conversations_spam_blocked">Bloqueadas</string>
     <string name="conversations_back_to_top">Volver arriba</string>
-    <string name="conversations_spam_blocked_empty">No hay conversaciones de spam ni bloqueadas</string>
+    <string name="conversations_spam_blocked_empty">No hay conversaciones bloqueadas</string>
     <string name="spam_tab_conversations">Conversaciones</string>
     <string name="spam_tab_messages">Mensajes</string>
     <string name="spam_blocked_messages_empty">No hay mensajes bloqueados</string>
     <string name="spam_message_deleted">Mensaje eliminado</string>
     <string name="conversations_messages">Mensajes</string>
     <string name="conversations_me">Yo</string>
+    <string name="owner_avatar_title">Tu foto de perfil</string>
+    <string name="owner_avatar_body">Se muestra en el avatar de la barra superior.</string>
+    <string name="owner_avatar_add">Añadir foto</string>
+    <string name="owner_avatar_remove">Quitar foto</string>
     <string name="conversations_allow_sms_access">Permitir acceso a SMS</string>
     <string name="conversations_sms_permission">Messages necesita permiso para leer tus SMS para que tus conversaciones aparezcan aquí.</string>
 
     <string name="convo_close_search">Cerrar búsqueda</string>
     <string name="convo_back_to_inbox">Volver a la bandeja de entrada</string>
     <string name="spam_empty">Vaciar</string>
-    <string name="spam_empty_confirm">Esto eliminará los %d elementos de esta pestaña. No se puede deshacer.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Esto eliminará %1$d elemento de esta pestaña. No se puede deshacer.</item>
+        <item quantity="other">Esto eliminará los %1$d elementos de esta pestaña. No se puede deshacer.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Conversación bloqueada eliminada</string>
     <string name="spam_conversations_cleared">Conversaciones bloqueadas vaciadas</string>
     <string name="spam_messages_cleared">Mensajes bloqueados vaciados</string>
@@ -57,9 +76,12 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Categorías y reglas</string>
     <string name="settings_inbox_rules_subtitle">Envía una palabra o un remitente a una pestaña</string>
+    <string name="settings_inbox_rules_footer">Las reglas se comprueban antes de los pronósticos de la app. Guardar o borrar una regla reclasifica al instante los chats coincidentes.</string>
     <string name="inbox_rules_add">Añadir regla</string>
     <string name="inbox_rules_kind_keyword">Palabra clave</string>
     <string name="inbox_rules_kind_sender">Remitente</string>
     <string name="inbox_rules_empty">Aún no hay reglas</string>
     <string name="inbox_rules_pattern_hint">Palabra o remitente</string>
+    <string name="settings_inbox_categories_title">Mostrar categorías</string>
+    <string name="settings_inbox_categories_subtitle">Pestañas de categorías en la pantalla principal</string>
 </resources>

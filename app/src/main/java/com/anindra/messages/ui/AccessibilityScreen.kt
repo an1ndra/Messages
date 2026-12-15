@@ -1,16 +1,17 @@
 package com.anindra.messages.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,7 +29,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.ui.theme.A11yOptions
+import com.anindra.messages.ui.theme.LocalLargeTouchTargets
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,16 +72,17 @@ fun AccessibilityScreen(
             )
         }
     ) { padding ->
+        ProvideSettingsSearchJump(scrollState) {
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-.verticalScroll(scrollState)
+                .verticalScroll(scrollState)
                 .padding(horizontal = SettingsLayout.SCREEN_PADDING)
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            SettingsGroup {
+            SearchableSettingsCard(0) {
                 A11Y_OPTION_ROWS.forEach { (option, position) ->
                     when (option) {
                         A11yOption.FONT_SIZE -> SettingsRow(
@@ -118,10 +121,12 @@ fun AccessibilityScreen(
 
             SettingsFooter(stringResource(R.string.settings_accessibility_footer))
         }
+        }
     }
 
     if (fontDialog) {
         var selected by remember { mutableIntStateOf(vm.a11yFontScalePercent) }
+        val largeTouch = LocalLargeTouchTargets.current
         AlertDialog(
             onDismissRequest = { fontDialog = false },
             title = { Text(stringResource(R.string.a11y_choose_font_size)) },
@@ -132,12 +137,16 @@ fun AccessibilityScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selected = percent }
+                                .heightIn(min = A11y.touchTarget(48.dp, largeTouch))
+                                .selectable(
+                                    selected = selected == percent,
+                                    role = Role.RadioButton
+                                ) { selected = percent }
                                 .padding(vertical = 4.dp)
                         ) {
                             RadioButton(
                                 selected = selected == percent,
-                                onClick = { selected = percent }
+                                onClick = null
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(fontScaleLabel(percent))

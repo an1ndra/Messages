@@ -32,7 +32,7 @@ class ViewedConversationTest {
         // The gate now also asks whether the MMS was already stored, so the
         // anchor allows the multi-line call rather than pinning one line.
         assertTrue(
-            Regex("countsAsNewUnread\\([\\s\\S]{0,160}?&& cid != viewedConversationId")
+            Regex("countsAsNewUnread\\([\\s\\S]{0,320}?&& cid != viewedConversationId") // block-routing gate sits between the two now
                 .containsMatchIn(repositorySrc)
         )
     }

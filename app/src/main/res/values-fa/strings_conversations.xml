@@ -7,28 +7,47 @@
     <string name="conversations_press_back_exit">برای خروج دوباره دکمه بازگشت را بزنید</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">نام‌ها یا شماره‌های تلفن را وارد کنید</string>
+    <string name="new_group_mms_title">گروه MMS جدید</string>
+    <string name="new_group_anyone_else">شخص دیگری؟</string>
+    <string name="new_group_title">گفتگوی گروهی جدید</string>
     <string name="new_chat_title">گفتگوی جدید</string>
+    <string name="group_name_title">افزودن نام گروه</string>
+    <string name="group_name_field">نام گروه (اختیاری)</string>
+    <string name="group_name_visibility">فقط شما می‌توانید این نام گروه را ببینید</string>
+    <string name="group_name_clear">پاک کردن نوشتار</string>
+    <string name="group_name_remaining">%1$s نویسه دیگر جا دارید</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">همراه %s</string>
+    <string name="new_chat_to">به:</string>
     <string name="new_chat_hint">نام یا شماره تلفن را وارد کنید</string>
     <string name="new_chat_only_phone">فقط به شماره‌های تلفن می‌توان پیام فرستاد</string>
-    <string name="new_chat_send_to">ارسال به «%s»</string>
+    <string name="new_chat_send_to">ارسال به %s</string>
     <string name="text_placeholder">پیام</string>
     <string name="conversations_archived">بایگانی‌شده</string>
-    <string name="conversations_spam_blocked">هرزنامه و مسدود</string>
+    <string name="conversations_spam_blocked">مسدود</string>
     <string name="conversations_back_to_top">بازگشت به بالا</string>
-    <string name="conversations_spam_blocked_empty">هیچ گفتگوی هرزنامه یا مسدودی نیست</string>
+    <string name="conversations_spam_blocked_empty">هیچ گفتگوی مسدودی نیست</string>
     <string name="spam_tab_conversations">گفتگوها</string>
     <string name="spam_tab_messages">پیام‌ها</string>
     <string name="spam_blocked_messages_empty">هیچ پیام مسدودی نیست</string>
     <string name="spam_message_deleted">پیام حذف شد</string>
     <string name="conversations_messages">پیام‌ها</string>
     <string name="conversations_me">من</string>
+    <string name="owner_avatar_title">عکس نمایه شما</string>
+    <string name="owner_avatar_body">روی آواتار در نوار بالا نمایش داده می‌شود.</string>
+    <string name="owner_avatar_add">افزودن عکس</string>
+    <string name="owner_avatar_remove">حذف عکس</string>
     <string name="conversations_allow_sms_access">اجازه دسترسی به SMS</string>
     <string name="conversations_sms_permission">پیام‌ها برای نمایش گفتگوها در اینجا به اجازه خواندن پیامک‌های شما نیاز دارد.</string>
 
     <string name="convo_close_search">بستن جستجو</string>
     <string name="convo_back_to_inbox">بازگشت به صندوق ورودی</string>
     <string name="spam_empty">خالی</string>
-    <string name="spam_empty_confirm">این کار همه %d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+        <item quantity="other">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+    </plurals>
     <string name="spam_conversation_deleted">گفتگوی مسدود حذف شد</string>
     <string name="spam_conversations_cleared">گفتگوهای مسدود پاک شدند</string>
     <string name="spam_messages_cleared">پیام‌های مسدود پاک شدند</string>
@@ -57,9 +76,12 @@
     <string name="inbox_category_spam">هرزنامه</string>
     <string name="settings_inbox_rules_title">دسته‌بندی‌ها و قواعد</string>
     <string name="settings_inbox_rules_subtitle">یک واژه یا فرستنده را به یک تب بفرست</string>
+    <string name="settings_inbox_rules_footer">قواعد پیش از حدس‌های برنامه بررسی می‌شوند. ذخیره یا حذف یک قاعده، گفتگوهای مطابق را فوراً دوباره دسته میکند.</string>
     <string name="inbox_rules_add">افزودن قاعده</string>
     <string name="inbox_rules_kind_keyword">واژه</string>
     <string name="inbox_rules_kind_sender">فرستنده</string>
     <string name="inbox_rules_empty">هنوز قاعده‌ای نیست</string>
     <string name="inbox_rules_pattern_hint">واژه یا فرستنده</string>
+    <string name="settings_inbox_categories_title">نمایش دسته‌ها</string>
+    <string name="settings_inbox_categories_subtitle">زبانه‌های دسته در صفحه اصلی</string>
 </resources>

@@ -60,6 +60,26 @@ class ContactRefreshWiringTest {
     }
 
     @Test
+    fun grantingContactsDropsTheCachedLookups() {
+        val grant = mainActivity.indexOf("grants[Manifest.permission.READ_CONTACTS] == true")
+        assertTrue("the READ_CONTACTS grant branch was not found", grant > 0)
+        val body = mainActivity.substring(
+            grant,
+            mainActivity.indexOf("Build.VERSION.SDK_INT >= 33", grant)
+        )
+        assertTrue(
+            "the grant must drop the cached index and the stored 'no photo' " +
+                "entries, or every avatar resolved before the dialog keeps " +
+                "its initial for the rest of the process",
+            body.contains("invalidateContactNames()")
+        )
+        assertTrue(
+            "the cache must be dropped before the roster is reloaded",
+            body.indexOf("invalidateContactNames()") < body.indexOf("reloadContacts()")
+        )
+    }
+
+    @Test
     fun theActivityRegistersTheObserverRegardlessOfTheResumeGate() {
         val gate = mainActivity.indexOf("now - lastResumeTime > 5 * 60_000L")
         assertTrue("resume gate not found", gate > 0)

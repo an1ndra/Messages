@@ -7,6 +7,7 @@
     <string name="common_delete">Löschen</string>
     <string name="common_open">Öffnen</string>
     <string name="common_close">Schließen</string>
+    <string name="common_done">Fertig</string>
     <string name="common_next">Weiter</string>
     <!-- Time formatting -->
     <string name="time_now">Jetzt</string>
@@ -71,8 +72,14 @@
     <string name="action_contact">Kontakt</string>
     <string name="action_info">Info</string>
     <string name="common_add">Hinzufügen</string>
-    <string name="contact_people_selected">%1$d ausgewählt</string>
-    <string name="contact_people_count">%1$d Personen</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d Person</item>
+        <item quantity="other">%1$d Personen</item>
+    </plurals>
     <string name="contact_selected">Ausgewählt</string>
     <string name="contact_remove_people">Aus Gruppe entfernen</string>
     <string name="contact_group_photo">Gruppenfoto</string>

@@ -28,7 +28,14 @@ object SmsIeBackup {
         val status: String,
         val imageBytes: ByteArray? = null,
         val imageMime: String = "",
-        val imageName: String = ""
+        val imageName: String = "",
+        /**
+         * Everyone on the MMS thread: the sender plus every shipping address,
+         * before this device's own numbers are dropped. Empty for SMS.
+         */
+        val recipients: List<String> = emptyList(),
+        /** The exporting phone's thread id, used only to keep a group together. */
+        val threadId: Long = 0
     ) {
         override fun equals(other: Any?): Boolean =
             other is Message && address == other.address && body == other.body &&
@@ -174,8 +181,31 @@ object SmsIeBackup {
             status = status,
             imageBytes = imageBytes,
             imageMime = imageMime,
-            imageName = imageName
+            imageName = imageName,
+            recipients = mmsParticipants(record),
+            threadId = record.optLong("thread_id", 0)
         )
+    }
+
+    /**
+     * Every address on an MMS thread, the sender included. A group message is
+     * addressed to the same set no matter who sent it, so collecting sender and
+     * shipping addresses is what lets the importer rebuild the group instead of
+     * filing each member's message in their own 1:1 thread.
+     */
+    fun mmsParticipants(record: JSONObject): List<String> {
+        val out = LinkedHashSet<String>()
+        record.optJSONObject("__sender_address")
+            ?.optString("address")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { out += MmsSupport.phoneAddress(it) ?: it }
+        val recipients = record.optJSONArray("__recipient_addresses") ?: JSONArray()
+        for (i in 0 until recipients.length()) {
+            val addr = recipients.optJSONObject(i)?.optString("address")?.trim().orEmpty()
+            if (addr.isNotEmpty()) out += MmsSupport.phoneAddress(addr) ?: addr
+        }
+        return out.toList()
     }
 
     /** Sent MMS carry the recipient; inbox MMS carry the sender. */
@@ -252,6 +282,33 @@ object LegacyBackupSchema {
     }
 
     /**
+     * Absent in backups older than the blocklist. Blocking arrived after soft
+     * delete, so a backup can have `deleted_at` and still no `blocked` — the
+     * reason the same literal trick is needed for conversations.
+     */
+    private val OPTIONAL_CONVERSATIONS = listOf("blocked" to "0", "blocked_at" to "0")
+
+    /** Every conversation column the merge reads, before the optional tail. */
+    private val REQUIRED_CONVERSATIONS = listOf(
+        "id", "address", "name", "snippet", "timestamp", "unread_count",
+        "last_is_me", "archived", "pinned", "draft", "draft_date", "deleted_at"
+    )
+
+    /**
+     * The conversation merge's SELECT, shaped the same way as [messagesQuery]:
+     * a missing optional column becomes a constant of the right type so the
+     * positional reads stay put.
+     */
+    fun conversationsQuery(available: Set<String>): String {
+        val select = (REQUIRED_CONVERSATIONS + OPTIONAL_CONVERSATIONS.map { it.first })
+            .joinToString(",") { column ->
+                if (column in available) column
+                else OPTIONAL_CONVERSATIONS.first { it.first == column }.second
+            }
+        return "SELECT $select FROM conversations"
+    }
+
+    /**
      * Provider ids are meaningful only on the device that issued them.
      *
      * A backup carries them, so restoring it on the *same* phone keeps working:
@@ -271,4 +328,8 @@ object LegacyBackupSchema {
     const val LOCKED_INDEX = 9
     const val SUB_ID_INDEX = 10
     const val TRANSPORT_INDEX = 11
+
+    /** Same, for [conversationsQuery]. */
+    const val BLOCKED_INDEX = 12
+    const val BLOCKED_AT_INDEX = 13
 }

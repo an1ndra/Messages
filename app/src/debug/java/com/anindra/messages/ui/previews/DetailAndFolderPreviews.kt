@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.crash.CrashReportDialog
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.diagnostics.DiagnosticsDialog
+import com.anindra.messages.ui.ArchiveInboundChoiceDialog
 import com.anindra.messages.ui.AutoDeleteDurationAction
 import com.anindra.messages.data.BlockedNumber
 import com.anindra.messages.ui.BlockedKeywordsDialog
@@ -25,6 +26,8 @@ import com.anindra.messages.ui.BlockedNumbersDialog
 import com.anindra.messages.ui.CalendarPickerDialog
 import com.anindra.messages.ui.DetailActionButton
 import com.anindra.messages.ui.DetailCardRow
+import com.anindra.messages.ui.DetailsLoading
+import com.anindra.messages.ui.DetailsTopBar
 import com.anindra.messages.ui.EmptyFolder
 import com.anindra.messages.ui.GroupedRowCard
 import com.anindra.messages.ui.ImportRadioGroup
@@ -37,6 +40,24 @@ import com.anindra.messages.ui.legacy.SettingsSearchResults
 import com.anindra.messages.ui.TrashMessageRow
 import com.anindra.messages.ui.TrashReasonTag
 import com.anindra.messages.ui.TrashRow
+
+@PreviewLightDark
+@Preview(name = "Contact details loading", showBackground = true, widthDp = 380)
+@Composable
+private fun DetailsLoadingPreview() {
+    Stage {
+        DetailsLoading(onBack = {})
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Details top bar", showBackground = true, widthDp = 380)
+@Composable
+private fun DetailsTopBarPreview() {
+    Stage {
+        DetailsTopBar(onBack = {})
+    }
+}
 
 @PreviewLightDark
 @Preview(name = "Contact detail rows", showBackground = true, widthDp = 380)
@@ -162,6 +183,13 @@ private fun PermanentDeleteConfirmDialogPreview() {
 @Composable
 private fun CrashReportDialogPreview() {
     Stage { CrashReportDialog(reportCount = 3, onExportZip = {}, onCopy = {}, onDelete = {}) }
+}
+
+@PreviewLightDark
+@Preview(name = "Archive inbound choice", showBackground = true, widthDp = 380)
+@Composable
+private fun ArchiveInboundChoiceDialogPreview() {
+    Stage { ArchiveInboundChoiceDialog(onBringToInbox = {}, onKeepArchived = {}) }
 }
 
 @PreviewLightDark

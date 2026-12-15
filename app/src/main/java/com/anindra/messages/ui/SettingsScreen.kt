@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -42,7 +43,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.IconButton
@@ -55,10 +56,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +76,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -114,10 +120,10 @@ fun SettingsScreen(
     // report and Diagnostics print, so the three cannot disagree.
     val appInfo = remember(context) { com.anindra.messages.crash.CrashReporter.appInfo(context) }
 
-    val revision by vm.settings.revision.collectAsState()
-    val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
+    val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledCount = if (scheduledAll.isEmpty()) null
-    else context.getString(R.string.settings_scheduled_count, scheduledAll.size)
+    else context.resources.getQuantityString(R.plurals.settings_scheduled_count, scheduledAll.size, scheduledAll.size)
 
     var themeDialog by remember { mutableStateOf(false) }
     var markReadDialog by remember { mutableStateOf(false) }
@@ -125,7 +131,6 @@ fun SettingsScreen(
 
     var privacyMode by remember(revision) { mutableStateOf(vm.settings.privacyModeEnabled) }
     var appLock by remember(revision) { mutableStateOf(vm.settings.appLockEnabled) }
-    var deliveryReports by remember(revision) { mutableStateOf(vm.settings.deliveryReportsEnabled) }
 
     var simDialog by remember { mutableStateOf(false) }
     // Seeded from the phone rather than from an empty list: starting empty made
@@ -172,7 +177,7 @@ fun SettingsScreen(
     val showImportResult: (com.anindra.messages.data.Repository.ImportResult) -> Unit = { result ->
         val msg = when (result) {
             is com.anindra.messages.data.Repository.ImportResult.Success ->
-                if (result.merged != null) String.format(context.getString(R.string.settings_restored_msg), result.merged)
+                if (result.merged != null) context.resources.getQuantityString(R.plurals.settings_restored_msg, result.merged, result.merged)
                 else context.getString(R.string.settings_backup_restored)
             is com.anindra.messages.data.Repository.ImportResult.Error ->
                 String.format(context.getString(R.string.settings_import_failed), result.message)
@@ -316,6 +321,7 @@ fun SettingsScreen(
             )
         }
 
+        ProvideSettingsSearchJump(scrollState) {
         Column(
             Modifier
                 .padding(padding)
@@ -325,7 +331,7 @@ fun SettingsScreen(
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            SettingsGroup {
+            SearchableSettingsCard(0) {
                 SettingsRow(
                     position = RowPosition.FIRST,
                     title = stringResource(R.string.settings_notif_title),
@@ -335,19 +341,6 @@ fun SettingsScreen(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_mark_read_title),
                     onClick = { markReadDialog = true }
-                )
-                // The redesigned screen dropped this row while the legacy one
-                // kept it, so the switch became unreachable and delivery
-                // confirmations were never asked for.
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.settings_delivery_reports_title),
-                    subtitle = stringResource(R.string.settings_delivery_reports_subtitle),
-                    checked = deliveryReports,
-                    onChecked = {
-                        deliveryReports = it
-                        vm.settings.deliveryReportsEnabled = it
-                    }
                 )
                 // Android owns this one: its per-app Bubbles page already carries
                 // the same All / Selected / Nothing choice, and mirroring it here
@@ -389,12 +382,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_inbox_title),
                     onClick = onOpenInbox
                 )
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.settings_scheduled_title),
-                    subtitle = scheduledCount,
-                    onClick = onOpenScheduled
-                )
+                if (scheduledAll.isNotEmpty()) {
+                    SettingsRow(
+                        position = RowPosition.MIDDLE,
+                        title = stringResource(R.string.settings_scheduled_title),
+                        subtitle = scheduledCount,
+                        onClick = onOpenScheduled
+                    )
+                }
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_privacy_title),
@@ -477,6 +472,7 @@ fun SettingsScreen(
             // without this the card sits flush against the bottom inset.
             Spacer(Modifier.height(SettingsLayout.BOTTOM_GAP))
         }
+        }
     }
 
     if (themeDialog) {
@@ -489,6 +485,7 @@ fun SettingsScreen(
                         // Wallpaper colours only exist on Android 12+.
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                             add(SettingsStore.THEME_DYNAMIC to stringResource(R.string.settings_theme_dynamic))
+                            add(SettingsStore.THEME_DYNAMIC_AMOLED to stringResource(R.string.settings_theme_dynamic_amoled))
                         }
                         add("light" to stringResource(R.string.settings_theme_light))
                         add("dark" to stringResource(R.string.settings_theme_dark))
@@ -866,6 +863,12 @@ fun SettingsScreen(
                         }
                         if (periodicBackup) {
                             Text(
+                                stringResource(R.string.settings_periodic_backup_unencrypted_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
                                 stringResource(R.string.settings_periodic_backup_interval_title),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -907,6 +910,9 @@ fun SettingsScreen(
                             pinMode = null
                             showRawBackupWarning = true
                         }
+                        // New PIN backups are v2 (600k iterations, 6+ digits);
+                        // ENTER still accepts legacy 4-digit v1 PINs.
+                        mode == PinDialogMode.SET && pin.length < 6 -> pinError = context.getString(R.string.settings_pin_error_too_short_6)
                         pin.length < 4 -> pinError = context.getString(R.string.settings_pin_error_too_short)
                         mode == PinDialogMode.SET && pin != pinConfirm ->
                             pinError = context.getString(R.string.settings_pin_error_mismatch)
@@ -964,7 +970,7 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    CircularProgressIndicator()
+                    CircularWavyProgressIndicator()
                     Spacer(Modifier.height(12.dp))
                     Text(context.getString(R.string.settings_loading_progress, importLoading), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -1021,8 +1027,11 @@ internal fun hexColor(c: androidx.compose.ui.graphics.Color): String = "#%02X%02
 )
 
 @Composable
-fun SettingsGroup(content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(SettingsLayout.ROW_GAP)) {
+fun SettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(SettingsLayout.ROW_GAP)) {
         content()
     }
 }
@@ -1075,6 +1084,7 @@ private fun themeLabel(mode: String, context: android.content.Context) = when (m
     "dark" -> context.getString(R.string.settings_theme_dark)
     "amoled" -> context.getString(R.string.settings_theme_amoled)
     "dynamic" -> context.getString(R.string.settings_theme_dynamic)
+    "dynamic_amoled" -> context.getString(R.string.settings_theme_dynamic_amoled)
     else -> context.getString(R.string.settings_theme_system)
 }
 
@@ -1135,6 +1145,13 @@ fun SettingsRow(
 ) {
     val contentAlpha = if (enabled) 1f else 0.38f
     val corners = rowCorners(position)
+    val flashed = LocalSearchedSetting.current == title
+    val containerColor by animateColorAsState(
+        if (flashed) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.background,
+        animationSpec = motionTween<Color>(LocalReduceMotion.current, Motion.DURATION_SHORT4),
+        label = "settings-row-highlight"
+    )
     // Corner radii are pixels with no text equivalent, so publish them the way
     // the chat bubbles do (BubbleShape): a regression script can then assert a
     // row's rounding from logcat instead of a screenshot.
@@ -1153,9 +1170,7 @@ fun SettingsRow(
             bottomEnd = corners.bottomEnd,
             bottomStart = corners.bottomStart
         ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.background
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1233,17 +1248,21 @@ fun SettingsRow(
  * the same type as a row's subtitle, since it describes those same options.
  */
 @Composable
-fun SettingsFooter(text: String) {
+fun SettingsFooter(
+    text: String,
+    horizontalPadding: Dp = SettingsLayout.FOOTER_HORIZONTAL_PADDING
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            // No horizontal inset: the note lines up with the left and right
-            // edges of the row cards above it, the way a page's border does,
-            // rather than with the text inside them.
+            // Defaults to the card's edges, the way a page border does. A page
+            // that wants the note under its row text passes ROW_CONTENT_PADDING.
             .padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
                 top = SettingsLayout.FOOTER_TOP_GAP,
                 bottom = SettingsLayout.FOOTER_BOTTOM_GAP
             )

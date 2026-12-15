@@ -15,6 +15,30 @@ object BadgePolicy {
      *  counted once (#345). */
     fun badgeCount(unreadMessages: Int): Int = unreadMessages.coerceAtLeast(PER_NOTIFICATION)
 
+    /**
+     * Whether the re-post pass has to post a conversation's card.
+     *
+     * The launcher badge only ever reflects live notifications, so a
+     * conversation with unread messages and no card is invisible to it. Two
+     * things still keep it out:
+     *  - the user dismissed that card; [clearedUpTo] is the newest message they
+     *    had seen when they did, and anything at or older stays dismissed;
+     *  - this is the app-start pass ([onlyMissing]) and the card is already
+     *    live: re-posting would only re-order the shade.
+     */
+    fun shouldRepost(
+        unread: Int,
+        liveNotification: Boolean,
+        clearedUpTo: Long,
+        newest: Long,
+        onlyMissing: Boolean
+    ): Boolean {
+        if (unread <= 0) return false
+        if (clearedUpTo >= newest) return false
+        if (onlyMissing && liveNotification) return false
+        return true
+    }
+
     fun idsToDismiss(conversationId: Long?, addressHash: Int?): Pair<Int, Int>? {
         val id = conversationId?.toInt() ?: addressHash ?: return null
         return id to id

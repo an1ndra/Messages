@@ -152,4 +152,21 @@ class SmsIeBackupTest {
         assertTrue(SmsIeBackupPolicy.clearsExisting(ImportMode.REPLACE))
         assertFalse(SmsIeBackupPolicy.clearsExisting(ImportMode.MERGE))
     }
+
+    @Test
+    fun aGroupMmsCarriesItsWholeThread() {
+        val record = "{" +
+            "\"m_type\":\"132\",\"thread_id\":\"77\",\"date\":\"1790279508000\"," +
+            "\"msg_box\":\"1\",\"read\":\"1\"," +
+            "\"__sender_address\":{\"address\":\"+15550001111\",\"type\":137}," +
+            "\"__recipient_addresses\":[{\"address\":\"+15550002222\",\"type\":151}," +
+            "{\"address\":\"+15550003333\",\"type\":151}]," +
+            "\"__parts\":[{\"ct\":\"text/plain\",\"text\":\"group hi\"}]}"
+        val msg = SmsIeBackup.record(record)!!
+        assertEquals(77L, msg.threadId)
+        assertEquals(
+            listOf("+15550001111", "+15550002222", "+15550003333"),
+            msg.recipients
+        )
+    }
 }

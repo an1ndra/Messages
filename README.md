@@ -52,7 +52,7 @@ Download the latest APK directly from [GitHub Releases](https://github.com/an1nd
 ### F-Droid
 <a href="https://f-droid.org/en/packages/com.anindra.messages/"><img src="docs/get-it-on-fdroid.png" alt="Get it on F-Droid" height="80"></a>
 
-F-Droid builds the app from source and signs it with the F-Droid project key.
+F-Droid rebuilds the app from source, verifies the build reproduces the GitHub release APK, and publishes that same developer-signed APK — so F-Droid and GitHub builds share one signing key and are interchangeable.
 
 ## Requirements
 

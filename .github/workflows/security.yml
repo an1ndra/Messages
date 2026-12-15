@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -39,14 +39,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
 
-      # CodeQL's Kotlin extractor lags new Kotlin releases; raise its version cap
+      # CodeQL's Kotlin extractor lags new Kotlin releases; raise its version cap.
+      # Two Kotlin compilers run here: the project's (libs.versions.toml) and the
+      # one Gradle bundles for the Kotlin DSL, which is newer and is the first the
+      # extractor sees, while configuring. Reading only the project's version set
+      # the cap to 2.2.21 while Gradle 9.9.2 embeds 2.4.21, so the build died with
+      # "Kotlin version 2.4.21 is too recent. CodeQL currently supports versions
+      # below 2.2.21". The cap has to clear the higher of the two.
       - name: Raise CodeQL Kotlin version cap
         run: |
-          kv=$(grep -E '^kotlin[[:space:]]*=' gradle/libs.versions.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          limit=$(echo "$kv" | awk -F. -v OFS=. '{ $3 = $3 + 1; print }')
+          project=$(grep -E '^kotlin[[:space:]]*=' gradle/libs.versions.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          embedded=$(./gradlew --version 2>/dev/null | sed -nE 's/^Kotlin:[[:space:]]+([0-9]+(\.[0-9]+)*).*/\1/p' | head -1)
+          highest=$(printf '%s\n%s\n' "$project" "$embedded" | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
+          limit=$(echo "$highest" | awk -F. -v OFS=. '{ $3 = $3 + 1; print }')
+          echo "Kotlin cap: project=$project embedded=$embedded -> $limit"
           echo "CODEQL_EXTRACTOR_KOTLIN_OVERRIDE_MAXIMUM_VERSION_LIMIT=$limit" >> "$GITHUB_ENV"
 
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: java-kotlin
           queries: security-and-quality
@@ -59,7 +68,7 @@ jobs:
           LC_ALL: C
           TZ: UTC
 
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:java-kotlin"
 
@@ -81,7 +90,7 @@ jobs:
             --sarif \
             --output "$GITHUB_WORKSPACE/semgrep.sarif"
 
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -103,7 +112,7 @@ jobs:
           severity: CRITICAL,HIGH,MEDIUM
           skip-dirs: build, .gradle, .git, app/build
 
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-results.sarif
           category: trivy
@@ -115,7 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"

@@ -49,6 +49,17 @@ enum class NotificationCategory {
 object NotificationChannels {
     const val PREFIX = "messages"
 
+    /**
+     * The two download notices (#613), kept apart from the message categories so
+     * each can be switched off on its own in Android's notification settings.
+     *
+     * The ids predate this class and are kept verbatim: a user who already
+     * quieted the spinner owns a channel under this id, and a rename would hand
+     * it back at full importance with a second entry beside it.
+     */
+    const val MMS_DOWNLOAD = "mms_download"
+    const val MMS_DOWNLOAD_FAILED = "mms_download_failed"
+
     /** "default" is the audible channel; "silent" is the receive-sound-off case. */
     const val SUFFIX_DEFAULT = "default"
     const val SUFFIX_SILENT = "silent"
@@ -131,6 +142,20 @@ object NotificationChannels {
             ?.groupValues
             ?.get(1)
             ?.toLongOrNull()
+
+    /** The system-settings display name for the notice a download posts. */
+    fun downloadTitleRes(failed: Boolean): Int = if (failed) {
+        com.anindra.messages.R.string.notification_channel_mms_download_failed_title
+    } else {
+        com.anindra.messages.R.string.notification_channel_mms_download_title
+    }
+
+    /** The system-settings description for the notice a download posts. */
+    fun downloadDescRes(failed: Boolean): Int = if (failed) {
+        com.anindra.messages.R.string.notification_channel_mms_download_failed_desc
+    } else {
+        com.anindra.messages.R.string.notification_channel_mms_download_desc
+    }
 
     /** The system-settings display name for a category channel. */
     fun titleRes(category: NotificationCategory): Int = when (category) {

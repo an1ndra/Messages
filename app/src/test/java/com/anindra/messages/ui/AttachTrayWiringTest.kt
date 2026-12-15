@@ -53,8 +53,8 @@ class AttachTrayWiringTest {
     fun theTrayOffersEveryAction() {
         val tray = bottomBar.substringAfter("AttachTray(")
         for (resource in listOf(
-            "chat_media_camera", "chat_media_gallery", "chat_media_audio",
-            "chat_media_location", "chat_media_contact"
+            "chat_media_camera", "chat_media_gallery", "chat_media_video",
+            "chat_media_audio", "chat_media_location", "chat_media_contact"
         )) {
             assertTrue("$resource must have a tile", tray.contains("R.string.$resource"))
         }

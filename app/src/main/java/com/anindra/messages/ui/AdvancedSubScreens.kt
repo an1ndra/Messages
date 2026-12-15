@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.Intent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -14,12 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,8 +43,6 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.data.MmsVerdict
-import com.anindra.messages.data.ReplyNudgePolicy
-import com.anindra.messages.data.ReplyNudgeScheduler
 import com.anindra.messages.data.SettingsStore
 import com.anindra.messages.data.SimMmsCheck
 import com.anindra.messages.sms.NotificationHelper
@@ -67,7 +63,7 @@ private const val DAYS_SPAM = "spam"
 fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var sendSound by remember(revision) { mutableStateOf(vm.settings.sendSoundEnabled) }
     var receiveSound by remember(revision) { mutableStateOf(vm.settings.receiveSoundEnabled) }
@@ -75,16 +71,13 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     var actionMarkRead by remember(revision) { mutableStateOf(vm.settings.notifActionMarkRead) }
     var actionDelete by remember(revision) { mutableStateOf(vm.settings.notifActionDelete) }
     var bubbleBackCloses by remember(revision) { mutableStateOf(vm.settings.bubbleBackCloses) }
-    var replyNudge by remember(revision) { mutableStateOf(vm.settings.replyNudgeEnabled) }
-    var nudgeHours by remember(revision) { mutableStateOf(vm.settings.replyNudgeHours) }
-    var nudgeDialog by remember { mutableStateOf(false) }
     var suggestedReplies by remember(revision) { mutableStateOf(vm.settings.suggestedRepliesEnabled) }
 
     SettingsScaffold(
         title = stringResource(R.string.settings_notif_title),
         onBack = onBack
     ) {
-        SettingsGroup {
+        SearchableSettingsCard(0) {
             SettingsRow(
                 position = RowPosition.FIRST,
                 title = stringResource(R.string.settings_send_sound_title),
@@ -131,26 +124,6 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             )
             SettingsRow(
                 position = RowPosition.MIDDLE,
-                title = stringResource(R.string.settings_reply_nudge_title),
-                subtitle = stringResource(R.string.settings_reply_nudge_subtitle),
-                checked = replyNudge,
-                onChecked = {
-                    replyNudge = it
-                    vm.settings.replyNudgeEnabled = it
-                    ReplyNudgeScheduler.apply(context, it)
-                    if (it) ReplyNudgeScheduler.checkNow(context)
-                }
-            )
-            if (replyNudge) {
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.settings_reply_nudge_after_title),
-                    subtitle = nudgeIntervalLabel(nudgeHours),
-                    onClick = { nudgeDialog = true }
-                )
-            }
-            SettingsRow(
-                position = RowPosition.MIDDLE,
                 title = stringResource(R.string.settings_suggested_replies_title),
                 subtitle = stringResource(R.string.settings_suggested_replies_subtitle),
                 checked = suggestedReplies,
@@ -167,48 +140,6 @@ fun NotificationSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
         SettingsFooter(stringResource(R.string.settings_notif_footer))
     }
-
-    if (nudgeDialog) {
-        AlertDialog(
-            onDismissRequest = { nudgeDialog = false },
-            title = { Text(stringResource(R.string.settings_reply_nudge_after_title)) },
-            text = {
-                Column {
-                    ReplyNudgePolicy.INTERVAL_CHOICES.forEach { hours ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                        ) {
-                            RadioButton(
-                                selected = nudgeHours == hours,
-                                onClick = {
-                                    nudgeHours = hours
-                                    vm.settings.replyNudgeHours = hours
-                                    ReplyNudgeScheduler.checkNow(context)
-                                    nudgeDialog = false
-                                }
-                            )
-                            Spacer(Modifier.padding(start = 8.dp))
-                            Text(nudgeIntervalLabel(hours))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { nudgeDialog = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            }
-        )
-    }
-}
-
-/** "1 day" / "2 days" / "3 days", for the nudge interval. */
-@Composable
-private fun nudgeIntervalLabel(hours: Int): String = when (hours) {
-    48 -> stringResource(R.string.settings_reply_nudge_two_days)
-    72 -> stringResource(R.string.settings_reply_nudge_three_days)
-    else -> stringResource(R.string.settings_reply_nudge_one_day)
 }
 
 /** Auto-delete master switch, what it purges, and how long each bucket is kept. */
@@ -217,7 +148,7 @@ private fun nudgeIntervalLabel(hours: Int): String = when (hours) {
 fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var retentionOn by remember(revision) { mutableStateOf(vm.settings.retentionEnabled) }
     var retentionTrash by remember(revision) { mutableStateOf(vm.settings.retentionTrash) }
@@ -233,7 +164,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         title = stringResource(R.string.settings_retention_title),
         onBack = onBack
     ) {
-        SettingsGroup {
+        SearchableSettingsCard(0) {
             SettingsRow(
                 position = RowPosition.FIRST,
                 title = stringResource(R.string.settings_retention_title),
@@ -267,7 +198,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     SettingsRow(
                         position = RowPosition.MIDDLE,
                         title = stringResource(R.string.settings_retention_keep_trash),
-                        subtitle = context.getString(R.string.settings_retention_days, trashDays),
+                        subtitle = context.resources.getQuantityString(R.plurals.settings_retention_days, trashDays, trashDays),
                         onClick = { daysDialog = true; daysTarget = DAYS_TRASH }
                     )
                 }
@@ -287,7 +218,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     SettingsRow(
                         position = RowPosition.LAST,
                         title = stringResource(R.string.settings_retention_keep_spam),
-                        subtitle = context.getString(R.string.settings_retention_days, spamDays),
+                        subtitle = context.resources.getQuantityString(R.plurals.settings_retention_days, spamDays, spamDays),
                         onClick = { daysDialog = true; daysTarget = DAYS_SPAM }
                     )
                 }
@@ -329,7 +260,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                                 }
                             )
                             Spacer(Modifier.padding(start = 8.dp))
-                            Text(context.getString(R.string.settings_retention_days, days))
+                            Text(context.resources.getQuantityString(R.plurals.settings_retention_days, days, days))
                         }
                     }
                 }
@@ -349,7 +280,7 @@ fun AutoDeleteSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 fun LinkSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var hideLinks by remember(revision) { mutableStateOf(vm.settings.hideLinks) }
     var highlightLinks by remember(revision) { mutableStateOf(vm.settings.highlightLinks) }
@@ -360,7 +291,7 @@ fun LinkSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
         title = stringResource(R.string.settings_link_behaviour_title),
         onBack = onBack
     ) {
-        SettingsGroup {
+        SearchableSettingsCard(0) {
             SettingsRow(
                 position = RowPosition.FIRST,
                 title = stringResource(R.string.settings_advanced_hide_links),
@@ -409,9 +340,8 @@ fun LinkSettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 /**
- * Per-SIM MMS capability. The row above it promises a check, so the rows here
- * carry the verdict plus the country the SIM belongs to, and the footer says
- * where the answer came from.
+ * Per-SIM MMS capability. The switch and the verdicts are ordinary settings
+ * rows, so their padding and corners match the Advanced settings page.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -430,89 +360,36 @@ fun MmsSupportScreen(
     ) {
         // One card, not a run of them: the switch and the per-SIM verdicts
         // answer the same question, and two cards read as two unrelated things.
-        GroupedRowList(Modifier.padding(horizontal = SettingsLayout.SCREEN_PADDING)) {
-            MmsCardRow(
+        SearchableSettingsCard(0) {
+            SettingsRow(
+                position = RowPosition.FIRST,
                 title = stringResource(R.string.settings_mms_enabled),
                 subtitle = stringResource(R.string.settings_mms_enabled_summary),
-                trailing = {
-                    Switch(checked = mmsEnabled, onCheckedChange = onMmsEnabledChange)
-                },
-                onClick = { onMmsEnabledChange(!mmsEnabled) },
-                showDivider = true
+                checked = mmsEnabled,
+                onChecked = onMmsEnabledChange
             )
             if (checks.isEmpty()) {
-                MmsCardRow(
-                    title = stringResource(R.string.mms_check_no_sims),
-                    showDivider = false
+                SettingsRow(
+                    position = RowPosition.LAST,
+                    title = stringResource(R.string.mms_check_no_sims)
                 )
             } else {
                 checks.forEachIndexed { index, check ->
-                    MmsCardRow(
+                    SettingsRow(
+                        position = if (index == checks.lastIndex) {
+                            RowPosition.LAST
+                        } else {
+                            RowPosition.MIDDLE
+                        },
                         title = check.carrierName?.takeIf { it.isNotBlank() }
                             ?: stringResource(R.string.settings_sim_unknown),
-                        subtitle = mmsCheckSubtitle(check),
-                        showDivider = index != checks.lastIndex
+                        subtitle = mmsCheckSubtitle(check)
                     )
                 }
             }
-        }
-
-        if (checks.isNotEmpty()) {
-            SettingsFooter(
-                stringResource(
-                    R.string.mms_check_summary,
-                    checks.count { it.supported },
-                    checks.size
-                )
-            )
         }
 
         SettingsFooter(stringResource(R.string.mms_check_footer))
-    }
-}
-
-/**
- * One line of the MMS card: a title, its explanation, and a control or a
- * verdict. Split by hairlines inside a single [GroupedRowList] rather than each
- * drawn as its own card, so the switch and the carriers read as one block.
- */
-@Composable
-internal fun MmsCardRow(
-    title: String,
-    subtitle: String? = null,
-    trailing: @Composable (() -> Unit)? = null,
-    onClick: (() -> Unit)? = null,
-    showDivider: Boolean = true
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = SettingsLayout.ROW_CONTENT_PADDING, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (trailing != null) {
-                Spacer(Modifier.width(12.dp))
-                trailing()
-            }
-        }
-        if (showDivider) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(start = SettingsLayout.ROW_CONTENT_PADDING)
-            )
-        }
     }
 }
 
@@ -540,6 +417,7 @@ internal fun SettingsScaffold(
     onBack: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val scrollState = rememberScrollState()
     Scaffold(
         // Same sheet as General settings: page and app bar are surfaceContainer,
         // rows are inset at the page background.
@@ -561,16 +439,18 @@ internal fun SettingsScaffold(
             )
         }
     ) { padding ->
+        ProvideSettingsSearchJump(scrollState) {
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = SettingsLayout.SCREEN_PADDING)
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
             content()
             Spacer(Modifier.height(SettingsLayout.GROUP_GAP))
+        }
         }
     }
 }

@@ -41,12 +41,20 @@
     <string name="settings_pin_error_mismatch">الأرقام السرية غير متطابقة</string>
     <string name="convo_moved_to_trash">تم نقل المحادثة إلى سلة المحذوفات</string>
     <string name="convo_archived">تم أرشفت المحادثة</string>
+    <string name="archive_inbound_choice_title">رسائل جديدة في المحادثات المؤرشفة</string>
+    <string name="archive_inbound_choice_body">تؤدي الرسالة الجديدة عادةً إلى إعادة المحادثة المؤرشفة إلى الوارد. اختر ما يجب أن يحدث من الآن فصاعدًا. يتم تذكر هذا الاختيار.</string>
+    <string name="archive_inbound_choice_inbox">نقل إلى الوارد</string>
+    <string name="archive_inbound_choice_archive">الإبقاء في الأرشيف</string>
     <string name="action_undo">تراجع</string>
     <string name="lock_error_no_screen_lock">لا يمكن استخدام قفل التطبيق لأن هذا الجهاز لا يحتوي على قفل شاشة (بصمة وجه، بصمة إصبع، أو رقم سري) للتحقق من هويتك.</string>
     <string name="sim_default">الافتراضي</string>
     <string name="time_yesterday">أمس</string>
     <string name="link_warning_confirm">تأكيد قبل فتح الروابط الخارجية</string>
     <string name="notification_channel_desc">إشعارات الرسائل الجديدة</string>
+    <string name="notification_channel_mms_download_title">تنزيلات الرسائل</string>
+    <string name="notification_channel_mms_download_desc">يظهر أثناء تنزيل رسالة صورة أو فيديو</string>
+    <string name="notification_channel_mms_download_failed_title">تنزيلات فاشلة</string>
+    <string name="notification_channel_mms_download_failed_desc">يظهر عندما تعذّر تنزيل رسالة من مشغّلك</string>
     <string name="notification_channel_direct_title">رسائل مباشرة</string>
     <string name="notification_channel_group_title">رسائل المجموعات</string>
     <string name="notification_channel_unknown_title">مرسلون غير معروفين</string>
@@ -78,11 +86,6 @@
     <string name="suggestion_cant_make_it">لا أستطيع الحضور</string>
     <string name="suggestion_hello">مرحبًا</string>
     <string name="suggestion_got_it">فهمت</string>
-    <string name="notif_nudge_title">في انتظار ردك</string>
-    <string name="notif_nudge_title_to">الرد على %1$s؟</string>
-    <string name="notif_nudge_private">محادثة تنتظر ردك</string>
-    <string name="notif_nudge_channel_title">تنبيهات الرد</string>
-    <string name="notif_nudge_channel_desc">تذكيرات برسالة تركتها بلا رد</string>
     <string name="notif_scheduled_title">رسالة مجدولة</string>
     <string name="notif_scheduled_to">إلى %1$s</string>
     <string name="notif_scheduled_private">في انتظار الإرسال</string>
@@ -102,6 +105,7 @@
     <string name="crash_report_saved">تم الحفظ في Downloads/Messages</string>
     <string name="crash_report_clip_label">تقرير أعطال تطبيق Messages</string>
     <string name="convo_moved_to_trash_count">تم نقل %1$d محادثات إلى سلة المحذوفات</string>
+    <string name="convo_deleted_count">تم حذف %1$d محادثات</string>
     <string name="convo_archived_count">تمت أرشفة %1$d محادثات</string>
     <string name="sheet_multi_select">تحديد المزيد</string>
 </resources>

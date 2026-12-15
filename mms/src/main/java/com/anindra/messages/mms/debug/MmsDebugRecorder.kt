@@ -3,6 +3,8 @@ package com.anindra.messages.mms.debug
 import com.anindra.messages.mms.spi.FitOutcome
 import com.anindra.messages.mms.spi.FitRequest
 import com.anindra.messages.mms.spi.MmsDiagnostics
+import com.anindra.messages.mms.spi.MmsReportText
+import com.anindra.messages.mms.spi.SendPduFacts
 
 /**
  * An in-memory recorder that keeps the last [capacity] MMS events.
@@ -42,6 +44,16 @@ class MmsDebugRecorder(private val capacity: Int = DEFAULT_CAPACITY) : MmsDiagno
                     "pduSize" to pduSize.toString(),
                     "recipients" to recipientCount.toString(),
                 ),
+            ),
+        )
+    }
+
+    override fun sendPdu(facts: SendPduFacts) {
+        record(
+            MmsEvent(
+                category = "send",
+                name = "pdu",
+                details = facts.fields(),
             ),
         )
     }
@@ -111,7 +123,7 @@ class MmsDebugRecorder(private val capacity: Int = DEFAULT_CAPACITY) : MmsDiagno
                 name = "resolved",
                 subscriptionId = subscriptionId,
                 details = mapOf(
-                    "mmsc" to (mmsc ?: "-"),
+                    "mmsc" to MmsReportText.maskedContentLocation(mmsc),
                     "proxy" to (proxy ?: "-"),
                 ),
             ),
@@ -173,7 +185,7 @@ class MmsDebugRecorder(private val capacity: Int = DEFAULT_CAPACITY) : MmsDiagno
                 name = "requested",
                 details = mapOf(
                     "row" to rowId.toString(),
-                    "location" to (contentLocation?.takeIf { it.isNotBlank() } ?: "-"),
+                    "location" to MmsReportText.maskedContentLocation(contentLocation),
                     "attempt" to attempt.toString(),
                 ),
             ),

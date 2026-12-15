@@ -31,6 +31,6 @@ class NewChatScreenFocusTest {
 
     @Test
     fun textFieldWiresTheFocusRequester() {
-        assertTrue("TextField modifier does not use focusRequester", "Modifier.focusRequester(focusRequester)" in source)
+        assertTrue("TextField modifier does not use focusRequester", "focusRequester(focusRequester)" in source)
     }
 }

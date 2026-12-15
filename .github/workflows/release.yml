@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -42,6 +42,11 @@ jobs:
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
         with:
           packages: 'platform-tools'
+
+      # Unit tests gate the tag: a red testDebugUnitTest must never produce a
+      # signed release APK. Runs once, no retry - test failures are real.
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Restore keystore
         env:
@@ -206,7 +211,7 @@ jobs:
           name: release-artifacts
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           # release-notes.md already carries the toolchain block, the store
           # changelog and the compare link; GitHub's generated list would append

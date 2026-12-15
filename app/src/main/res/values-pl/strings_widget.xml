@@ -7,5 +7,10 @@
     <string name="widget_locked_body">Dotknij, aby odblokować</string>
     <string name="widget_list_description">Ostatnie konwersacje</string>
     <string name="widget_unread_description">Nieprzeczytane wiadomości</string>
-    <string name="widget_unread_content_description">%1$d nieprzeczytanych</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d nieprzeczytana</item>
+        <item quantity="few">%1$d nieprzeczytane</item>
+        <item quantity="many">%1$d nieprzeczytanych</item>
+        <item quantity="other">%1$d nieprzeczytanych</item>
+    </plurals>
 </resources>

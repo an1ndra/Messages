@@ -29,7 +29,10 @@
     <string name="keywords_empty">Noch keine blockierten Stichwörter.</string>
     <string name="keywords_remove">Stichwort entfernen</string>
     <string name="keywords_subtitle_none">Keine</string>
-    <string name="keywords_subtitle_count">%1$d blockiert</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d blockiert</item>
+        <item quantity="other">%1$d blockiert</item>
+    </plurals>
     <string name="diagnostics_title">Diagnose</string>
     <string name="diagnostics_subtitle">Geräte- und App-Diagnose zur Fehlersuche</string>
     <string name="diagnostics_save">Speichern</string>
@@ -39,7 +42,6 @@
     <string name="settings_sim_unknown">Unbekannte SIM</string>
     <string name="mms_check_title">MMS-Unterstützung</string>
     <string name="mms_check_subtitle">Jede SIM-Karte auf MMS prüfen</string>
-    <string name="mms_check_summary">MMS ist bei %1$d von %2$d SIMs vom Anbieter aktiviert</string>
     <string name="mms_check_verdict_supported">Vom Anbieter aktiviert</string>
     <string name="mms_check_verdict_disabled">Bei diesem Anbieter deaktiviert</string>
     <string name="mms_check_verdict_no_carrier">Kein Netz auf dieser SIM-Karte</string>

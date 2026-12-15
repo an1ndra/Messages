@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.compose.material3.OutlinedTextField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,29 +99,46 @@ internal fun ChangeAffordance() {
 fun InboxSettingsScreen(
     vm: AppViewModel,
     onBack: () -> Unit,
+    onOpenRules: () -> Unit,
     scrollState: ScrollState = rememberScrollState()
 ) {
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var archiving by remember(revision) { mutableStateOf(vm.settings.archivingEnabled) }
     var pinned by remember(revision) { mutableStateOf(vm.settings.pinnedEnabled) }
     var leftAction by remember(revision) { mutableStateOf(vm.settings.swipeLeftAction) }
     var rightAction by remember(revision) { mutableStateOf(vm.settings.swipeRightAction) }
-    var pickingDirection by remember { mutableStateOf<SwipeDirection?>(null) }
+    var showSwipeActions by remember { mutableStateOf(false) }
+    var deliveryReports by remember(revision) { mutableStateOf(vm.settings.deliveryReportsEnabled) }
+    var drafts by remember(revision) { mutableStateOf(vm.settings.draftsEnabled) }
+    var simIndicator by remember(revision) { mutableStateOf(vm.settings.showSimIndicator) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
+    var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
     var delayed by remember(revision) { mutableStateOf(vm.settings.delayedSendingEnabled) }
     var delaySeconds by remember(revision) { mutableIntStateOf(vm.settings.delaySeconds) }
     var delayDialog by remember { mutableStateOf(false) }
+    var calendarDialog by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
-    var showRules by remember { mutableStateOf(false) }
-    val blockedNumbers by vm.blockedNumbers().collectAsState(initial = emptyList())
+    val blockedNumbers by vm.blockedNumbers().collectAsStateWithLifecycle(emptyList())
 
-    if (showRules) {
-        InboxCategoryRulesScreen(vm, onBack = { showRules = false })
+    if (showSwipeActions) {
+        SwipeActionsScreen(
+            leftAction = leftAction,
+            rightAction = rightAction,
+            onLeftChange = { picked ->
+                leftAction = picked
+                vm.settings.swipeLeftAction = picked
+            },
+            onRightChange = { picked ->
+                rightAction = picked
+                vm.settings.swipeRightAction = picked
+            },
+            onBack = { showSwipeActions = false }
+        )
         return
     }
 
@@ -142,6 +160,7 @@ fun InboxSettingsScreen(
             )
         }
     ) { padding ->
+        ProvideSettingsSearchJump(scrollState) {
         Column(
             Modifier
                 .padding(padding)
@@ -151,12 +170,22 @@ fun InboxSettingsScreen(
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            SettingsGroup {
+            SearchableSettingsCard(0) {
                 SettingsRow(
                     position = RowPosition.FIRST,
                     title = stringResource(R.string.settings_inbox_rules_title),
                     subtitle = stringResource(R.string.settings_inbox_rules_subtitle),
-                    onClick = { showRules = true }
+                    onClick = onOpenRules
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_calendar_title),
+                    subtitle = calendarLabel(
+                        vm.settings.calendarChoice,
+                        vm.settings.calendarSystem,
+                        context
+                    ),
+                    onClick = { calendarDialog = true }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
@@ -172,25 +201,25 @@ fun InboxSettingsScreen(
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.swipe_left_title),
-                    subtitle = stringResource(leftAction.labelRes()),
-                    onClick = { pickingDirection = SwipeDirection.LEFT },
+                    title = stringResource(R.string.settings_swipe_actions_title),
                     trailing = { ChangeAffordance() },
-                    preview = { SwipeActionPreview(SwipeDirection.LEFT, leftAction) }
-                )
-                SettingsRow(
-                    position = RowPosition.MIDDLE,
-                    title = stringResource(R.string.swipe_right_title),
-                    subtitle = stringResource(rightAction.labelRes()),
-                    onClick = { pickingDirection = SwipeDirection.RIGHT },
-                    trailing = { ChangeAffordance() },
-                    preview = { SwipeActionPreview(SwipeDirection.RIGHT, rightAction) }
+                    onClick = { showSwipeActions = true }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_unread_top_title),
                     checked = unreadAtTop,
                     onChecked = { unreadAtTop = it; vm.settings.unreadAtTopEnabled = it }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_delivery_reports_title),
+                    subtitle = stringResource(R.string.settings_delivery_reports_subtitle),
+                    checked = deliveryReports,
+                    onChecked = {
+                        deliveryReports = it
+                        vm.settings.deliveryReportsEnabled = it
+                    }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
@@ -206,11 +235,31 @@ fun InboxSettingsScreen(
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_advanced_emoji_button),
+                    checked = emojiButton,
+                    onChecked = { emojiButton = it; vm.settings.emojiButtonEnabled = it }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_blocking_title),
-                    subtitle = context.getString(
-                        R.string.settings_blocked_numbers_count, blockedNumbers.size
+                    subtitle = context.resources.getQuantityString(
+                        R.plurals.settings_blocked_numbers_count, blockedNumbers.size, blockedNumbers.size
                     ),
                     onClick = { showBlocked = true }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_drafts_title),
+                    subtitle = stringResource(R.string.settings_drafts_subtitle),
+                    checked = drafts,
+                    onChecked = { drafts = it; vm.settings.draftsEnabled = it }
+                )
+                SettingsRow(
+                    position = RowPosition.MIDDLE,
+                    title = stringResource(R.string.settings_sim_indicator),
+                    subtitle = stringResource(R.string.settings_sim_indicator_desc),
+                    checked = simIndicator,
+                    onChecked = { simIndicator = it; vm.settings.showSimIndicator = it }
                 )
                 SettingsRow(
                     position = if (delayed) RowPosition.MIDDLE else RowPosition.LAST,
@@ -235,6 +284,7 @@ fun InboxSettingsScreen(
 
             SettingsFooter(stringResource(R.string.settings_inbox_footer))
         }
+        }
     }
 
     if (showBlocked) {
@@ -245,20 +295,11 @@ fun InboxSettingsScreen(
         )
     }
 
-    pickingDirection?.let { dir ->
-        SwipeActionDialog(
-            current = if (dir == SwipeDirection.LEFT) leftAction else rightAction,
-            onPick = { picked ->
-                if (dir == SwipeDirection.LEFT) {
-                    leftAction = picked
-                    vm.settings.swipeLeftAction = picked
-                } else {
-                    rightAction = picked
-                    vm.settings.swipeRightAction = picked
-                }
-                pickingDirection = null
-            },
-            onDismiss = { pickingDirection = null }
+    if (calendarDialog) {
+        CalendarPickerDialog(
+            choice = vm.settings.calendarChoice,
+            onChoose = { vm.settings.calendarChoice = it },
+            onDismiss = { calendarDialog = false }
         )
     }
 
@@ -371,7 +412,9 @@ internal fun InboxCategoryRulesScreen(
     scrollState: ScrollState = rememberScrollState()
 ) {
     BackHandler(onBack = onBack)
-    val rules by vm.categoryRules.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
+    val rules by vm.categoryRules.collectAsStateWithLifecycle()
+    var categories by remember(revision) { mutableStateOf(vm.settings.inboxCategoriesEnabled) }
     var adding by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -404,18 +447,36 @@ internal fun InboxCategoryRulesScreen(
                 .padding(horizontal = SettingsLayout.SCREEN_PADDING)
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
+            SearchableSettingsCard(0) {
+                SettingsRow(
+                    position = RowPosition.SINGLE,
+                    title = stringResource(R.string.settings_inbox_categories_title),
+                    subtitle = stringResource(R.string.settings_inbox_categories_subtitle),
+                    checked = categories,
+                    onChecked = { on ->
+                        categories = on
+                        vm.settings.inboxCategoriesEnabled = on
+                        if (!on) vm.inboxCategory = null
+                    }
+                )
+            }
+            Spacer(Modifier.height(SettingsLayout.GROUP_GAP))
             // Nothing is drawn until the table has been read once: an empty
             // "no rules yet" under every tab was mistaken for rules going missing.
-            val byCategory = remember(rules) { rules?.let { InboxCategoryRules.group(it) } }
-            byCategory?.forEach { (category, inTab) ->
+            val sections = remember(rules) {
+                rules?.let { InboxCategoryRules.group(it).entries.toList() }
+            }
+            sections?.forEachIndexed { index, (category, inTab) ->
                 RuleSection(
                     category = category,
                     rules = inTab,
                     onDelete = { vm.deleteCategoryRule(it) }
                 )
-                Spacer(Modifier.height(12.dp))
+                // Only between sections: a spacer after the last one stacked
+                // with the footer's own gap and left a band above the note.
+                if (index != sections.lastIndex) Spacer(Modifier.height(12.dp))
             }
-            SettingsFooter(stringResource(R.string.settings_inbox_rules_subtitle))
+            SettingsFooter(stringResource(R.string.settings_inbox_rules_footer))
         }
     }
 

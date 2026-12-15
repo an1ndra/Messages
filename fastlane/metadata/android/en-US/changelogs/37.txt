@@ -1,0 +1,7 @@
+New in 1.0.34:
+• Inbox categories with your own rules, Back to top and settings search.
+• An attach tray at the keyboard's height, with one-tap replies.
+• A nudge for a text read and never answered, and a countdown while queued.
+• A two-pane layout on tablets and foldables; conversations open with an animation.
+• An MMS switch that leaves text-only messaging; sent contacts arrive as vCards.
+• Fixes: notification channels, delivery reports, OTP routing, inbox first paint and a camera crash.

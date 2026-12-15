@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.anindra.messages.ui.PhotoDecode
 import java.io.File
 
 /**
@@ -29,11 +30,20 @@ object GroupAvatarStore {
      * larger than [maxPx] on the longest side, so a big photo is never
      * materialised at full size just to be shrunk afterwards.
      */
-    fun sampleSizeFor(width: Int, height: Int, maxPx: Int = MAX_PX): Int {
-        if (width <= 0 || height <= 0 || maxPx <= 0) return 1
-        var sample = 1
-        while (maxOf(width, height) / sample > maxPx) sample *= 2
-        return sample
+    fun sampleSizeFor(width: Int, height: Int, maxPx: Int = MAX_PX): Int =
+        PhotoDecode.sampleSizeForLongestSide(width, height, maxPx)
+
+    /** Stored copies kept per install; replaced pictures used to accumulate. */
+    internal const val MAX_FILES = 16
+
+    /** Deletes all but the newest [maxFiles] copies in [dir] ([keep] excepted). */
+    internal fun pruneCopies(dir: File, maxFiles: Int = MAX_FILES, keep: File? = null) {
+        if (maxFiles < 1) return
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        files.sortedByDescending { it.lastModified() }
+            .drop(maxFiles)
+            .filter { it != keep }
+            .forEach { runCatching { it.delete() } }
     }
 
     /** [bitmap] scaled so its longest side is at most [maxPx]; the original is
@@ -73,6 +83,7 @@ object GroupAvatarStore {
         target.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
         if (scaled !== decoded) decoded.recycle()
         scaled.recycle()
+        pruneCopies(directory, keep = target)
         target.absolutePath
     }.getOrNull()
 

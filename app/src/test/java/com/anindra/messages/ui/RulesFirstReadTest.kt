@@ -44,13 +44,16 @@ class RulesFirstReadTest {
 
     @Test
     fun noSectionIsDrawnBeforeTheRulesArrive() {
+        // Anchored on the null-guarded grouping, not on the exact shape the
+        // sections are later turned into (the footer fix wraps it in
+        // `.entries.toList()`); renaming that should not fail this test.
         assertTrue(
             "the sections are drawn from a possibly-null answer",
-            screen.contains("rules?.let { InboxCategoryRules.group(it) }")
+            Regex("""rules\?\.let \{\s*InboxCategoryRules\.group\(it\)""").containsMatchIn(screen)
         )
         assertFalse(
             "the sections fall back to an empty grouping before the read",
-            screen.contains("InboxCategoryRules.group(rules)")
+            Regex("""InboxCategoryRules\.group\(rules\)""").containsMatchIn(screen)
         )
     }
 }

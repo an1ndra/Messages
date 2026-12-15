@@ -9,8 +9,8 @@ import org.junit.Test
  * With MMS switched off the app sends text only.
  *
  * A voice note, a picture and a contact card are all MMS parts, so the composer
- * must not offer any of them — and the slot the plus held carries the emoji
- * button instead, which is why turning MMS off also turns that setting on.
+ * must not offer any of them. Turning MMS off turns the emoji setting on so the
+ * button fills the empty slot; after that the setting alone hides the button.
  */
 class MmsDisabledComposerTest {
 
@@ -45,19 +45,58 @@ class MmsDisabledComposerTest {
     }
 
     @Test
-    fun theEmojiButtonTakesThePlusSlot() {
+    fun theEmojiSettingAloneDecidesTheButton() {
         assertTrue(
-            "the button is offered whenever attachments are not",
-            chat.contains("showEmojiButton = vm.settings.emojiButtonEnabled ||") &&
-                chat.contains("!vm.settings.mmsEnabled")
+            "the composer reads only the setting after the switch has done its job",
+            chat.contains("showEmojiButton = vm.settings.emojiButtonEnabled,")
+        )
+        assertFalse(
+            "there is no MMS override left in the composer",
+            chat.contains("showEmojiButton = vm.settings.emojiButtonEnabled ||")
         )
         assertTrue(
-            "and it is drawn in the slot the plus had, not a second one",
+            "it is drawn in the slot the plus had, not a second one",
             chat.contains("if (!attachEnabled) {") && chat.contains("} else IconButton(onClick = onAttach) {")
         )
         assertTrue(
             "the trailing emoji button must not double up",
             chat.contains("if (showEmojiButton && attachEnabled) {")
+        )
+    }
+
+    @Test
+    fun theDraftTakesTheEmptyEmojiSlotWhenBothButtonsAreGone() {
+        assertTrue(
+            "one condition owns the leading slot",
+            chat.contains("val hasLeadingButton = attachEnabled || showEmojiButton")
+        )
+        assertTrue(
+            "the 48dp slot is composed only when a button fills it",
+            chat.contains("if (hasLeadingButton) {")
+        )
+        assertTrue(
+            "with neither button the draft starts past the pill's round edge, not in a reserved slot",
+            chat.contains("Spacer(Modifier.width(28.dp))")
+        )
+    }
+
+    @Test
+    fun turningMmsOffTurnsTheEmojiSettingOnButItCanBeDisabledAfter() {
+        assertTrue(
+            "one helper owns the turn-off behaviour",
+            main.contains("fun setMmsEnabled(enabled: Boolean)")
+        )
+        assertTrue(
+            "the emoji button fills the slot the plus left",
+            main.contains("if (!enabled) settings.emojiButtonEnabled = true")
+        )
+        assertTrue(
+            "the settings switch uses that helper",
+            main.contains("onMmsEnabledChange = { on -> vm.setMmsEnabled(on) }")
+        )
+        assertTrue(
+            "the debug probe uses the same helper",
+            main.contains("if (probe == \"off\") vm.setMmsEnabled(false)")
         )
     }
 
@@ -83,24 +122,48 @@ class MmsDisabledComposerTest {
         val screen = source("ui/AdvancedSubScreens.kt")
         assertTrue(screen.contains("fun MmsSupportScreen("))
         assertTrue(screen.contains("R.string.settings_mms_enabled"))
-        assertTrue(screen.contains("onCheckedChange = onMmsEnabledChange"))
+        assertTrue(screen.contains("onChecked = onMmsEnabledChange"))
     }
 
     @Test
-    fun theSwitchAndTheCarriersShareOneCard() {
-        // Two cards read as two unrelated things: the switch answers the same
-        // question the carrier verdicts do, so they sit in one grouped list
-        // split by hairlines.
+    fun theRowsMatchTheAdvancedSettingsCard() {
         val screen = source("ui/AdvancedSubScreens.kt")
-        val card = screen.substringAfter("GroupedRowList(")
-            .substringBefore("SettingsFooter(")
-        assertTrue("the switch is in the card", card.contains("R.string.settings_mms_enabled"))
-        assertTrue("and so are the carrier verdicts", card.contains("checks.forEachIndexed"))
         val page = screen.substringAfter("fun MmsSupportScreen(")
             .substringBefore("@Composable\nprivate fun mmsCheckSubtitle")
-        assertFalse(
-            "a SettingsGroup would draw each row as its own card again",
-            page.contains("SettingsGroup {")
+        assertTrue(
+            "rows use the same group as Advanced settings",
+            page.contains("SettingsGroup {") || page.contains("SearchableSettingsCard(0) {")
         )
+        assertTrue("the switch is a SettingsRow", page.contains("SettingsRow("))
+        assertTrue("the switch opens the group", page.contains("RowPosition.FIRST"))
+        assertTrue("the carrier verdicts follow", page.contains("checks.forEachIndexed"))
+        assertTrue("the last verdict closes the group", page.contains("RowPosition.LAST"))
+        assertFalse("no custom row styling", page.contains("MmsCardRow("))
+        assertFalse("no separate hairline card", page.contains("GroupedRowList("))
+    }
+
+    @Test
+    fun theFooterSaysTheCheckIsNotAGuaranteeAtTheCardEdge() {
+        val screen = source("ui/AdvancedSubScreens.kt")
+        assertFalse("the count summary is gone", screen.contains("mms_check_summary"))
+        assertTrue(
+            "the note uses the standard footer alignment",
+            screen.contains("SettingsFooter(stringResource(R.string.mms_check_footer))")
+        )
+        assertFalse(
+            "the note is no longer indented to the row text",
+            screen.contains("horizontalPadding = SettingsLayout.ROW_CONTENT_PADDING")
+        )
+        val app = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "app") }
+            .firstOrNull { File(it, "src").isDirectory }
+            ?: error("app/src not found")
+        val strings = File(app, "src/main/res/values/strings_advanced.xml").readText()
+        val footer = Regex("""<string name="mms_check_footer">([^<]*)</string>""")
+            .find(strings)?.groupValues?.get(1) ?: error("mms_check_footer missing")
+        assertTrue("still says it is only a check", footer.contains("does not confirm"))
+        assertTrue("says why it cannot confirm", footer.contains("cannot test"))
+        assertTrue("says plainly it is not guaranteed", footer.contains("never guaranteed"))
+        assertTrue("the old carrier/APN essay is gone", footer.length < 250)
     }
 }

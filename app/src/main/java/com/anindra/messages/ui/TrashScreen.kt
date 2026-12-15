@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberUpdatedState
 
 import android.widget.Toast
@@ -25,7 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,8 +91,8 @@ fun TrashScreen(
     messageListState: LazyListState = rememberLazyListState()
 ) {
     BackHandler(onBack = onBack)
-    val conversations by vm.trashedConversations().collectAsState(initial = emptyList())
-    val messages by vm.trashedMessages().collectAsState(initial = emptyList())
+    val conversations by vm.trashedConversations().collectAsStateWithLifecycle(emptyList())
+    val messages by vm.trashedMessages().collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -211,10 +212,7 @@ fun TrashScreen(
                 title = { Text(stringResource(R.string.trash_empty)) },
                 text = {
                     DialogText(
-                        String.format(
-                            context.getString(R.string.trash_empty_confirm),
-                            conversations.size + messages.size
-                        )
+                        context.resources.getQuantityString(R.plurals.trash_empty_confirm, conversations.size + messages.size, conversations.size + messages.size)
                     )
                 },
                 confirmButton = {
@@ -355,7 +353,7 @@ internal fun TrashRow(
         }
         IconButton(onClick = onRestore) {
             Icon(
-                Icons.Rounded.Undo,
+                Icons.AutoMirrored.Rounded.Undo,
                 contentDescription = stringResource(R.string.access_restore),
                 modifier = Modifier.size(22.dp),
                 tint = MaterialTheme.colorScheme.primary
@@ -415,7 +413,7 @@ internal fun TrashMessageRow(
         }
         IconButton(onClick = onRestore) {
             Icon(
-                Icons.Rounded.Undo,
+                Icons.AutoMirrored.Rounded.Undo,
                 contentDescription = stringResource(R.string.access_restore),
                 modifier = Modifier.size(22.dp),
                 tint = MaterialTheme.colorScheme.primary

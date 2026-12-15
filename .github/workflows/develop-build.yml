@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK 21
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -49,6 +49,12 @@ jobs:
           V=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d '"' -f2)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Building $V from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+
+      # Unit tests gate the manual build too. Runs once, no retry - test
+      # failures are real; only the assemble step below retries on cold-cache
+      # dependency failures.
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       # Signing is optional: with keystore secrets the APK is release-signed
       # (installs as an update over a released build); otherwise a debug APK is

@@ -7,28 +7,47 @@
     <string name="conversations_press_back_exit">Press back again to exit</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Type names or phone numbers</string>
+    <string name="new_group_mms_title">New group MMS</string>
+    <string name="new_group_anyone_else">Anyone else?</string>
+    <string name="new_group_title">New group conversation</string>
     <string name="new_chat_title">New conversation</string>
-    <string name="new_chat_hint">Enter name or phone number</string>
+    <string name="group_name_title">Add group name</string>
+    <string name="group_name_field">Group name (optional)</string>
+    <string name="group_name_visibility">Only you can see this group name</string>
+    <string name="group_name_clear">Clear text</string>
+    <string name="group_name_remaining">%1$s characters remaining</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Mobile %s</string>
+    <string name="new_chat_to">To:</string>
+    <string name="new_chat_hint">Type name or phone number</string>
     <string name="new_chat_only_phone">Only phone numbers can be messaged</string>
-    <string name="new_chat_send_to">Send to “%s”</string>
+    <string name="new_chat_send_to">Send to %s</string>
     <string name="text_placeholder">Message</string>
     <string name="conversations_archived">Archived</string>
-    <string name="conversations_spam_blocked">Spam &amp; Blocked</string>
+    <string name="conversations_spam_blocked">Blocked</string>
     <string name="conversations_back_to_top">Back to top</string>
-    <string name="conversations_spam_blocked_empty">No spam or blocked conversations</string>
+    <string name="conversations_spam_blocked_empty">No blocked conversations</string>
     <string name="spam_tab_conversations">Conversations</string>
     <string name="spam_tab_messages">Messages</string>
     <string name="spam_blocked_messages_empty">No blocked messages</string>
     <string name="spam_message_deleted">Message deleted</string>
     <string name="conversations_messages">Messages</string>
     <string name="conversations_me">Me</string>
+    <string name="owner_avatar_title">Your profile photo</string>
+    <string name="owner_avatar_body">Shown on the avatar in the top bar.</string>
+    <string name="owner_avatar_add">Add photo</string>
+    <string name="owner_avatar_remove">Remove photo</string>
     <string name="conversations_allow_sms_access">Allow SMS access</string>
     <string name="conversations_sms_permission">Messages needs permission to read your SMS so your conversations appear here.</string>
 
     <string name="convo_close_search">Close search</string>
     <string name="convo_back_to_inbox">Back to inbox</string>
     <string name="spam_empty">Empty</string>
-    <string name="spam_empty_confirm">This removes all %d items from this tab. This cannot be undone.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">This removes %1$d item from this tab. This cannot be undone.</item>
+        <item quantity="other">This removes all %1$d items from this tab. This cannot be undone.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Blocked conversation deleted</string>
     <string name="spam_conversations_cleared">Blocked conversations cleared</string>
     <string name="spam_messages_cleared">Blocked messages cleared</string>
@@ -57,9 +76,12 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Categories &amp; rules</string>
     <string name="settings_inbox_rules_subtitle">Send a word or a sender to a tab</string>
+    <string name="settings_inbox_rules_footer">Rules run before automatic sorting. Saving or deleting a rule re-files the chats it matches right away.</string>
     <string name="inbox_rules_add">Add rule</string>
     <string name="inbox_rules_kind_keyword">Keyword</string>
     <string name="inbox_rules_kind_sender">Sender</string>
     <string name="inbox_rules_empty">No rules yet</string>
     <string name="inbox_rules_pattern_hint">Word or sender</string>
+    <string name="settings_inbox_categories_title">Show categories</string>
+    <string name="settings_inbox_categories_subtitle">Category tabs on the main screen</string>
 </resources>

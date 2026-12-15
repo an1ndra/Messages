@@ -7,28 +7,49 @@
     <string name="conversations_press_back_exit">Naciśnij ponownie wstecz, aby wyjść</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">Wpisz nazwy lub numery telefonów</string>
+    <string name="new_group_mms_title">Nowa grupa MMS</string>
+    <string name="new_group_anyone_else">Ktoś jeszcze?</string>
+    <string name="new_group_title">Nowa rozmowa grupowa</string>
     <string name="new_chat_title">Nowa rozmowa</string>
-    <string name="new_chat_hint">Wpisz imię lub numer telefonu</string>
+    <string name="group_name_title">Dodaj nazwę grupy</string>
+    <string name="group_name_field">Nazwa grupy (opcjonalnie)</string>
+    <string name="group_name_visibility">Tylko Ty widzisz tę nazwę grupy</string>
+    <string name="group_name_clear">Wyczyść tekst</string>
+    <string name="group_name_remaining">Pozostało znaków: %1$s</string>
+    <string name="group_name_counter">%1$d/%2$d</string>
+    <string name="contact_mobile">Komórka %s</string>
+    <string name="new_chat_to">Do:</string>
+    <string name="new_chat_hint">Wpisz nazwę lub numer telefonu</string>
     <string name="new_chat_only_phone">Do numerów telefonów można wysyłać wiadomości</string>
-    <string name="new_chat_send_to">Wyślij do „%s”</string>
+    <string name="new_chat_send_to">Wyślij pod numer %s</string>
     <string name="text_placeholder">Wiadomość tekstowa</string>
     <string name="conversations_archived">Zarchiwizowane</string>
-    <string name="conversations_spam_blocked">Spam i zablokowane</string>
+    <string name="conversations_spam_blocked">Zablokowane</string>
     <string name="conversations_back_to_top">Wróć na górę</string>
-    <string name="conversations_spam_blocked_empty">Brak rozmów ze spamem lub zablokowanych</string>
+    <string name="conversations_spam_blocked_empty">Brak zablokowanych rozmów</string>
     <string name="spam_tab_conversations">Rozmowy</string>
     <string name="spam_tab_messages">Wiadomości</string>
     <string name="spam_blocked_messages_empty">Brak zablokowanych wiadomości</string>
     <string name="spam_message_deleted">Usunięto wiadomość</string>
     <string name="conversations_messages">Wiadomości</string>
     <string name="conversations_me">Ja</string>
+    <string name="owner_avatar_title">Twoje zdjęcie profilowe</string>
+    <string name="owner_avatar_body">Wyświetlane na awatarze na górnym pasku.</string>
+    <string name="owner_avatar_add">Dodaj zdjęcie</string>
+    <string name="owner_avatar_remove">Usuń zdjęcie</string>
     <string name="conversations_allow_sms_access">Zezwól na dostęp do SMS</string>
     <string name="conversations_sms_permission">Aplikacja Wiadomości wymaga uprawnień do odczytu Twoich wiadomości SMS, aby rozmowy pojawiały się tutaj.</string>
 
     <string name="convo_close_search">Zamknij wyszukiwanie</string>
     <string name="convo_back_to_inbox">Wróć do skrzynki odbiorczej</string>
     <string name="spam_empty">Opróżnij</string>
-    <string name="spam_empty_confirm">Spowoduje to usunięcie wszystkich %d elementów z tej karty. Nie można tego cofnąć.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Spowoduje to usunięcie %1$d elementu z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="few">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="many">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+        <item quantity="other">Spowoduje to usunięcie wszystkich %1$d elementów z tej karty. Nie można tego cofnąć.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Usunięto zablokowaną rozmowę</string>
     <string name="spam_conversations_cleared">Usunięto zablokowane rozmowy</string>
     <string name="spam_messages_cleared">Usunięto zablokowane wiadomości</string>
@@ -57,9 +78,12 @@
     <string name="inbox_category_spam">Spam</string>
     <string name="settings_inbox_rules_title">Kategorie i reguły</string>
     <string name="settings_inbox_rules_subtitle">Kieruj słowo lub nadawcę do zakładki</string>
+    <string name="settings_inbox_rules_footer">Reguły są sprawdzane przed domysłami aplikacji. Zapisanie lub usunięcie reguły od razu przenosi pasujące rozmowy.</string>
     <string name="inbox_rules_add">Dodaj regułę</string>
     <string name="inbox_rules_kind_keyword">Słowo kluczowe</string>
     <string name="inbox_rules_kind_sender">Nadawca</string>
     <string name="inbox_rules_empty">Brak reguł</string>
     <string name="inbox_rules_pattern_hint">Słowo lub nadawca</string>
+    <string name="settings_inbox_categories_title">Pokaż kategorie</string>
+    <string name="settings_inbox_categories_subtitle">Karty kategorii na ekranie głównym</string>
 </resources>

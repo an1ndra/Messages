@@ -1,6 +1,6 @@
 # Blank issues are on now, so a template is never in the way.
 blank_issues_enabled: true
 contact_links:
-  - name: Question or discussion
-    url: https://github.com/an1ndra/Messages/discussions
-    about: Ask anything that isn't a bug or feature request.
+  - name: Ask a question
+    url: https://github.com/an1ndra/Messages/discussions/categories/help-support
+    about: Usage questions, setup help, and anything that isn't a bug or feature request.

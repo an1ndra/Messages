@@ -1,6 +1,10 @@
 package com.anindra.messages.ui
 
+import android.content.ClipData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.ClipboardManager
 import android.content.Intent
+import android.widget.Toast
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,6 +12,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,9 +71,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +99,32 @@ import com.anindra.messages.data.ContactLookup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+internal fun DetailsTopBar(onBack: () -> Unit) {
+    TopAppBar(
+        title = {},
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.icon_back))
+            }
+        }
+    )
+}
+
+/**
+ * The page while the participant table is still answering: the real app bar,
+ * so Back works and the tap does not land on a dead window, but no body. The
+ * body depends on whether this is a group, and guessing that from the primary
+ * address painted one member's 1:1 page first.
+ */
+@Composable
+internal fun DetailsLoading(onBack: () -> Unit) {
+    Scaffold(topBar = { DetailsTopBar(onBack) }) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun ContactDetailsScreen(
     vm: AppViewModel,
     conversationId: Long,
@@ -98,13 +133,29 @@ onBack: () -> Unit,
     scrollState: ScrollState = rememberScrollState()
 ) {
     val context = LocalContext.current
-    val convo by vm.conversationById(conversationId).collectAsState(initial = null)
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val copyNumber = remember(context) {
+        NumberCopy(
+            write = { number ->
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.icon_copy), number
+                )
+            },
+            notify = {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.chat_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+    val convo by vm.conversationById(conversationId).collectAsStateWithLifecycle(null)
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
     if (convo == null) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+        DetailsLoading(onBack)
         return
     }
     val address = convo!!.address
@@ -130,19 +181,45 @@ onBack: () -> Unit,
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var showBlockDialog by remember { mutableStateOf(false) }
-    val bubbleRevision by vm.settings.revision.collectAsState()
+    val bubbleRevision by vm.settings.revision.collectAsStateWithLifecycle()
     var bubbleEnabled by remember(bubbleRevision) {
         mutableStateOf(vm.settings.bubblesFor(conversationId))
     }
     var numberIsBlocked by remember { mutableStateOf(false) }
     LaunchedEffect(address) { numberIsBlocked = vm.isNumberBlocked(address) }
 
-    val membershipRevision by vm.membershipRevision.collectAsState()
-    var recipients by remember(address) { mutableStateOf(listOf(address)) }
-    LaunchedEffect(conversationId, membershipRevision) {
-        recipients = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
+    // Null until the participant table has answered. Seeding this with the
+    // conversation's primary address made a group render as that one person's
+    // 1:1 page for the first frame — avatar, number, Call/Contact, Block —
+    // before the real member list arrived and swapped the page.
+    var members by remember(conversationId, address) { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(conversationId, address, membershipRevision) {
+        members = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
+    }
+    val recipients = members
+    // Already in Contacts? Then the action opens that person instead of
+    // offering to add them a second time. Asked alongside the participant query,
+    // and the page waits for both: painting the body first meant drawing
+    // "Contact" — the add action — for a saved contact until the answer landed.
+    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
+    var contactsLoaded by remember(address) { mutableStateOf(false) }
+    LaunchedEffect(address) {
+        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
+        contactsLoaded = true
+    }
+
+    if (recipients == null || !contactsLoaded) {
+        DetailsLoading(onBack)
+        return
     }
     val isGroup = recipients.size > 1
+    LaunchedEffect(conversationId, isGroup, recipients.size) {
+        android.util.Log.d(
+            "ContactDetails",
+            "conversation=$conversationId recipients=${recipients.size} group=$isGroup"
+        )
+    }
     val groupTitle = if (isGroup) {
         vm.conversationGroupTitle(conversationId)
             .ifBlank { ContactDetails.title(name, address, display) }
@@ -173,27 +250,11 @@ onBack: () -> Unit,
     // typing inserts into the middle of it.
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
-    // Already in Contacts? Then the action opens that person instead of
-    // offering to add them a second time.
-    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
-    var contactsLoaded by remember(address) { mutableStateOf(false) }
-    LaunchedEffect(address) {
-        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
-        contactsLoaded = true
-    }
-
     BackHandler(onBack = onBack)
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.icon_back))
-                    }
-                }
-            )
+            DetailsTopBar(onBack)
         }
     ) { padding ->
         Column(
@@ -209,10 +270,18 @@ onBack: () -> Unit,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(contentAlignment = Alignment.BottomEnd) {
-                    PersonAvatar(
-                        address,
+                    ConversationAvatar(
+                        // The conversation's own name, not the title painted
+                        // below it: for an alphanumeric sender the title is the
+                        // formatted address, which reads as a different string
+                        // and yields an initial ("V" for VK-HDFC-T) where the
+                        // list and the chat header draw the silhouette.
+                        name = name,
+                        address = address,
+                        groupTitle = if (isGroup) groupTitle else "",
                         size = 96.dp,
-                        photoModel = groupAvatar.takeIf { it.isNotBlank() }
+                        photoModel = groupAvatar.takeIf { it.isNotBlank() },
+                        memberAddresses = recipients
                     )
                     // Only a group can carry a picture; a 1:1 already draws the
                     // contact's own photo and Contacts owns that.
@@ -329,7 +398,17 @@ onBack: () -> Unit,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerInput(number) {
+                                    detectTapGestures(onLongPress = { copyNumber(address) })
+                                }
+                                .semantics {
+                                    onLongClick(label = context.getString(R.string.icon_copy)) {
+                                        copyNumber(address)
+                                        true
+                                    }
+                                }
                         )
                     }
                 }
@@ -361,8 +440,8 @@ onBack: () -> Unit,
                         // Saved contacts get a plain profile icon and an "Info"
                         // label, matching Google Messages: the person already
                         // exists, so there is nothing to add.
-                        if (contactsLoaded && savedContact != null) {
-                            DetailActionButton(
+                        when {
+                            savedContact != null -> DetailActionButton(
                                 icon = Icons.Rounded.Person,
                                 label = stringResource(R.string.action_info),
                                 onClick = {
@@ -371,8 +450,7 @@ onBack: () -> Unit,
                                     )
                                 }
                             )
-                        } else {
-                            DetailActionButton(
+                            else -> DetailActionButton(
                                 // Same plain profile icon as the saved case: only the
                                 // label says whether this adds or opens the contact.
                                 icon = Icons.Rounded.Person,
@@ -466,7 +544,7 @@ onBack: () -> Unit,
                 ) {
                     Text(
                         if (isGroup) {
-                            context.getString(R.string.contact_people_count, recipients.size)
+                            context.resources.getQuantityString(R.plurals.contact_people_count, recipients.size, recipients.size)
                         } else {
                             stringResource(R.string.contact_one_person)
                         },
@@ -573,7 +651,9 @@ internal fun DetailActionButton(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .width(48.dp)
+            .clickable(onClick = onClick)
     ) {
         Box(
             Modifier
@@ -592,7 +672,14 @@ internal fun DetailActionButton(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // A label wider than the icon must not widen the button: the two
+            // actions sit in a centred row, so any width change moves both
+            // icons (Contact vs Info, or a label that arrives late).
+            modifier = Modifier.wrapContentWidth(
+                Alignment.CenterHorizontally,
+                unbounded = true
+            )
         )
     }
 }

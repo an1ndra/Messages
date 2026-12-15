@@ -1,6 +1,7 @@
 package com.anindra.messages.ui.legacy
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -131,7 +132,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appInfo = remember(context) { com.anindra.messages.crash.CrashReporter.appInfo(context) }
 
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var themeDialog by remember { mutableStateOf(false) }
     var calendarDialog by remember { mutableStateOf(false) }
@@ -148,6 +149,7 @@ fun SettingsScreen(
     val privacyMode by remember(revision) { mutableStateOf(vm.settings.privacyModeEnabled) }
     var forwarding by remember(revision) { mutableStateOf(vm.settings.forwardingEnabled) }
     var unreadAtTop by remember(revision) { mutableStateOf(vm.settings.unreadAtTopEnabled) }
+    var emojiButton by remember(revision) { mutableStateOf(vm.settings.emojiButtonEnabled) }
     var scheduledMessages by remember(revision) { mutableStateOf(vm.settings.scheduledMessagesEnabled) }
     var delayedSending by remember(revision) { mutableStateOf(vm.settings.delayedSendingEnabled) }
     var delaySeconds by remember(revision) { mutableIntStateOf(vm.settings.delaySeconds) }
@@ -195,7 +197,7 @@ fun SettingsScreen(
     val showImportResult: (com.anindra.messages.data.Repository.ImportResult) -> Unit = { result ->
         val msg = when (result) {
             is com.anindra.messages.data.Repository.ImportResult.Success ->
-                if (result.merged != null) String.format(context.getString(R.string.settings_restored_msg), result.merged)
+                if (result.merged != null) context.resources.getQuantityString(R.plurals.settings_restored_msg, result.merged, result.merged)
                 else context.getString(R.string.settings_backup_restored)
             is com.anindra.messages.data.Repository.ImportResult.Error ->
                 String.format(context.getString(R.string.settings_import_failed), result.message)
@@ -478,16 +480,22 @@ fun SettingsScreen(
                     checked = unreadAtTop,
                     onChecked = { unreadAtTop = it; vm.settings.unreadAtTopEnabled = it }
                 )
+                SettingsRow(
+                    title = stringResource(R.string.settings_advanced_emoji_button),
+                    subtitle = stringResource(R.string.settings_advanced_emoji_button_desc),
+                    checked = emojiButton,
+                    onChecked = { emojiButton = it; vm.settings.emojiButtonEnabled = it }
+                )
             }
 
-            val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+            val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
             if (scheduledAll.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 SettingsCard(3) {
                     SettingsRow(
                         title = stringResource(R.string.settings_scheduled_manage_title),
-                        subtitle = context.getString(
-                            R.string.settings_scheduled_count, scheduledAll.size
+                        subtitle = context.resources.getQuantityString(
+                            R.plurals.settings_scheduled_count, scheduledAll.size, scheduledAll.size
                         ),
                         onClick = onOpenScheduled
                     )
@@ -1019,6 +1027,12 @@ fun SettingsScreen(
                         }
                         if (periodicBackup) {
                             Text(
+                                stringResource(R.string.settings_periodic_backup_unencrypted_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
                                 stringResource(R.string.settings_periodic_backup_interval_title),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1060,6 +1074,9 @@ fun SettingsScreen(
                             pinMode = null
                             showRawBackupWarning = true
                         }
+                        // New PIN backups are v2 (600k iterations, 6+ digits);
+                        // ENTER still accepts legacy 4-digit v1 PINs.
+                        mode == PinDialogMode.SET && pin.length < 6 -> pinError = context.getString(R.string.settings_pin_error_too_short_6)
                         pin.length < 4 -> pinError = context.getString(R.string.settings_pin_error_too_short)
                         mode == PinDialogMode.SET && pin != pinConfirm ->
                             pinError = context.getString(R.string.settings_pin_error_mismatch)

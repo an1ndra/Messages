@@ -41,12 +41,20 @@
     <string name="settings_pin_error_mismatch">PIN이 일치하지 않습니다</string>
     <string name="convo_moved_to_trash">대화가 휴지통으로 이동되었습니다</string>
     <string name="convo_archived">대화 보관됨</string>
+    <string name="archive_inbound_choice_title">보관된 대화의 새 메시지</string>
+    <string name="archive_inbound_choice_body">새 메시지가 오면 보관된 대화가 보통 받은편지함으로 돌아갑니다. 지금부터 어떻게 할지 선택하세요. 이 선택은 기억됩니다.</string>
+    <string name="archive_inbound_choice_inbox">받은편지함으로 이동</string>
+    <string name="archive_inbound_choice_archive">보관된 상태로 유지</string>
     <string name="action_undo">실행 취소</string>
     <string name="lock_error_no_screen_lock">이 기기에 화면 잠금(지문, 얼굴 또는 PIN)이 없으므로 앱 잠금을 사용할 수 없습니다.</string>
     <string name="sim_default">기본</string>
     <string name="time_yesterday">어제</string>
     <string name="link_warning_confirm">외부 링크 열기 전에 확인</string>
     <string name="notification_channel_desc">새 메시지 알림</string>
+    <string name="notification_channel_mms_download_title">메시지 다운로드</string>
+    <string name="notification_channel_mms_download_desc">사진 또는 동영상 메시지를 다운로드하는 동안 표시됩니다</string>
+    <string name="notification_channel_mms_download_failed_title">다운로드 실패</string>
+    <string name="notification_channel_mms_download_failed_desc">통신사에서 메시지를 다운로드할 수 없을 때 표시됩니다</string>
     <string name="notification_channel_direct_title">다이렉트 메시지</string>
     <string name="notification_channel_group_title">그룹 메시지</string>
     <string name="notification_channel_unknown_title">알 수 없는 발신자</string>
@@ -78,11 +86,6 @@
     <string name="suggestion_cant_make_it">못 갈 것 같아요</string>
     <string name="suggestion_hello">안녕</string>
     <string name="suggestion_got_it">알겠어</string>
-    <string name="notif_nudge_title">답장을 기다리는 중</string>
-    <string name="notif_nudge_title_to">%1$s에게 답장할까요?</string>
-    <string name="notif_nudge_private">답장을 기다리는 대화가 있습니다</string>
-    <string name="notif_nudge_channel_title">답장 알림</string>
-    <string name="notif_nudge_channel_desc">답장하지 않은 메시지에 대한 알림</string>
     <string name="notif_scheduled_title">예약된 메시지</string>
     <string name="notif_scheduled_to">%1$s에게</string>
     <string name="notif_scheduled_private">전송 대기 중</string>
@@ -102,6 +105,7 @@
     <string name="crash_report_saved">Downloads/Messages에 저장했습니다</string>
     <string name="crash_report_clip_label">Messages 크래시 보고서</string>
     <string name="convo_moved_to_trash_count">%1$d개의 대화가 휴지통으로 이동되었습니다</string>
+    <string name="convo_deleted_count">%1$d개의 대화가 삭제되었습니다</string>
     <string name="convo_archived_count">%1$d개의 대화가 보관되었습니다</string>
     <string name="sheet_multi_select">더 선택</string>
 </resources>

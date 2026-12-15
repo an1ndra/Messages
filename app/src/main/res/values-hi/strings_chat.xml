@@ -19,11 +19,23 @@
     <string name="chat_media_location">स्थान</string>
     <string name="location_use_mine">मेरा स्थान उपयोग करें</string>
     <string name="location_hint">स्थान लिंक चिपकाएँ या जगह लिखें</string>
+    <string name="location_precision_warning">जिसे भी आप भेजेंगे, वह इस स्थान को दिखाई गई सटीकता के साथ देख सकता है।</string>
+    <string name="location_reload">नई लोकेशन लें</string>
+    <string name="location_locating">लोकेशन ढूँढी जा रही है…</string>
+    <string name="location_waiting">सटीक सिग्नल की प्रतीक्षा</string>
+    <string name="location_accuracy">%1$s तक सटीक</string>
+    <string name="location_imprecise">अभी बहुत सटीक नहीं</string>
+    <string name="attach_wrong_image">यह फ़ाइल छवि नहीं है</string>
+    <string name="attach_wrong_video">यह फ़ाइल वीडियो नहीं है</string>
+    <string name="attach_wrong_audio">यह फ़ाइल ऑडियो फ़ाइल नहीं है</string>
     <string name="mms_download_title">संदेश डाउनलोड हो रहा है</string>
     <string name="mms_download_text">आपका ऑपरेटर इसे ला रहा है</string>
+    <string name="mms_download_failed_title">संदेश डाउनलोड नहीं हो सका</string>
+    <string name="mms_download_failed_text">आपके ऑपरेटर ने त्रुटि की सूचना दी। फिर से कोशिश करने के लिए टैप करें।</string>
     <string name="chat_media_contact">संपर्क</string>
     <string name="chat_media_audio">ऑडियो</string>
     <string name="chat_media_camera">कैमरा</string>
+    <string name="chat_media_video">वीडियो</string>
     <string name="chat_media_gallery">गैलरी</string>
     <string name="chat_location_title">अपना स्थान साझा करें</string>
     <string name="chat_location_body">आपकी मौजूदा जगह का Google Maps लिंक इस चैट में भेजा जाएगा।</string>
@@ -49,8 +61,8 @@
 
     <string name="chat_voice_saved">वॉइस संदेश Music/Messages में सहेजा गया</string>
     <string name="chat_voice_save_failed">वॉइस संदेश सहेजा नहीं जा सका</string>
-    <string name="chat_save_contact">संपर्क सहेजें</string>
-    <string name="chat_add_to_contacts">संपर्कों में जोड़ें</string>
+    <string name="chat_save_contact">सहेजें</string>
+    <string name="chat_add_to_contacts">जोड़ें</string>
     <string name="chat_contact_saved">संपर्क Downloads/Messages में सहेजा गया</string>
     <string name="chat_contact_save_failed">संपर्क सहेजा नहीं जा सका</string>
     <string name="chat_mms_disabled">MMS बंद है — फ़ोटो और वॉइस नोट नहीं भेजे जा सकते</string>
@@ -123,13 +135,19 @@
     <string name="chat_status_retry">पुनः प्रयास करने के लिए टैप करें</string>
     <string name="chat_draft_prefix">"ड्राफ्ट: "</string>
     <string name="chat_scheduled_prefix">"निर्धारित: "</string>
-    <string name="chat_sending_countdown">%d सेकंड में भेजा जा रहा है...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">%1$d सेकंड में भेजा जा रहा है...</item>
+        <item quantity="other">%1$d सेकंड में भेजा जा रहा है...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">आप %s जैसे अल्फ़ान्यूमेरिक प्रेषकों को संदेश नहीं भेज सकते। केवल फ़ोन नंबर समर्थित हैं।</string>
     <string name="chat_alphanumeric_notice">%s उत्तर प्राप्त नहीं कर सकता। केवल फ़ोन नंबर समर्थित हैं।</string>
     <string name="chat_unlock_dialog">अनलॉक करें</string>
     <string name="chat_lock_dialog">लॉक करें</string>
     <string name="chat_message_deleted">संदेश हटाया गया</string>
-    <string name="chat_messages_deleted">%d संदेश हटाए गए</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d संदेश हटाया गया</item>
+        <item quantity="other">%1$d संदेश हटाए गए</item>
+    </plurals>
     <string name="chat_trash">कूड़े में भेजें</string>
     <string name="status_not_sent">भेजा नहीं गया</string>
     <string name="chat_search_result">खोज परिणाम</string>
@@ -145,7 +163,15 @@
     <string name="chat_starred">संदेश स्टार किया गया</string>
     <string name="chat_unstarred">स्टार हटाया गया</string>
     <string name="chat_message_starred">स्टार किया गया संदेश</string>
-    <string name="chat_album_photos">%1$d फ़ोटो</string>
-    <string name="chat_album_more">%1$d और फ़ोटो</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d फ़ोटो</item>
+        <item quantity="other">%1$d फ़ोटो</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d और फ़ोटो</item>
+        <item quantity="other">%1$d और फ़ोटो</item>
+    </plurals>
     <string name="chat_album_previous">पिछली फ़ोटो</string>
+    <string name="chat_video_too_large">यह वीडियो आपके ऑपरेटर की MMS सीमा के लिए बहुत बड़ा है</string>
+    <string name="chat_segment_count_desc">%1$d वर्ण शेष, %2$d संदेश</string>
 </resources>

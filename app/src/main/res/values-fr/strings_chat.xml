@@ -18,22 +18,34 @@
     <string name="chat_select_time">Sélectionner l\'heure</string>
     <string name="chat_media_location">Position</string>
     <string name="location_use_mine">Utiliser ma position</string>
-    <string name="location_hint">Collez un lien de position ou saisissez un lieu</string>
+    <string name="location_hint">Collez un lien vers un lieu ou saisissez un lieu</string>
+    <string name="location_precision_warning">Toute personne destinataire peut voir cet endroit avec la précision affichée.</string>
+    <string name="location_reload">Obtenir une nouvelle position</string>
+    <string name="location_locating">Recherche de la position…</string>
+    <string name="location_waiting">En attente d un signal précis</string>
+    <string name="location_accuracy">Précision de %1$s</string>
+    <string name="location_imprecise">Pas encore très précise</string>
+    <string name="attach_wrong_image">Ce fichier n\'est pas une image</string>
+    <string name="attach_wrong_video">Ce fichier n\'est pas une vidéo</string>
+    <string name="attach_wrong_audio">Ce fichier n\'est pas un fichier audio</string>
     <string name="mms_download_title">Téléchargement du message</string>
-    <string name="mms_download_text">Votre opérateur le récupère</string>
+    <string name="mms_download_text">Votre opérateur est en train de le récupérer</string>
+    <string name="mms_download_failed_title">Impossible de télécharger le message</string>
+    <string name="mms_download_failed_text">Votre opérateur a signalé une erreur. Appuyez pour réessayer.</string>
     <string name="chat_media_contact">Contact</string>
     <string name="chat_media_audio">Audio</string>
     <string name="chat_media_camera">Appareil photo</string>
+    <string name="chat_media_video">Vidéo</string>
     <string name="chat_media_gallery">Galerie</string>
     <string name="chat_location_title">Partager votre position</string>
-    <string name="chat_location_body">Un lien Google Maps vers l\'endroit où vous êtes sera envoyé dans cette conversation.</string>
+    <string name="chat_location_body">Un lien Google Maps vers l\'endroit où vous vous trouvez actuellement sera envoyé dans cette conversation.</string>
     <string name="chat_location_send">Envoyer</string>
-    <string name="chat_location_unavailable">Impossible d\'obtenir votre position. Réessayez dans un instant.</string>
-    <string name="chat_location_permission">L\'autorisation de localisation est nécessaire pour partager votre position.</string>
-    <string name="chat_contact_unavailable">Ce contact n\'a aucun numéro à envoyer.</string>
-    <string name="chat_camera_unavailable">Aucune application d\'appareil photo sur cet appareil pour prendre une photo.</string>
+    <string name="chat_location_unavailable">Impossible de déterminer votre position. Veuillez réessayer dans quelques instants.</string>
+    <string name="chat_location_permission">L\'autorisation d\'accès à la localisation est nécessaire pour partager votre position.</string>
+    <string name="chat_contact_unavailable">Ce contact ne dispose d\'aucun numéro à envoyer.</string>
+    <string name="chat_camera_unavailable">Aucune application appareil photo n\'est installée sur cet appareil pour prendre une photo.</string>
     <string name="db_newer_title">Cette version est plus ancienne que vos messages</string>
-    <string name="db_newer_body">Vos messages ont été ouverts pour la dernière fois par une version plus récente de Messages (données v%2$d, cette version v%1$d). Cette version ne peut pas les lire : ils ont été mis de côté sous %3$s et Messages démarre vide. Installez la version plus récente pour les récupérer.</string>
+    <string name="db_newer_body">Vos messages ont été ouverts pour la dernière fois avec une version plus récente de Messages (données : v%2$d, cette version : v%1$d). Cette version ne peut pas les lire ; ils ont donc été déplacés vers %3$s et Messages démarre vide. Installez la version plus récente pour les récupérer.</string>
     <string name="db_newer_ok">Compris</string>
     <string name="chat_gallery_unavailable">Aucune application sur cet appareil ne peut choisir une photo.</string>
     <string name="chat_select_all">Tout sélectionner</string>
@@ -50,9 +62,9 @@
     <string name="chat_voice_save_failed">Impossible d\'enregistrer le message vocal</string>
     <string name="chat_save_contact">Enregistrer le contact</string>
     <string name="chat_add_to_contacts">Ajouter aux contacts</string>
-    <string name="chat_contact_saved">Contact enregistré dans Downloads/Messages</string>
+    <string name="chat_contact_saved">Contact enregistré dans Téléchargements/Messages</string>
     <string name="chat_contact_save_failed">Impossible d\'enregistrer le contact</string>
-    <string name="chat_mms_disabled">MMS désactivé — les photos et messages vocaux ne peuvent pas être envoyés</string>
+    <string name="chat_mms_disabled">MMS est désactivé : les images et les notes vocales ne peuvent pas être envoyées</string>
     <!-- Voice messages -->
     <string name="chat_voice_slide_cancel">Glisser pour annuler</string>
     <string name="chat_voice_release_cancel">Relâcher pour annuler</string>
@@ -118,13 +130,19 @@
     <string name="chat_status_retry">Appuyez pour réessayer</string>
     <string name="chat_draft_prefix">"Brouillon : "</string>
     <string name="chat_scheduled_prefix">"Planifié : "</string>
-    <string name="chat_sending_countdown">Envoi dans %d secondes...</string>
+    <plurals name="chat_sending_countdown">
+        <item quantity="one">Envoi dans %1$d seconde...</item>
+        <item quantity="other">Envoi dans %1$d secondes...</item>
+    </plurals>
     <string name="chat_alphanumeric_error">Vous ne pouvez pas envoyer de messages à des expéditeurs alphanumériques comme %s. Seuls les numéros de téléphone sont pris en charge.</string>
     <string name="chat_alphanumeric_notice">%s ne peut pas recevoir de réponses. Seuls les numéros de téléphone sont pris en charge.</string>
     <string name="chat_unlock_dialog">Déverrouiller</string>
     <string name="chat_lock_dialog">Verrouiller</string>
     <string name="chat_message_deleted">Message supprimé</string>
-    <string name="chat_messages_deleted">%d messages supprimés</string>
+    <plurals name="chat_messages_deleted">
+        <item quantity="one">%1$d message supprimé</item>
+        <item quantity="other">%1$d messages supprimés</item>
+    </plurals>
     <string name="chat_trash">Déplacer dans la corbeille</string>
     <string name="status_not_sent">Non envoyé</string>
     <string name="chat_search_result">Résultats de recherche</string>
@@ -140,7 +158,15 @@
     <string name="chat_starred">Message ajouté aux favoris</string>
     <string name="chat_unstarred">Supprimé des favoris</string>
     <string name="chat_message_starred">Message ajouté aux favoris</string>
-    <string name="chat_album_photos">%1$d photos</string>
-    <string name="chat_album_more">%1$d photos supplémentaires</string>
+    <plurals name="chat_album_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="chat_album_more">
+        <item quantity="one">%1$d photo supplémentaire</item>
+        <item quantity="other">%1$d photos supplémentaires</item>
+    </plurals>
     <string name="chat_album_previous">Photos précédentes</string>
+    <string name="chat_video_too_large">Cette vidéo dépasse la limite MMS de votre opérateur</string>
+    <string name="chat_segment_count_desc">%1$d caractères restants, %2$d messages</string>
 </resources>

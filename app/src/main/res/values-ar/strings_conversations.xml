@@ -7,28 +7,51 @@
     <string name="conversations_press_back_exit">انقر زر الرجوع مرة أخرى للخروج</string>
 
     <!-- New chat -->
+    <string name="new_group_hint">اكتب أسماء أو أرقام هواتف</string>
+    <string name="new_group_mms_title">مجموعة MMS جديدة</string>
+    <string name="new_group_anyone_else">أي شخص آخر؟</string>
+    <string name="new_group_title">محادثة جماعية جديدة</string>
     <string name="new_chat_title">محادثة جديدة</string>
-    <string name="new_chat_hint">أدخل الاسم أو رقم الهاتف</string>
+    <string name="group_name_title">إضافة اسم المجموعة</string>
+    <string name="group_name_field">اسم المجموعة (اختياري)</string>
+    <string name="group_name_visibility">أنت فقط يمكنك رؤية اسم المجموعة هذا</string>
+    <string name="group_name_clear">محو النص</string>
+    <string name="group_name_remaining">عدد الأحرف المتبقية: %1$s</string>
+    <string name="group_name_counter">%2$d/%1$d</string>
+    <string name="contact_mobile">جوال %s</string>
+    <string name="new_chat_to">إلى:</string>
+    <string name="new_chat_hint">اكتب اسمًا أو رقم هاتف</string>
     <string name="new_chat_only_phone">يمكن إرسال الرسائل إلى أرقام الهواتف فقط</string>
-    <string name="new_chat_send_to">إرسال إلى \"%s\"</string>
+    <string name="new_chat_send_to">إرسال إلى %s</string>
     <string name="text_placeholder">رسالة نصية</string>
     <string name="conversations_archived">المؤرشفة</string>
-    <string name="conversations_spam_blocked">الرسائل غير المرغوبة والمحظورة</string>
+    <string name="conversations_spam_blocked">المحظورة</string>
     <string name="conversations_back_to_top">العودة إلى الأعلى</string>
-    <string name="conversations_spam_blocked_empty">لا توجد محادثات غير مرغوبة أو محظورة</string>
+    <string name="conversations_spam_blocked_empty">لا توجد محادثات محظورة</string>
     <string name="spam_tab_conversations">المحادثات</string>
     <string name="spam_tab_messages">الرسائل</string>
     <string name="spam_blocked_messages_empty">لا توجد رسائل محظورة</string>
     <string name="spam_message_deleted">تم حذف الرسالة</string>
     <string name="conversations_messages">الرسائل</string>
     <string name="conversations_me">أنا</string>
+    <string name="owner_avatar_title">صورة ملفك الشخصي</string>
+    <string name="owner_avatar_body">تظهر على الأفاتار في الشريط العلوي.</string>
+    <string name="owner_avatar_add">إضافة صورة</string>
+    <string name="owner_avatar_remove">إزالة الصورة</string>
     <string name="conversations_allow_sms_access">السماح بالوصول إلى الرسائل القصيرة</string>
     <string name="conversations_sms_permission">يحتاج التطبيق إلى إذن لقراءة رسائل SMS القصيرة حتى تظهر محادثاتك هنا.</string>
 
     <string name="convo_close_search">إغلاق البحث</string>
     <string name="convo_back_to_inbox">العودة إلى صندوق الوارد</string>
     <string name="spam_empty">تفريغ</string>
-    <string name="spam_empty_confirm">سيؤدي هذا إلى إزالة كل العناصر (%d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="zero">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
     <string name="spam_conversation_deleted">تم حذف المحادثة المحظورة</string>
     <string name="spam_conversations_cleared">تم مسح المحادثات المحظورة</string>
     <string name="spam_messages_cleared">تم مسح الرسائل المحظورة</string>
@@ -57,9 +80,12 @@
     <string name="inbox_category_spam">مزعج</string>
     <string name="settings_inbox_rules_title">الفئات والقواعد</string>
     <string name="settings_inbox_rules_subtitle">أرسل كلمة أو مُرسِلًا إلى تبويب</string>
+    <string name="settings_inbox_rules_footer">تُفحص القواعد قبل تخمينات التطبيق. إضافة قاعدة أو حذفها يُعيد تصنيف المحادثات المطابقة فورًا.</string>
     <string name="inbox_rules_add">إضافة قاعدة</string>
     <string name="inbox_rules_kind_keyword">كلمة</string>
     <string name="inbox_rules_kind_sender">المرسل</string>
     <string name="inbox_rules_empty">لا توجد قواعد بعد</string>
     <string name="inbox_rules_pattern_hint">كلمة أو المُرسِل</string>
+    <string name="settings_inbox_categories_title">إظهار الفئات</string>
+    <string name="settings_inbox_categories_subtitle">علامات الفئات على الشاشة الرئيسية</string>
 </resources>

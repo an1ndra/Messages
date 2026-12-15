@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +27,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,9 +84,9 @@ fun SpamBlockedScreen(
     messageListState: LazyListState = rememberLazyListState()
 ) {
     BackHandler(onBack = onBack)
-    val conversations by vm.conversations.collectAsState(initial = emptyList())
+    val conversations by vm.conversations.collectAsStateWithLifecycle(emptyList())
     val blockedConversations = remember(conversations) { conversations.filter { it.blocked } }
-    val blockedMessages by vm.blockedMessages().collectAsState(initial = emptyList())
+    val blockedMessages by vm.blockedMessages().collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -196,7 +197,7 @@ fun SpamBlockedScreen(
         AlertDialog(
             onDismissRequest = { showEmptyDialog = false },
             title = { Text(stringResource(R.string.spam_empty)) },
-            text = { DialogText(String.format(context.getString(R.string.spam_empty_confirm), count)) },
+            text = { DialogText(context.resources.getQuantityString(R.plurals.spam_empty_confirm, count, count)) },
             confirmButton = {
                 TextButton(onClick = {
                     if (tab == 0) {
@@ -277,7 +278,7 @@ internal fun ConversationsTab(
                 // back in the inbox, X removes it for good.
                 IconButton(onClick = { onUnblock(convo) }) {
                     Icon(
-                        Icons.Rounded.Undo,
+                        Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = stringResource(R.string.chat_unblock),
                         modifier = Modifier.size(22.dp),
                         tint = MaterialTheme.colorScheme.primary
@@ -355,7 +356,7 @@ internal fun MessagesTab(
                 val canRestore = restorable(msg)
                 IconButton(onClick = { onRestore(msg) }, enabled = canRestore) {
                     Icon(
-                        Icons.Rounded.Undo,
+                        Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = stringResource(R.string.action_undo),
                         modifier = Modifier.size(22.dp),
                         tint = if (canRestore) {
