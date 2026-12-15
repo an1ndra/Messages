@@ -60,7 +60,7 @@ class SmsReceiver : BroadcastReceiver() {
             -1
         }
         for ((address, parts) in msgs.groupBy { it.originatingAddress!! }) {
-            val body = MessageBody.normalize(parts.joinToString("") { it.messageBody!! })
+            val body = MessageBody.inbound(parts.joinToString("") { it.messageBody!! })
 
             // Blocked sender: keep the message in the "Spam & blocked" folder
             // (no notification, no sound) instead of dropping it.

@@ -1944,7 +1944,7 @@ class Repository(private val context: Context) {
         markUnread: Boolean = true
     ): Long {
         val now = System.currentTimeMillis()
-        val clean = MessageBody.normalize(body)
+        val clean = MessageBody.inbound(body)
         val convoId = conversationForInboundBlocking(address)
             ?: getOrCreateConversationBlocking(address, null, subId)
 
@@ -2008,7 +2008,7 @@ class Repository(private val context: Context) {
      *  and no unread badge, and a trashed conversation stays trashed. */
     fun receiveBlockedMessage(address: String, body: String, sysId: Long = 0L, subId: Int = -1): Long {
         val now = System.currentTimeMillis()
-        val clean = MessageBody.normalize(body)
+        val clean = MessageBody.inbound(body)
         val convoId =
             getOrCreateConversationBlocking(address, null, subId, InboundKind.BLOCKED_KEYWORD)
         db.writableDatabase.execSQL(
@@ -2150,7 +2150,7 @@ class Repository(private val context: Context) {
      *  conversation stays trashed, as for a blocked keyword. */
     fun receiveSpamMessage(address: String, body: String, sysId: Long = 0L, subId: Int = -1): Long {
         val now = System.currentTimeMillis()
-        val clean = MessageBody.normalize(body)
+        val clean = MessageBody.inbound(body)
         val convoId = getOrCreateConversationBlocking(address, null, subId, InboundKind.BLOCKED_NUMBER)
         db.writableDatabase.execSQL(
             """INSERT INTO messages(conversation_id,body,timestamp,is_me,status,sys_id,transport,sub_id)
@@ -4944,13 +4944,17 @@ class Repository(private val context: Context) {
                     try {
                         for ((_, cid, m) in batch) {
                             val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                            // Repaired before it is compared as well as before
+                            // it is stored: a row filed from a broken body has
+                            // to match the same body read again next sync.
+                            val body = MessageBody.inbound(m.body)
                             var localId = -1L
                             db.readableDatabase.rawQuery(
                                 """SELECT id FROM messages
                                    WHERE conversation_id=? AND transport=? AND sys_id=0 AND body=? AND is_me=?
                                      AND ABS(timestamp-?) < 86400000
                                    ORDER BY ABS(timestamp-?) LIMIT 1""",
-                                arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, m.body, if (isMe) "1" else "0",
+                                arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body, if (isMe) "1" else "0",
                                     m.date.toString(), m.date.toString())
                             ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
 
@@ -4970,7 +4974,7 @@ class Repository(private val context: Context) {
                                            WHERE conversation_id=? AND transport=? AND body=? AND is_me=?
                                              AND ABS(timestamp-?) < 120000
                                            ORDER BY ABS(timestamp-?) LIMIT 1""",
-                                        arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, m.body,
+                                        arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body,
                                             if (isMe) "1" else "0", m.date.toString(), m.date.toString())
                                     ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
                                 }
@@ -4992,7 +4996,7 @@ class Repository(private val context: Context) {
                                         db.writableDatabase.execSQL(
                                             """INSERT INTO messages(conversation_id,body,timestamp,is_me,status,sys_id,transport,sub_id)
                                                VALUES(?,?,?,?,?,?,?,?)""",
-                                            arrayOf<Any?>(cid, m.body, MmsSupport.milliseconds(m.date) ?: m.date * 1000, if (isMe) 1 else 0,
+                                            arrayOf<Any?>(cid, body, MmsSupport.milliseconds(m.date) ?: m.date * 1000, if (isMe) 1 else 0,
                                                 when (m.type) {
                                                     android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX -> "received"
                                                     android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED -> "failed"
@@ -5029,6 +5033,9 @@ class Repository(private val context: Context) {
                 // group's messages into the group once, on the first sync after
                 // the upgrade.
                 if (repairGroupThreadsBlocking()) changed = true
+                // A body that arrived read through the wrong table (#652) is
+                // stored as it arrived; read those rows again once.
+                if (repairInboundMojibakeBlocking()) changed = true
 
                 val stale = db.readableDatabase.rawQuery(
                     """SELECT COUNT(*) FROM conversations
@@ -5267,6 +5274,51 @@ class Repository(private val context: Context) {
             "group thread repair: ${rows.size} stored row(s), ${touched.size} conversation(s) touched"
         )
         return touched.isNotEmpty()
+    }
+
+    /**
+     * Reads again every stored body that arrived as UTF-8 read through
+     * Latin-1 (#652).
+     *
+     * The rows were filed exactly as the network declared them, so a message
+     * that arrived broken stays broken until it is read again. The same
+     * unambiguous test that guards arrival guards the rewrite, messages are
+     * streamed rather than collected, and the pass marks itself done in the
+     * same write that stores the flag — a phone with nothing to repair pays one
+     * scan and never another.
+     *
+     * @return true when a body changed, so the caller refreshes.
+     */
+    private fun repairInboundMojibakeBlocking(): Boolean {
+        if (settings.mojibakeRepairDone) return false
+        val repaired = mutableListOf<Pair<Long, String>>()
+        db.readableDatabase.rawQuery(
+            "SELECT id,body FROM messages WHERE body<>''", null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val body = c.getString(1).orEmpty()
+                // Encoding only: a stored body must not be trimmed here, or the
+                // pass would rewrite rows for a reason it does not report.
+                val fixed = Mojibake.repair(body)
+                if (fixed != body) repaired += c.getLong(0) to fixed
+            }
+        }
+        if (repaired.isNotEmpty()) {
+            db.writableDatabase.beginTransaction()
+            try {
+                for ((id, body) in repaired) {
+                    db.writableDatabase.execSQL(
+                        "UPDATE messages SET body=? WHERE id=?", arrayOf(body, id)
+                    )
+                }
+                db.writableDatabase.setTransactionSuccessful()
+            } finally {
+                db.writableDatabase.endTransaction()
+            }
+        }
+        settings.mojibakeRepairDone = true
+        MmsTrace.i(TRACE, "mojibake repair: ${repaired.size} bod(ies) read again")
+        return repaired.isNotEmpty()
     }
 
     /**
