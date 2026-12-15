@@ -102,7 +102,7 @@ class SmsReceiver : BroadcastReceiver() {
         val subId: Int = SubscriptionIdExtractor.fromIntent(intent)
         for ((_, group) in msgs.groupBy { IncomingGrouping.key(it.first, it.third) }) {
             val address = group.first().first
-            val body = MessageBody.normalize(group.joinToString("") { it.second })
+            val body = MessageBody.inbound(group.joinToString("") { it.second })
 
             // Blocked sender: keep the message in the "Spam & blocked" folder
             // (no notification, no sound) instead of dropping it.

@@ -173,4 +173,5 @@
     </plurals>
     <string name="chat_album_previous">前の写真</string>
     <string name="chat_video_too_large">この動画はキャリアのMMS上限を超えています</string>
+    <string name="chat_segment_count_desc">残り%1$d文字、%2$d通</string>
 </resources>

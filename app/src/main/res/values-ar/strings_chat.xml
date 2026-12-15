@@ -189,4 +189,5 @@
     </plurals>
     <string name="chat_album_previous">الصور السابقة</string>
     <string name="chat_video_too_large">هذا الفيديو كبير جدًا لحد MMS لدى مشغّلك</string>
+    <string name="chat_segment_count_desc">تبقّى %1$d حرفًا، %2$d رسائل</string>
 </resources>

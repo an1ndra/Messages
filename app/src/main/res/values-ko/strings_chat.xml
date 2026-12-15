@@ -173,4 +173,5 @@
     </plurals>
     <string name="chat_album_previous">이전 사진</string>
     <string name="chat_video_too_large">이 동영상은 통신사의 MMS 한도를 초과합니다</string>
+    <string name="chat_segment_count_desc">남은 문자 %1$d개, 메시지 %2$d개</string>
 </resources>

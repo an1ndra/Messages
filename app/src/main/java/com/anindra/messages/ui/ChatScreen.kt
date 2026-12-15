@@ -228,6 +228,7 @@ import com.anindra.messages.data.SimCard
 import com.anindra.messages.data.SimCards
 import com.anindra.messages.data.SimSwitcher
 import com.anindra.messages.data.SuggestedReplies
+import com.anindra.messages.sms.SmsSegments
 import com.anindra.messages.voice.VoiceNotePolicy
 import com.anindra.messages.voice.VoicePlayback
 import com.anindra.messages.voice.VoiceRecorder
@@ -2047,6 +2048,8 @@ fun ChatScreen(
                 }
                 val chatAddress = convo?.address ?: ""
                 if (chatAddress.isBlank() || isPhoneNumber(chatAddress)) {
+                    val selectedSim =
+                        sims.firstOrNull { it.subscriptionId == currentSimId } ?: sims.firstOrNull()
                     InputBar(
                         draft = draft,
                         placeholder = stringResource(R.string.text_placeholder),
@@ -2136,6 +2139,11 @@ fun ChatScreen(
                         // The microphone goes with the tray because a voice
                         // note is an MMS attachment.
                         showEmojiButton = vm.settings.emojiButtonEnabled,
+                        showSmsSegmentCount = !isGroupConversation &&
+                            SmsSegments.countEnabledFor(
+                                selectedSim?.mccMnc,
+                                selectedSim?.countryIso
+                            ),
                         attachEnabled = vm.settings.mmsEnabled,
                         voiceEnabled = hasMicrophone && vm.settings.mmsEnabled,
                         voiceMaxSeconds = voiceMaxSeconds,
@@ -4081,6 +4089,9 @@ internal fun InputBar(
     /** Height the bar sits above. Null means the IME's guarded inset decides. */
     composerBottomInset: Dp? = null,
     showEmojiButton: Boolean = false,
+    /** False when the text leaves as MMS (a group thread): segment counts are
+     *  an SMS billing question there, not a length limit. */
+    showSmsSegmentCount: Boolean = true,
     hasAttachments: Boolean = false,
     sims: List<SimCard> = emptyList(),
     currentSimId: Int = -1,
@@ -4100,6 +4111,17 @@ internal fun InputBar(
 ) {
     val context = LocalContext.current
     val reduceMotion = LocalReduceMotion.current
+    // The count is a billing question, so it stays out of an MMS draft and
+    // away from short texts; see SmsSegments for when it appears (#646).
+    val visibleSegmentCount =
+        if (showSmsSegmentCount && !hasAttachments && draft.isNotEmpty()) {
+            SmsSegments.count(draft).takeIf { SmsSegments.shouldShow(it) }
+        } else {
+            null
+        }
+    val hasLeadingButton = attachEnabled || showEmojiButton
+    val hasTrailingButton =
+        SimSwitcher.shouldShowSwitch(sims.size) || (showEmojiButton && attachEnabled)
     var recording by remember { mutableStateOf(false) }
     var arm by remember { mutableStateOf(VoiceArm.NONE) }
     // How far the slide has carried the bar's contents, in pixels; read only by
@@ -4175,6 +4197,22 @@ internal fun InputBar(
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
         }
+        if (visibleSegmentCount != null) {
+            val segmentCountDescription = stringResource(
+                R.string.chat_segment_count_desc,
+                visibleSegmentCount.remaining,
+                visibleSegmentCount.segments
+            )
+            Text(
+                text = "${visibleSegmentCount.remaining} · ${visibleSegmentCount.segments}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 12.dp, top = 8.dp, end = 12.dp)
+                    .semantics { contentDescription = segmentCountDescription }
+            )
+        }
         Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -4211,6 +4249,7 @@ internal fun InputBar(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (hasLeadingButton) {
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             if (!attachEnabled) {
                                 // The plus has nothing to open, so its slot
@@ -4276,6 +4315,13 @@ internal fun InputBar(
                                     )
                                 }
                             }
+                        }
+                        } else {
+                            // Neither button is drawn, so the draft takes the
+                            // slot: it starts past the pill's round edge
+                            // (the 28dp corner radius) instead of a reserved
+                            // 48dp empty slot (#651).
+                            Spacer(Modifier.width(28.dp))
                         }
                         Box(Modifier.weight(1f)) {
                             if (draft.isEmpty()) {
@@ -4343,7 +4389,9 @@ internal fun InputBar(
                                 )
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
+                        // With no trailing button the draft also stops past
+                        // the pill's round edge on this side (#651).
+                        Spacer(Modifier.width(if (hasTrailingButton) 8.dp else 28.dp))
                     }
                 if (recording) {
                         // Drawn over the field rather than in place of it: taking

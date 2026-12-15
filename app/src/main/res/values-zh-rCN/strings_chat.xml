@@ -169,4 +169,5 @@
     </plurals>
     <string name="chat_album_previous">上一组照片</string>
     <string name="chat_video_too_large">此视频超过运营商的彩信大小限制</string>
+    <string name="chat_segment_count_desc">剩余 %1$d 个字符，共 %2$d 条消息</string>
 </resources>

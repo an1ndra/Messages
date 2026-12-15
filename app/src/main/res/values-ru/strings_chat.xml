@@ -181,4 +181,5 @@
     </plurals>
     <string name="chat_album_previous">Предыдущие фото</string>
     <string name="chat_video_too_large">Это видео слишком велико для лимита MMS вашего оператора</string>
+    <string name="chat_segment_count_desc">Осталось символов: %1$d, сообщений: %2$d</string>
 </resources>

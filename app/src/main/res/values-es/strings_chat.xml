@@ -173,4 +173,5 @@
     </plurals>
     <string name="chat_album_previous">Fotos anteriores</string>
     <string name="chat_video_too_large">Este video es demasiado grande para el límite MMS de tu operador</string>
+    <string name="chat_segment_count_desc">Quedan %1$d caracteres, %2$d mensajes</string>
 </resources>

@@ -168,4 +168,5 @@
     </plurals>
     <string name="chat_album_previous">Photos précédentes</string>
     <string name="chat_video_too_large">Cette vidéo dépasse la limite MMS de votre opérateur</string>
+    <string name="chat_segment_count_desc">%1$d caractères restants, %2$d messages</string>
 </resources>

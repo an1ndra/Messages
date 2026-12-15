@@ -173,4 +173,5 @@
     </plurals>
     <string name="chat_album_previous">पिछली फ़ोटो</string>
     <string name="chat_video_too_large">यह वीडियो आपके ऑपरेटर की MMS सीमा के लिए बहुत बड़ा है</string>
+    <string name="chat_segment_count_desc">%1$d वर्ण शेष, %2$d संदेश</string>
 </resources>

@@ -8,4 +8,12 @@ package com.anindra.messages.data
  */
 object MessageBody {
     fun normalize(body: String): String = body.trimEnd()
+
+    /**
+     * A body arriving from the network or the provider, cleaned before it is
+     * filed. The encoding repair lives here rather than at the bubble so the
+     * notification, the list snippet and the OTP tab all read the same text,
+     * and a body that already reads correctly is returned untouched.
+     */
+    fun inbound(body: String): String = normalize(Mojibake.repair(body))
 }

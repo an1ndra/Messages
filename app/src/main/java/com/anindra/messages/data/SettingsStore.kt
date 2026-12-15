@@ -82,6 +82,7 @@ class SettingsStore(context: Context) {
         const val KEY_ALPHANUMERIC_REPAIR_DONE = "alphanumeric_repair_done"
         const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
         const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
+        const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -219,6 +220,14 @@ class SettingsStore(context: Context) {
     var groupThreadRepairDone: Boolean
         get() = prefs.getBoolean(KEY_GROUP_THREAD_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_GROUP_THREAD_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Latin-1 (#652) is
+     * already stored, so the rows filed before the fix have to be read again.
+     */
+    var mojibakeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_MOJIBAKE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_MOJIBAKE_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
