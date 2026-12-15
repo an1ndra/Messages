@@ -79,7 +79,7 @@ class ExpressiveUpgradeWiringTest {
         )
         assertTrue(
             "reduce motion does not fall back to the standard scheme",
-            Regex("""if \(a11y\.reduceMotionEnabled\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
+            Regex("""if \(reduceMotion\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
                 .containsMatchIn(theme)
         )
     }

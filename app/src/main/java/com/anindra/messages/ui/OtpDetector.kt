@@ -57,8 +57,9 @@ object OtpDetector {
     private fun _strongKeywordBefore(body: String, out: MutableList<Candidate>) {
         val pat = Regex("""(?i)\b(otp|one[\s-]?time|verification|verify|passcode|2fa|security[\s-]?code)\b\D{1,8}(\d{4,8})(?!\d)""")
         for (m in pat.findAll(body)) {
-            val dist = m.groups[2]!!.range.first - m.range.first
-            out += Candidate(m.groups[2]!!.range, dist)
+            val range = m.groups[2]?.range ?: continue
+            val dist = range.first - m.range.first
+            out += Candidate(range, dist)
         }
     }
 
@@ -68,8 +69,9 @@ object OtpDetector {
             """(?<!\d)(\d{4,8})(?:\s*(?:is|:))?\s+(?:(?:your|the|my|google|app|login|bank)\s+){0,3}(?:verification[\s-]?code|one[\s-]?time[\s-]?code|otp|passcode|2fa|security[\s-]?code|verify)\b"""
         )
         for (m in pat.findAll(body)) {
-            val dist = m.range.last - m.groups[1]!!.range.last
-            out += Candidate(m.groups[1]!!.range, dist)
+            val range = m.groups[1]?.range ?: continue
+            val dist = m.range.last - range.last
+            out += Candidate(range, dist)
         }
     }
 
@@ -82,8 +84,9 @@ object OtpDetector {
             """(?i)(?<!\d)(\d{4,8})(?!\d)[^\p{L}\d]{0,3}(?:\p{L}{2,10}\s+){0,2}(?:otp|one[\s-]?time|verification|verify|passcode|2fa|security[\s-]?code)\b"""
         )
         for (m in pat.findAll(body)) {
-            val dist = m.range.last - m.groups[1]!!.range.last
-            out += Candidate(m.groups[1]!!.range, dist)
+            val range = m.groups[1]?.range ?: continue
+            val dist = m.range.last - range.last
+            out += Candidate(range, dist)
         }
     }
 
@@ -105,14 +108,16 @@ object OtpDetector {
         val tightPat = Regex("""(?i)\b(code|pin|token|password)\b\D{1,3}(\d{4,8})(?!\d)""")
         val tightMatches = tightPat.findAll(body).toList()
         for (m in tightMatches) {
-            val dist = m.groups[2]!!.range.first - m.range.first
-            out += Candidate(m.groups[2]!!.range, dist)
+            val range = m.groups[2]?.range ?: continue
+            val dist = range.first - m.range.first
+            out += Candidate(range, dist)
         }
         // If no tight match found but strong keyword exists, also accept weak matches with 5-char window
         if (hasStrong && tightMatches.isEmpty()) {
             val loosePat = Regex("""(?i)\b(code|pin|token|password)\b\D{1,5}(\d{4,8})(?!\d)""")
             for (m in loosePat.findAll(body)) {
-                out += Candidate(m.groups[2]!!.range, 5)
+                val range = m.groups[2]?.range ?: continue
+                out += Candidate(range, 5)
             }
         }
     }
@@ -126,8 +131,9 @@ object OtpDetector {
             """(?i)(?<!\d)(\d{4,8})\s*(?:is|:)\s+(?:(?:your|the|my)\s+){0,2}(?:code|pin|token|password)\b"""
         )
         for (m in pat.findAll(body)) {
-            val dist = m.range.last - m.groups[1]!!.range.last
-            out += Candidate(m.groups[1]!!.range, dist)
+            val range = m.groups[1]?.range ?: continue
+            val dist = m.range.last - range.last
+            out += Candidate(range, dist)
         }
     }
 

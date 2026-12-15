@@ -2,6 +2,9 @@
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="voice" path="voice/" />
-    <cache-path name="mms" path="." />
+    <cache-path name="shared" path="shared/" />
+    <cache-path name="vcard" path="vcard/" />
+    <cache-path name="notif" path="notif/" />
+    <cache-path name="mms" path="mms-staging/" />
     <files-path name="mms-import" path="mms-import/" />
 </paths>

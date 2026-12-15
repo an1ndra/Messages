@@ -67,6 +67,15 @@ class MmsDownloadBudgetTest {
     }
 
     @Test
+    fun givingUpIsRecordedOnce() {
+        val budget = store()
+        budget.recordAttempt(key)
+        assertTrue("the first give-up is the one that reports", budget.fail(key))
+        assertFalse("a repeated completion must not report the same failure again", budget.fail(key))
+        assertTrue(budget.spent(key))
+    }
+
+    @Test
     fun aRefundedAttemptDoesNotCostTheBudget() {
         val budget = store()
         budget.recordAttempt(key)

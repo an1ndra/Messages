@@ -85,12 +85,17 @@ class MmsDownloadBudget(
         save(rows)
     }
 
-    /** The row will not be fetched again: a failure, not a cooldown. */
-    fun fail(key: String, now: Long = System.currentTimeMillis()) {
+    /**
+     * Closes the row; returns true only on the first call, so a repeated
+     * completion cannot report the same failure again (#613).
+     */
+    fun fail(key: String, now: Long = System.currentTimeMillis()): Boolean {
         val rows = load()
         val spend = rows[key] ?: MmsDownloadSpend()
+        val first = !spend.failed
         rows[key] = spend.copy(failed = true, lastAt = now)
         save(rows)
+        return first
     }
 
     /** The row was fetched, or the user asked for it again: the budget starts over. */
@@ -150,7 +155,10 @@ class MmsDownloadBudget(
             return synchronized(this) {
                 instance ?: MmsDownloadBudget(
                     read = { prefs.getString(PREF_KEY, null) },
-                    write = { prefs.edit().putString(PREF_KEY, it).apply() },
+                    // commit(), not apply(): a give-up is the state that keeps a
+                    // dead message from being re-requested, and a process killed
+                    // right after the write would lose a deferred one (#613).
+                    write = { prefs.edit().putString(PREF_KEY, it).commit() },
                 ).also { instance = it }
             }
         }

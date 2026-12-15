@@ -12,6 +12,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.compose.ui.graphics.toArgb
 import com.anindra.messages.R
+import com.anindra.messages.data.BoundedCache
+import com.anindra.messages.ui.PhotoDecode
 import com.anindra.messages.ui.avatarColor
 
 /**
@@ -58,15 +60,29 @@ object ConversationAvatar {
     private class Entry(val icon: Icon, val at: Long)
 
     private const val TTL_MS = 10 * 60_000L
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+
+    internal const val MAX_CACHE_ENTRIES = 128
+    internal const val MAX_CACHE_BYTES = 8L * 1024 * 1024
+
+    // Byte-bounded as well as entry-bounded: 128 icons at 108x108x4 is ~6 MB.
+    // Evicted bitmaps are not recycled here — an IconCompat handed to the
+    // bubble host may still be on screen when its entry is evicted.
+    private val cache = BoundedCache<String, Entry>(
+        MAX_CACHE_ENTRIES,
+        MAX_CACHE_BYTES,
+        sizeOf = { _, e -> PhotoDecode.bitmapBytes(e.icon.bitmap.width, e.icon.bitmap.height) }
+    )
 
     fun forAddress(context: Context, address: String): Icon {
         val now = System.currentTimeMillis()
-        cache[address]?.let { if (now - it.at < TTL_MS) return it.icon }
+        cache.get(address)?.let { if (now - it.at < TTL_MS) return it.icon }
         val icon = build(context, address)
-        cache[address] = Entry(icon, now)
+        cache.put(address, Entry(icon, now))
         return icon
     }
+
+    /** Live cache entry count, for tests and Diagnostics. */
+    internal fun cacheSize(): Int = cache.size()
 
     /**
      * Drops every cached picture. A contact edit changes the photo behind an
@@ -90,17 +106,30 @@ object ConversationAvatar {
         )
         android.util.Log.d(
             "BubbleIcon",
-            "address=$address source=${icon.source} shade=#%06X".format(shade and 0xFFFFFF)
+            "addressLen=${address.length} source=${icon.source} shade=#%06X".format(shade and 0xFFFFFF)
         )
         return icon
     }
 
-    /** A fingerprint of the drawn picture, cheap enough to take per build. */
+    /** Fingerprint of the drawn picture, taken on a downscaled copy so a
+     *  full-size frame is never flattened into an IntArray just to be hashed. */
     private fun pixels(bitmap: Bitmap): Int {
-        val buffer = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(buffer, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return java.util.Arrays.hashCode(buffer)
+        val (w, h) = PhotoDecode.scaledSize(bitmap.width, bitmap.height, FINGERPRINT_MAX_PX)
+        val small = if (w == bitmap.width && h == bitmap.height) {
+            bitmap
+        } else {
+            Bitmap.createScaledBitmap(bitmap, w, h, true)
+        }
+        try {
+            val buffer = IntArray(small.width * small.height)
+            small.getPixels(buffer, 0, small.width, 0, 0, small.width, small.height)
+            return PhotoDecode.fingerprint(buffer, small.width, small.height)
+        } finally {
+            if (small !== bitmap) small.recycle()
+        }
     }
+
+    internal const val FINGERPRINT_MAX_PX = 32
 
     /**
      * The palette colour as a full-bleed square with the app's silhouette in the
@@ -129,9 +158,23 @@ object ConversationAvatar {
         val id = contactId(context, address)
         val bitmap = id?.let { contactId ->
             val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+            // Bounds first, then a sampled decode of the provider's thumbnail
+            // (preferHighRes=false): a 12 MP blob is never materialised at
+            // full size just to be shrunk to the 108 px icon grid.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             ContactsContract.Contacts.openContactPhotoInputStream(
-                context.contentResolver, uri, true
-            )?.use { BitmapFactory.decodeStream(it) }
+                context.contentResolver, uri, false
+            )?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+            } else {
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = PhotoDecode.sampleSize(bounds.outWidth, bounds.outHeight, SIZE_PX)
+                }
+                ContactsContract.Contacts.openContactPhotoInputStream(
+                    context.contentResolver, uri, false
+                )?.use { BitmapFactory.decodeStream(it, null, opts) }
+            }
         }
         bitmap?.let { scaled(it) }
     } catch (_: Exception) {

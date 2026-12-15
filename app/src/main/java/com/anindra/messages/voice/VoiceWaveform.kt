@@ -6,7 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
-import java.util.concurrent.ConcurrentHashMap
+import com.anindra.messages.data.BoundedCache
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
@@ -26,17 +26,22 @@ object VoiceWaveform {
     /** Bars across the bubble, the same order of magnitude Google Messages uses. */
     const val BARS = 32
 
-    private val cache = ConcurrentHashMap<String, FloatArray>()
+    internal const val MAX_CACHE_ENTRIES = 256
+
+    private val cache = BoundedCache<String, FloatArray>(MAX_CACHE_ENTRIES)
 
     /** A cached envelope, or null when it has not been read yet. */
-    fun cached(uri: String): FloatArray? = cache[uri]
+    fun cached(uri: String): FloatArray? = cache.get(uri)
+
+    /** Live cache entry count, for tests and Diagnostics. */
+    internal fun cacheSize(): Int = cache.size()
 
     /** Reads (or returns the cached) envelope for [uri]. */
     suspend fun peaks(context: Context, uri: String, bars: Int = BARS): FloatArray {
-        cache[uri]?.let { return it }
+        cache.get(uri)?.let { return it }
         val decoded = withContext(Dispatchers.IO) { decode(context, uri, bars) }
         val result = decoded ?: placeholder(uri, bars)
-        cache[uri] = result
+        cache.put(uri, result)
         return result
     }
 

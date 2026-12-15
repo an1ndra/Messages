@@ -103,7 +103,7 @@ class DynamicThemeWiringTest {
         val main = read("src/main/java/com/anindra/messages/MainActivity.kt")
         assertEquals(
             2,
-            Regex("""\"dynamic\" ->""").findAll(main).count()
+            Regex("""\"dynamic\", \"dynamic_amoled\" ->""").findAll(main).count() // both allowlists accept both dynamic modes
         )
     }
 

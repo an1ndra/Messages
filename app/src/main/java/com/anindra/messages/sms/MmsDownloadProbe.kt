@@ -34,12 +34,29 @@ internal object MmsDownloadProbe {
     var retryDelayMs: Long = -1L
         private set
 
-    fun arm(failures: Int, rowId: Long, resultCode: Int, httpStatus: Int, retryDelayMs: Long) {
+    /**
+     * Notice timeout override, so the expiry of a spinner for a transfer that
+     * never reports fits in one script instead of ten minutes; negative keeps
+     * the real one.
+     */
+    @Volatile
+    var noticeTimeoutMs: Long = -1L
+        private set
+
+    fun arm(
+        failures: Int,
+        rowId: Long,
+        resultCode: Int,
+        httpStatus: Int,
+        retryDelayMs: Long,
+        noticeTimeoutMs: Long = -1L,
+    ) {
         remaining.set(failures.coerceAtLeast(0))
         this.rowId = rowId
         this.resultCode = resultCode
         this.httpStatus = httpStatus
         this.retryDelayMs = retryDelayMs
+        this.noticeTimeoutMs = noticeTimeoutMs
     }
 
     /** True when this request must be reported as a failure instead of reaching the carrier. */
@@ -53,6 +70,9 @@ internal object MmsDownloadProbe {
     }
 
     fun delayOr(real: Long): Long = if (retryDelayMs >= 0L) retryDelayMs else real
+
+    fun noticeTimeoutOr(real: Long): Long =
+        if (noticeTimeoutMs >= 0L) noticeTimeoutMs else real
 
     /**
      * True when the arming also shortens the in-process retry delay, which is

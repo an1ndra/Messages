@@ -103,4 +103,18 @@ else
   fail=1
 fi
 
+# The reply is the only place the bot points at the documentation. A missing
+# link is a silent regression, so assert each one is still a clickable link.
+for link in \
+  'https://github.com/an1ndra/Messages/wiki/Troubleshooting' \
+  'https://github.com/an1ndra/Messages/wiki/Help-Translate' \
+  'https://github.com/an1ndra/Messages/wiki'
+do
+  if grep -qF "]($link)" "$reply"; then
+    echo "PASS: reply links to $link"
+  else
+    echo "FAIL: reply does not link to $link"; fail=1
+  fi
+done
+
 exit "$fail"

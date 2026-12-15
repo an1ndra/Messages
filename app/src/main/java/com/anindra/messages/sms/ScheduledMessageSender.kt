@@ -47,11 +47,14 @@ class ScheduledMessageSender : BroadcastReceiver() {
                         val address = intent.getStringExtra(EXTRA_ADDRESS) ?: return@launch
                         val body = intent.getStringExtra(EXTRA_BODY) ?: return@launch
                         val subId = intent.getIntExtra(EXTRA_SUB_ID, -1)
+                        // send() marks the stored row failed and notifies when
+                        // the hand-off is refused; the schedule entry is
+                        // consumed either way, as before.
                         send(context, id, address, body, subId)
                         repo.deleteScheduledMessage(id)
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w(TAG, "scheduled send failed", e)
             } finally {
                 wakeLock.safeRelease()
@@ -60,24 +63,15 @@ class ScheduledMessageSender : BroadcastReceiver() {
         }
     }
 
-    private fun send(context: Context, id: Long, address: String, body: String, subId: Int) {
+    private fun send(context: Context, id: Long, address: String, body: String, subId: Int): Boolean {
         try {
-            val repo = (context.applicationContext as MessagesApplication).repository
-            val stored = repo.sendText(repo.getOrCreateConversationBlocking(address), body)
-            if (stored != null) {
-                try {
-                    SmsSender.send(
-                        context, stored.id, address, body, subId,
-                        repo.settings.deliveryReportsEnabled
-                    )
-                } catch (_: Exception) {
-                    repo.markMessageStatusSuspend(stored.id, "failed")
-                }
-            }
+            return dispatch(context, address, body, subId)
         } finally {
             ScheduledNotifications.cancel(context, id)
         }
     }
+
+    enum class RescheduleAction { SEND_NOW, SCHEDULE_FUTURE }
 
     companion object {
         private const val TAG = "ScheduledSend"
@@ -92,6 +86,75 @@ class ScheduledMessageSender : BroadcastReceiver() {
         const val ACTION_SEND_NOW = "com.anindra.messages.SCHEDULED_SEND_NOW"
         const val ACTION_CANCEL = "com.anindra.messages.SCHEDULED_CANCEL"
 
+        /** A row whose time passed while the device was off is sent now; a
+         *  row still in the future is re-armed. Pure so the boot decision
+         *  can be unit-tested without a device. */
+        fun rescheduleAction(timestamp: Long, now: Long): RescheduleAction =
+            if (timestamp <= now) RescheduleAction.SEND_NOW else RescheduleAction.SCHEDULE_FUTURE
+
+        /**
+         * The hand-off itself: stores the message, then sends it. A refused
+         * hand-off (`sendChecked` Rejected — `SmsSender.send` swallows its
+         * exception into `false`, so a bare try/catch here never fired) marks
+         * the stored row failed and posts the failure notification, instead
+         * of leaving the row in "sending" forever.
+         */
+        internal fun dispatch(context: Context, address: String, body: String, subId: Int): Boolean {
+            val repo = (context.applicationContext as MessagesApplication).repository
+            val normalizedSubId = SmsSender.normalizeSubscriptionId(subId)
+            var storedId: Long? = null
+            var handedOff = false
+            try {
+                val stored = repo.sendText(
+                    repo.getOrCreateConversationBlocking(address), body, normalizedSubId
+                ) ?: return false
+                storedId = stored.id
+                handedOff = SmsSender.sendChecked(
+                    context, stored.id, address, body, normalizedSubId,
+                    repo.settings.deliveryReportsEnabled
+                ) is SmsSender.SendResult.Accepted
+                if (!handedOff) {
+                    repo.markMessageStatusSuspend(stored.id, "failed")
+                    NotificationHelper.showSendFailed(context, address)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "scheduled hand-off failed", e)
+                storedId?.let { failedId ->
+                    repo.markMessageStatusSuspend(failedId, "failed")
+                    NotificationHelper.showSendFailed(context, address)
+                }
+            }
+            return handedOff
+        }
+
+        /**
+         * Re-arms every queued row after a reboot or update (BootReceiver):
+         * future rows get a fresh alarm, past-due rows — whose alarm died
+         * with the device — are sent now and their schedule entry deleted.
+         * A refused past-due hand-off still consumes the entry: [dispatch]
+         * has already left a failed message row the user can resend.
+         */
+        fun rescheduleAll(context: Context) {
+            val repo = (context.applicationContext as MessagesApplication).repository
+            val now = System.currentTimeMillis()
+            repo.scheduledMessagesBlocking().forEach { row ->
+                try {
+                    when (rescheduleAction(row.timestamp, now)) {
+                        RescheduleAction.SEND_NOW -> {
+                            dispatch(context, row.address, row.body, row.subId)
+                            repo.deleteScheduledMessage(row.id)
+                            ScheduledNotifications.cancel(context, row.id)
+                        }
+                        RescheduleAction.SCHEDULE_FUTURE -> schedule(
+                            context, row.id, row.address, row.body, row.subId, row.timestamp
+                        )
+                    }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "reschedule of row ${row.id} failed", e)
+                }
+            }
+        }
+
         fun schedule(context: Context, id: Long, address: String, body: String, subId: Int, triggerAtMillis: Long) {
             val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
             // The wrapped Intent is explicit (component + package) and built with
@@ -102,18 +165,21 @@ class ScheduledMessageSender : BroadcastReceiver() {
             intent.action = ACTION_SEND
             if (address.isNotEmpty()) intent.putExtra(EXTRA_ADDRESS, address)
             if (body.isNotEmpty()) intent.putExtra(EXTRA_BODY, body)
-            if (subId != -1) intent.putExtra(EXTRA_SUB_ID, subId)
+            val normalizedSubId = if (subId > 0) subId else -1
+            if (normalizedSubId > 0) intent.putExtra(EXTRA_SUB_ID, normalizedSubId)
             intent.putExtra(EXTRA_ID, id)
             val pendingIntent = PendingIntent.getBroadcast(
                 context, id.toInt(), intent,
                 PendingIntent.FLAG_IMMUTABLE
             )
-            // Prefer setAlarmClock — it does NOT require SCHEDULE_EXACT_ALARM,
-            // and Android will not silently downgrade it like it does
-            // setExactAndAllowWhileIdle on API 31+ without that permission.
-            // The user-visible alarm clock affordance is acceptable for a
-            // scheduled message use case.
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            // setAlarmClock on API 31+ requires SCHEDULE_EXACT_ALARM (the
+            // earlier assumption that it did not was wrong - device-verified
+            // SecurityException at boot re-arm). When the user has not
+            // granted it, fall back to an inexact allow-while-idle alarm
+            // rather than failing the schedule outright.
+            val canExact = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
+            if (canExact && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
                 val showIntent = Intent(context, com.anindra.messages.MainActivity::class.java)
                 showIntent.setPackage(context.packageName)
                 val showPi = PendingIntent.getActivity(
@@ -123,7 +189,9 @@ class ScheduledMessageSender : BroadcastReceiver() {
                 val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showPi)
                 alarmManager.setAlarmClock(info, pendingIntent)
             } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent
+                )
             }
         }
 
@@ -143,7 +211,7 @@ class ScheduledMessageSender : BroadcastReceiver() {
                 action = ACTION_SEND
                 if (address.isNotEmpty()) putExtra(EXTRA_ADDRESS, address)
                 if (body.isNotEmpty()) putExtra(EXTRA_BODY, body)
-                if (subId != -1) putExtra(EXTRA_SUB_ID, subId)
+                if (subId > 0) putExtra(EXTRA_SUB_ID, subId)
                 putExtra(EXTRA_ID, id)
             }
             return PendingIntent.getBroadcast(

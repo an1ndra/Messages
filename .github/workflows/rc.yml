@@ -114,9 +114,14 @@ jobs:
             echo "::error::tag $TAG says $BASE but versionName is $NAME - bump versionName/versionCode and commit before tagging"
             exit 1
           fi
+          # Guard on the RC tag's OWN release, not the base version's final:
+          # an RC of the same versionName may legitimately follow the final
+          # (same versionCode + signing key sidegrades in place for testers),
+          # as long as it can never overwrite an existing release of the
+          # exact tag being built.
           if curl -sf -o /dev/null -H "Authorization: Bearer $GH_TOKEN" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/v$NAME"; then
-            echo "::error::release v$NAME is already published - this RC would overwrite it"
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG"; then
+            echo "::error::release $TAG is already published - refusing to overwrite it"
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"

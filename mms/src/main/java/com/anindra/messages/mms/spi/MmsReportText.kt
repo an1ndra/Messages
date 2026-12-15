@@ -60,4 +60,36 @@ object MmsReportText {
     /** A comma-joined recipient list, each entry masked. */
     fun maskedRecipients(value: String): String =
         value.split(',').joinToString(",") { maskedAddress(it) }
+
+    private val URL_IN_TEXT = Regex("""https?://[^\s"'<>]+""")
+    private val PLUS_NUMBER_IN_TEXT = Regex("""\+\d[\d\s().-]{4,}\d(?:/[A-Za-z][\w=-]*)?""")
+    private val BARE_NUMBER_IN_TEXT = Regex("""\b\d{10,}\b""")
+
+    /**
+     * Masks the numbers and fetch URLs embedded in a free-text line (a log
+     * message, an exception message, a diagnostics report), keeping the line's
+     * shape: a `+` number keeps its marker, type suffix and last digits, an
+     * http(s) URL keeps scheme, host and port. Already-masked text passes
+     * through unchanged, so scrubbing twice does not eat more digits.
+     */
+    fun scrubbed(value: String): String {
+        val withoutUrls = URL_IN_TEXT.replace(value) { match ->
+            val token = match.value
+            val trailing = token.takeLastWhile { it in ".,;:!?)\"']}" }
+            val url = token.dropLast(trailing.length)
+            maskedContentLocation(url) + trailing
+        }
+        val withoutPlus = PLUS_NUMBER_IN_TEXT.replace(withoutUrls) { match ->
+            val token = match.value
+            if (token.count { it.isDigit() } < 7 || MASK in token) token
+            else maskedAddress(
+                token.replace(" ", "").replace(".", "").replace("-", "")
+                    .replace("(", "").replace(")", "")
+            )
+        }
+        return BARE_NUMBER_IN_TEXT.replace(withoutPlus) { match ->
+            val token = match.value
+            if (MASK in token) token else maskedAddress(token)
+        }
+    }
 }
