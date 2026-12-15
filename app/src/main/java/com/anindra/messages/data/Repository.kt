@@ -77,10 +77,18 @@ class Repository(private val context: Context) {
      *  synchronously to the caller. Used by receiver/UI paths that need DB
      *  access but cannot suspend. The shared executor serializes writes so we
      *  never collide with concurrent [notifyChanged] listeners. */
+    private val inRunOnIo = ThreadLocal<Boolean>()
+
     private fun <T> runOnIo(block: () -> T): T {
+        // Already on the db thread (a nested call from inside a runOnIo task,
+        // e.g. the MMS import's blocked-sender check): queueing behind
+        // ourselves on a single-thread executor deadlocks, so run inline.
+        if (inRunOnIo.get() == true) return block()
         val future = java.util.concurrent.CompletableFuture<T>()
         dbExecutor.execute {
+            inRunOnIo.set(true)
             try { future.complete(block()) } catch (t: Throwable) { future.completeExceptionally(t) }
+            finally { inRunOnIo.remove() }
         }
         return future.get()
     }
@@ -94,8 +102,10 @@ class Repository(private val context: Context) {
             kotlinx.coroutines.suspendCancellableCoroutine<T> { cont ->
                 dbExecutor.execute {
                     if (cont.isActive) {
+                        inRunOnIo.set(true)
                         try { cont.resumeWith(kotlin.runCatching { block() }) }
                         catch (t: Throwable) { cont.resumeWith(kotlin.Result.failure(t)) }
+                        finally { inRunOnIo.remove() }
                     }
                 }
             }
