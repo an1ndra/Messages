@@ -157,4 +157,5 @@
     <string name="chat_album_photos">사진 %1$d장</string>
     <string name="chat_album_more">사진 %1$d장 더</string>
     <string name="chat_album_previous">이전 사진</string>
+    <string name="chat_segment_count_desc">남은 문자 %1$d개, 메시지 %2$d개</string>
 </resources>

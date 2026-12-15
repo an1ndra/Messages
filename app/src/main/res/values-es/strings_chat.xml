@@ -157,4 +157,5 @@
     <string name="chat_album_photos">%1$d fotos</string>
     <string name="chat_album_more">%1$d fotos más</string>
     <string name="chat_album_previous">Fotos anteriores</string>
+    <string name="chat_segment_count_desc">Quedan %1$d caracteres, %2$d mensajes</string>
 </resources>

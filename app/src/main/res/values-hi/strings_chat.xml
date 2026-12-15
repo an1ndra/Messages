@@ -157,4 +157,5 @@
     <string name="chat_album_photos">%1$d फ़ोटो</string>
     <string name="chat_album_more">%1$d और फ़ोटो</string>
     <string name="chat_album_previous">पिछली फ़ोटो</string>
+    <string name="chat_segment_count_desc">%1$d वर्ण शेष, %2$d संदेश</string>
 </resources>
