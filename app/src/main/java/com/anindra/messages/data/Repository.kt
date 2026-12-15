@@ -77,10 +77,18 @@ class Repository(private val context: Context) {
      *  synchronously to the caller. Used by receiver/UI paths that need DB
      *  access but cannot suspend. The shared executor serializes writes so we
      *  never collide with concurrent [notifyChanged] listeners. */
+    private val inRunOnIo = ThreadLocal<Boolean>()
+
     private fun <T> runOnIo(block: () -> T): T {
+        // Already on the db thread (a nested call from inside a runOnIo task,
+        // e.g. the MMS import's blocked-sender check): queueing behind
+        // ourselves on a single-thread executor deadlocks, so run inline.
+        if (inRunOnIo.get() == true) return block()
         val future = java.util.concurrent.CompletableFuture<T>()
         dbExecutor.execute {
+            inRunOnIo.set(true)
             try { future.complete(block()) } catch (t: Throwable) { future.completeExceptionally(t) }
+            finally { inRunOnIo.remove() }
         }
         return future.get()
     }
@@ -94,8 +102,10 @@ class Repository(private val context: Context) {
             kotlinx.coroutines.suspendCancellableCoroutine<T> { cont ->
                 dbExecutor.execute {
                     if (cont.isActive) {
+                        inRunOnIo.set(true)
                         try { cont.resumeWith(kotlin.runCatching { block() }) }
                         catch (t: Throwable) { cont.resumeWith(kotlin.Result.failure(t)) }
+                        finally { inRunOnIo.remove() }
                     }
                 }
             }
@@ -4652,8 +4662,8 @@ class Repository(private val context: Context) {
                 // group's messages into the group once, on the first sync after
                 // the upgrade.
                 if (repairGroupThreadsBlocking()) changed = true
-                // A body that arrived read through the wrong table (#652) is
-                // stored as it arrived; read those rows again once.
+                // A body that arrived read through the wrong table (#652, #666)
+                // is stored as it arrived; read those rows again once.
                 if (repairInboundMojibakeBlocking()) changed = true
 
                 val stale = db.readableDatabase.rawQuery(
@@ -4909,7 +4919,7 @@ class Repository(private val context: Context) {
      * @return true when a body changed, so the caller refreshes.
      */
     private fun repairInboundMojibakeBlocking(): Boolean {
-        if (settings.mojibakeRepairDone) return false
+        if (settings.mojibakeRepairDone && settings.eucKrRepairDone && settings.cjkRepairDone) return false
         val repaired = mutableListOf<Pair<Long, String>>()
         db.readableDatabase.rawQuery(
             "SELECT id,body FROM messages WHERE body<>''", null
@@ -4936,6 +4946,8 @@ class Repository(private val context: Context) {
             }
         }
         settings.mojibakeRepairDone = true
+        settings.eucKrRepairDone = true
+        settings.cjkRepairDone = true
         MmsTrace.i(TRACE, "mojibake repair: ${repaired.size} bod(ies) read again")
         return repaired.isNotEmpty()
     }
