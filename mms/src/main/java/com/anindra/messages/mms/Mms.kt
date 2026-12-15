@@ -700,9 +700,9 @@ class Mms(
                     )
                     return FitAllOutcome.Unreadable
                 }
-                FitOutcome.TooLarge -> {
+                is FitOutcome.TooLarge -> {
                     diagnostics.attachmentRejected(
-                        request.mimeType, request.bytes.size, request.budgetBytes, "too_large",
+                        request.mimeType, request.bytes.size, request.budgetBytes, outcome.reasonCode,
                     )
                     return FitAllOutcome.TooLarge
                 }

@@ -32,7 +32,45 @@ import kotlinx.coroutines.delay
  */
 
 /** Long enough to coalesce a burst of typing, short enough to feel immediate. */
-private const val SEARCH_DEBOUNCE_MS = 180L
+internal const val SEARCH_DEBOUNCE_MS = 180L
+
+/**
+ * When a typed draft is worth a database write. The chat persists a draft
+ * only on leaving it, so a process death mid-typing lost everything; the
+ * autosave writes the same value after a quiet pause instead, and never
+ * before the stored draft has loaded (which would blank it).
+ */
+object DraftAutosave {
+    const val DEBOUNCE_MS = 400L
+
+    fun shouldSave(
+        loaded: Boolean,
+        current: String,
+        lastSaved: String,
+        nowMillis: Long,
+        lastSaveMillis: Long,
+        debounceMs: Long = DEBOUNCE_MS
+    ): Boolean = loaded && current != lastSaved &&
+        nowMillis - lastSaveMillis >= debounceMs
+
+    /** Leaving the chat flushes at once, debounce or not. */
+    fun shouldSaveOnLeave(loaded: Boolean, current: String, lastSaved: String): Boolean =
+        loaded && current != lastSaved
+}
+
+/**
+ * The code under a tap in a bubble. OTP ranges are painted underlined, so
+ * tapping one copies it; this is the pure half — which detected code (if
+ * any) a tap offset lands in, and the text that goes to the clipboard.
+ */
+object OtpTapCopy {
+    fun codeAt(body: String, offset: Int): String? =
+        OtpDetector.findRanges(body)
+            .firstOrNull { offset in it }
+            ?.let { body.substring(it) }
+
+    fun clipboardText(code: String): String = code.trim()
+}
 
 /**
  * A query with its operators understood: the text the search should match,
@@ -91,7 +129,7 @@ fun SearchFilterChips(
     onRemove: (SearchFilters.FilterKind) -> Unit
 ) {
     val f = resolved.parsed.filters
-    if (!f.hasAttachment && f.from == null && f.before == null && f.after == null) return
+    if (!f.hasAnyFilter) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(horizontal = 12.dp)

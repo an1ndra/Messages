@@ -28,7 +28,10 @@ class MmsReceiver : BroadcastReceiver() {
         MmsTrace.i("MmsDownload", "WAP push broadcast: action=${intent.action} type=${intent.type}")
         if (!MmsSupport.isMmsWapPush(intent.action, intent.type)) return
         val data = intent.getByteArrayExtra("data")
-        val subscriptionId = intent.getIntExtra("subscription", -1)
+        // Same four-key extraction as SMS: platforms variously carry the
+        // subscription under different extras, and a WAP push that only
+        // checked "subscription" filed dual-SIM MMS against the default SIM.
+        val subscriptionId = SubscriptionIdExtractor.fromIntent(intent)
         val app = context.applicationContext
         val pendingResult = goAsync()
         val wakeLock = ReceiverWakeLock.acquire(context, "mms-notification")

@@ -235,6 +235,9 @@ fun ConversationAvatar(
     }
 }
 
+/** First letter of a display name, the way Google Messages paints an avatar.
+ *  Grapheme-aware: combining marks, ZWJ/flag clusters and supplementary-plane
+ *  letters stay whole, and uppercasing uses the caller's locale. */
 /**
  * The key one slot of a group's composite avatar draws through: the member's
  * address, so the slot can show that person's own picture and colour.
@@ -252,7 +255,7 @@ internal fun groupSlotKey(
 
 /** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
-    name?.firstOrNull { it.isLetter() }?.uppercase()
+    BidiText.initials(name)?.takeIf { it.any(Char::isLetter) }
 
 /**
  * The initial's text size for a circle of [size].

@@ -26,12 +26,16 @@ class TypeTest {
     }
 
     @Test
-    fun boldTypographyUsesBoldWeightForEveryRole() {
+    fun boldTypographyStepsEveryWeightUpOneNotch() {
+        // Forcing Bold everywhere flattened the hierarchy; each role now
+        // steps one weight heavier (Normal->Medium, Medium->SemiBold,
+        // SemiBold->Bold), preserving the ordering between roles.
         val t = messagesTypography(bold = true)
-        assertEquals(FontWeight.Bold, t.bodyLarge.fontWeight)
-        assertEquals(FontWeight.Bold, t.bodyMedium.fontWeight)
-        assertEquals(FontWeight.Bold, t.labelLarge.fontWeight)
-        assertEquals(FontWeight.Bold, t.headlineSmall.fontWeight)
+        assertEquals(FontWeight.Medium, t.bodyLarge.fontWeight)
+        assertEquals(FontWeight.Medium, t.bodyMedium.fontWeight)
+        assertEquals(FontWeight.SemiBold, t.labelLarge.fontWeight)
+        // M3 default headlineSmall is Normal, so it steps to Medium like body.
+        assertEquals(FontWeight.Medium, t.headlineSmall.fontWeight)
     }
 
     @Test

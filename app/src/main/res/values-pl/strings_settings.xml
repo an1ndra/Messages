@@ -87,9 +87,15 @@
     <string name="settings_scheduled_none">Brak zaplanowanych wiadomości</string>
     <string name="settings_scheduled_search">Szukaj według kontaktu</string>
     <string name="settings_scheduled_reschedule">Zmień godzinę wysłania</string>
+    <string name="settings_scheduled_edit_body">Edytuj tekst wiadomości</string>
     <string name="settings_scheduled_no_match">Brak zaplanowanej wiadomości o tej nazwie</string>
     <string name="settings_scheduled_meta">Do: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d zaplanowanych</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d zaplanowana</item>
+            <item quantity="few">%1$d zaplanowane</item>
+            <item quantity="many">%1$d zaplanowanych</item>
+            <item quantity="other">%1$d zaplanowanych</item>
+        </plurals>
     <string name="settings_link_behaviour_title">Zachowanie linków</string>
     <string name="settings_link_behaviour_subtitle">Ukryj, wyróżnij, ostrzegaj</string>
     <string name="settings_link_needs_highlight">Najpierw włącz „Wyróżnij linki”</string>
@@ -103,7 +109,12 @@
     <string name="settings_blocking_subtitle">Blokuj numery, które wysyłają Ci wiadomości</string>
     <string name="settings_blocked_numbers_title">Zablokowane numery</string>
     <string name="settings_blocked_numbers_none">Brak</string>
-    <string name="settings_blocked_numbers_count">%1$d zablokowanych</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d zablokowany</item>
+        <item quantity="few">%1$d zablokowane</item>
+        <item quantity="many">%1$d zablokowanych</item>
+        <item quantity="other">%1$d zablokowanych</item>
+    </plurals>
     <string name="blocked_numbers_title">Zablokowane numery</string>
     <string name="blocked_numbers_empty">Brak zablokowanych numerów</string>
     <string name="blocked_numbers_empty_message">Zablokowane numery nie mogą do Ciebie pisać.</string>
@@ -118,7 +129,12 @@
     <string name="settings_retention_title">Automatyczne usuwanie</string>
     <string name="settings_choose_retention">Dotyczy Kosza, zablokowanych wiadomości i zablokowanych nadawców:</string>
     <string name="settings_retention_subtitle">Kosz, zablokowane wiadomości i zablokowani nadawcy są usuwane automatycznie</string>
-    <string name="settings_retention_days">%d dni</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d dzień</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="many">%1$d dni</item>
+        <item quantity="other">%1$d dni</item>
+    </plurals>
     <string name="settings_retention_trash">Usunięte rozmowy</string>
     <string name="settings_retention_trash_desc">Rozmowy przeniesione przez Ciebie do Kosza</string>
     <string name="settings_retention_keyword">Zablokowane wiadomości</string>
@@ -127,7 +143,12 @@
     <string name="settings_retention_blocked_desc">Rozmowy od numerów, które zablokowałeś</string>
     <string name="settings_retention_after">Usuń po</string>
     <string name="settings_retention_turned_off">Automatyczne usuwanie jest wyłączone dla tego folderu</string>
-    <string name="settings_retention_action_active">Automatyczne usuwanie po %d dniach</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">Automatyczne usuwanie po %1$d dniu</item>
+        <item quantity="few">Automatyczne usuwanie po %1$d dniach</item>
+        <item quantity="many">Automatyczne usuwanie po %1$d dniach</item>
+        <item quantity="other">Automatyczne usuwanie po %1$d dniach</item>
+    </plurals>
     <string name="settings_retention_action_off">Automatyczne usuwanie jest wyłączone dla tego folderu</string>
     <string name="settings_retention_keep_trash">Przechowuj usunięte rozmowy przez</string>
     <string name="settings_retention_keep_spam">Przechowuj zablokowane wiadomości i nadawców przez</string>
@@ -146,6 +167,8 @@
     <string name="settings_backup_unencrypted_title">Utworzyć kopię bez kodu PIN?</string>
     <string name="settings_backup_unencrypted_warning">Ta kopia nie będzie zaszyfrowana. Każdy, kto zdobędzie plik, może odczytać wszystkie Twoje wiadomości. Użyj kodu PIN, jeśli plik może opuścić to urządzenie lub zostać udostępniony.</string>
     <string name="settings_backup_unencrypted_confirm">Mimo to utwórz kopię</string>
+    <string name="settings_pin_error_too_short_6">PIN musi składać się z co najmniej 6 cyfr</string>
+    <string name="settings_periodic_backup_unencrypted_warning">Kopie okresowe nie są szyfrowane. Każdy, kto uzyska plik, może przeczytać wszystkie Twoje wiadomości. Zachowywane są tylko najnowsze kopie.</string>
     <string name="settings_backup_saved_location_unencrypted">Nieszyfrowana kopia zapisana w %s</string>
     <string name="settings_import_title">Importuj wiadomości</string>
     <string name="settings_import_subtitle">Przywróć kopię zapasową</string>
@@ -177,7 +200,12 @@
     <string name="calendar_indian">Indyjski (saka)</string>
     <string name="calendar_coptic">Koptyjski</string>
     <string name="convo_your_prefix">"Ty: "</string>
-    <string name="settings_restored_msg">Przywrócono %s wiadomości. Istniejące rozmowy zachowane.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">Przywrócono %1$d wiadomość. Istniejące rozmowy zachowane.</item>
+        <item quantity="few">Przywrócono %1$d wiadomości. Istniejące rozmowy zachowane.</item>
+        <item quantity="many">Przywrócono %1$d wiadomości. Istniejące rozmowy zachowane.</item>
+        <item quantity="other">Przywrócono %1$d wiadomości. Istniejące rozmowy zachowane.</item>
+    </plurals>
     <string name="settings_sim_default">Domyślne (systemowe)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">Tworzenie kopii zapasowej nie powiodło się</string>
@@ -196,5 +224,6 @@
     <string name="settings_search_hint">Szukaj w ustawieniach</string>
     <string name="settings_search_none">Żadne ustawienie nie pasuje</string>
     <string name="settings_theme_dynamic">Dynamiczny</string>
+    <string name="settings_theme_dynamic_amoled">Dynamiczny AMOLED</string>
     <string name="settings_general_title">Ustawienia ogólne</string>
 </resources>
