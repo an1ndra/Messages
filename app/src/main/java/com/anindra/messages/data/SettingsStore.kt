@@ -83,6 +83,8 @@ class SettingsStore(context: Context) {
         const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
         const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
         const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
+        const val KEY_EUC_KR_REPAIR_DONE = "euc_kr_repair_done"
+        const val KEY_CJK_REPAIR_DONE = "cjk_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -228,6 +230,25 @@ class SettingsStore(context: Context) {
     var mojibakeRepairDone: Boolean
         get() = prefs.getBoolean(KEY_MOJIBAKE_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_MOJIBAKE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as EUC-KR read through Latin-1 (#666) is
+     * already stored, so the rows filed before that fix have to be read again.
+     * Separate from [mojibakeRepairDone]: installs that ran the UTF-8 pass
+     * still need this one.
+     */
+    var eucKrRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_EUC_KR_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_EUC_KR_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as CJK bytes (Shift_JIS, GB2312, Big5)
+     * read through Latin-1 is already stored. Separate from the flags above
+     * for the same reason: each widening of the repair needs its own pass.
+     */
+    var cjkRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CJK_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CJK_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""

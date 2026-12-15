@@ -1,5 +1,6 @@
 package com.anindra.messages.data
 
+import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +73,77 @@ class MojibakeTest {
     fun leavesABodyWhoseBytesAreNotUtf8Alone() {
         val broken = "\u009B\u00FF ti\u009F"
         assertEquals(broken, Mojibake.repair(broken))
+    }
+
+    private fun mangledKorean(clean: String): String =
+        String(clean.toByteArray(Charset.forName("EUC-KR")), StandardCharsets.ISO_8859_1)
+
+    /** #666: a Korean LMS body arrives as its EUC-KR bytes read one byte per
+     *  char. Strict UTF-8 rejects those bytes, so the Korean table is tried. */
+    @Test
+    fun readsKoreanAgain() {
+        val clean = "안녕하세요, 문자를 받았습니다"
+        assertEquals(clean, Mojibake.repair(mangledKorean(clean)))
+        assertEquals(clean, Mojibake.repair(Mojibake.repair(mangledKorean(clean))))
+        assertEquals(clean, Mojibake.repair(clean))
+    }
+
+    /** One syllable is not proof: a Western accented letter followed by an
+     *  ASCII byte decodes as a single plausible syllable in EUC-KR. */
+    @Test
+    fun leavesASingleSyllableReadingAlone() {
+        val mangled = mangledKorean("밥")
+        assertEquals(mangled, Mojibake.repair(mangled))
+        assertEquals("Zürichsee", Mojibake.repair("Zürichsee"))
+    }
+
+    private fun mangledIn(clean: String, charset: String): String =
+        String(clean.toByteArray(Charset.forName(charset)), StandardCharsets.ISO_8859_1)
+
+    /** Runs [block] under [locale], restoring the previous default after. */
+    private fun underLocale(locale: java.util.Locale, block: () -> Unit) {
+        val previous = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(locale)
+        try {
+            block()
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
+
+    /** Japanese carriers send Shift_JIS: under a Japanese locale the repair
+     *  tries that table before EUC-KR can claim the bytes. */
+    @Test
+    fun readsJapaneseAgain() {
+        underLocale(java.util.Locale.JAPANESE) {
+            val clean = "こんにちは、元気ですか"
+            assertEquals(clean, Mojibake.repair(mangledIn(clean, "Shift_JIS")))
+        }
+    }
+
+    @Test
+    fun readsSimplifiedChineseAgain() {
+        underLocale(java.util.Locale.SIMPLIFIED_CHINESE) {
+            val clean = "你好，这是中文短信"
+            assertEquals(clean, Mojibake.repair(mangledIn(clean, "GB2312")))
+        }
+    }
+
+    @Test
+    fun readsTraditionalChineseAgain() {
+        underLocale(java.util.Locale.TRADITIONAL_CHINESE) {
+            val clean = "您好，這是繁體中文"
+            assertEquals(clean, Mojibake.repair(mangledIn(clean, "Big5")))
+        }
+    }
+
+    /** The same Japanese bytes outside a Japanese locale are not claimed by
+     *  the Korean reading: the tables stay apart by device language. */
+    @Test
+    fun leavesJapaneseBytesAloneOutsideJapanese() {
+        val clean = "こんにちは、元気ですか"
+        val mangled = mangledIn(clean, "Shift_JIS")
+        assertEquals(mangled, Mojibake.repair(mangled))
     }
 
     @Test
