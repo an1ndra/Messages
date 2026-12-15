@@ -1,8 +1,8 @@
 package com.anindra.messages.diagnostics
 
 import com.anindra.messages.crash.CrashAppInfo
-import com.anindra.messages.data.SimCard
 import com.anindra.messages.crash.CrashDeviceInfo
+import com.anindra.messages.data.SimCard
 import com.anindra.messages.ui.BackToTop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
