@@ -32,25 +32,30 @@ class GroupSendProviderIdTest {
         locate("app/src/main/java/com/anindra/messages/data/Repository.kt")
     }
 
+    // Schema, migration and DB_VERSION scope (Db.kt + Repository.kt).
+    private val schema: String by lazy {
+        repo + "\n" + locate("app/src/main/java/com/anindra/messages/data/Db.kt")
+    }
+
     @Test
     fun theMappingTableExistsAndIsMigrated() {
         assertTrue(
             "message_provider_ids must be created",
-            repo.contains("CREATE TABLE IF NOT EXISTS message_provider_ids("),
+            schema.contains("CREATE TABLE IF NOT EXISTS message_provider_ids("),
         )
         assertTrue(
             "existing databases must be migrated, not only fresh ones",
             Regex("if \\(oldVersion < 25\\) \\{[\\s\\S]{0,600}?createMessageProviderIds\\(db\\)")
-                .containsMatchIn(repo),
+                .containsMatchIn(schema),
         )
         // Anchored to "newer than the migration" rather than a literal version,
         // so a later schema bump does not read as this one being undone.
-        val version = Regex("DB_VERSION = (\\d+)").find(repo)!!.groupValues[1].toInt()
+        val version = Regex("DB_VERSION = (\\d+)").find(schema)!!.groupValues[1].toInt()
         assertTrue("the schema version must have been bumped", version >= 25)
         assertTrue(
             "every already-linked id must be backfilled",
             Regex("""INSERT OR IGNORE INTO message_provider_ids[\s\S]{0,200}?SELECT id, transport, sys_id FROM messages WHERE sys_id>0""")
-                .containsMatchIn(repo),
+                .containsMatchIn(schema),
         )
     }
 

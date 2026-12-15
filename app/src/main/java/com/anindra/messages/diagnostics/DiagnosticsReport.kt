@@ -34,6 +34,7 @@ import com.anindra.messages.ui.BackToTop
 import com.anindra.messages.ui.DateStyle
 import com.anindra.messages.ui.formatDate
 import com.anindra.messages.ui.theme.A11yOptions
+import com.anindra.messages.ui.theme.a11yOptions
 import com.anindra.messages.ui.theme.schemeFor
 import com.anindra.messages.ui.theme.startChatContainer
 import com.anindra.messages.ui.theme.startChatContent
@@ -92,7 +93,16 @@ data class MmsDetails(
      * writes, so a script can assert that a group MMS was recognised as a group
      * from a `uiautomator` dump instead of a screenshot.
      */
-    val groups: String = ""
+    val groups: String = "",
+    /**
+     * One sentence per announced MMS that has not been fetched yet (#613).
+     *
+     * The activity trace below says what each transfer reported; this says what
+     * it means: still trying, or stopped and why. Both come from the owners of
+     * that state — the provider rows and the download budget — so the report
+     * cannot describe a message the app has given up on as if it were in flight.
+     */
+    val downloads: List<String> = emptyList()
 ) {
     fun storeLine(): String =
         "$rows row(s), $multiPart from multi-part MMS" +
@@ -503,6 +513,13 @@ object DiagnosticsReport {
             data.mms.providerLines().forEach { appendLine(it) }
             appendLine("Groups: ${data.mms.groupLine()}")
             appendLine()
+            appendLine("--- MMS downloads ---")
+            if (data.mms.downloads.isEmpty()) {
+                appendLine("Nothing is waiting to be downloaded.")
+            } else {
+                data.mms.downloads.forEach { appendLine(it) }
+            }
+            appendLine()
             appendLine("--- MMS activity ---")
             if (data.mmsTrace.isEmpty()) {
                 appendLine("No MMS events recorded this session.")
@@ -722,6 +739,7 @@ object DiagnosticsReport {
                 context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
             )
         }
+        val a11y = settings.a11yOptions()
         return AppDetails(
             defaultSms = defaultSms,
             permissions = permissions,
@@ -747,14 +765,16 @@ object DiagnosticsReport {
                 // dynamic build reports the colour it actually paints.
                 com.anindra.messages.ui.theme.dynamicSchemeOrNull(
                     context, settings.themeMode, themeIsDark(settings.themeMode, systemIsDark())
-                )
+                ),
+                a11y = a11y
             ),
             resolvedStartChat = resolvedStartChatHex(
                 settings.themeMode,
                 systemIsDark(),
                 com.anindra.messages.ui.theme.dynamicSchemeOrNull(
                     context, settings.themeMode, themeIsDark(settings.themeMode, systemIsDark())
-                )
+                ),
+                a11y = a11y
             ),
             resolvedStartChatPage = resolvedStartChatPageHex(
                 settings.themeMode,
@@ -768,7 +788,8 @@ object DiagnosticsReport {
                 systemIsDark(),
                 com.anindra.messages.ui.theme.dynamicSchemeOrNull(
                     context, settings.themeMode, themeIsDark(settings.themeMode, systemIsDark())
-                )
+                ),
+                a11y = a11y
             ),
             backToTopEntry = BackToTop.ENTRY_DESCRIPTION,
             notificationsEnabled = settings.notificationsEnabled,
@@ -827,8 +848,9 @@ internal fun phoneCountForSdk(sdkInt: Int, activeModemCount: Int?, maxSubscripti
 internal fun resolvedBackgroundHex(
     mode: String,
     systemIsDark: Boolean,
-    dynamic: androidx.compose.material3.ColorScheme? = null
-): String = resolvedRoleHex(mode, systemIsDark, dynamic) { it.background }
+    dynamic: androidx.compose.material3.ColorScheme? = null,
+    a11y: A11yOptions = A11yOptions.DISABLED
+): String = resolvedRoleHex(mode, systemIsDark, dynamic, a11y) { it.background }
 
 /**
  * The page the start-chat flow (New conversation, New group, Name this group)
@@ -839,18 +861,20 @@ internal fun resolvedBackgroundHex(
 internal fun resolvedStartChatPageHex(
     mode: String,
     systemIsDark: Boolean,
-    dynamic: androidx.compose.material3.ColorScheme? = null
-): String = resolvedRoleHex(mode, systemIsDark, dynamic) { it.startChatPage }
+    dynamic: androidx.compose.material3.ColorScheme? = null,
+    a11y: A11yOptions = A11yOptions.DISABLED
+): String = resolvedRoleHex(mode, systemIsDark, dynamic, a11y) { it.startChatPage }
 
 /** One scheme role as #RRGGBB, so the report cannot format colours two ways. */
 private fun resolvedRoleHex(
     mode: String,
     systemIsDark: Boolean,
     dynamic: androidx.compose.material3.ColorScheme?,
+    a11y: A11yOptions,
     role: (androidx.compose.material3.ColorScheme) -> androidx.compose.ui.graphics.Color
 ): String {
     val color = role(
-        schemeFor(mode, A11yOptions.DISABLED, themeIsDark(mode, systemIsDark), dynamic)
+        schemeFor(mode, a11y, themeIsDark(mode, systemIsDark), dynamic)
     )
     // Compose's Color channels are Floats in 0..1, not the packed ARGB Int, so
     // each has to be scaled and rounded before it can be formatted as hex.
@@ -868,10 +892,11 @@ private fun resolvedRoleHex(
 internal fun resolvedStartChatHex(
     mode: String,
     systemIsDark: Boolean,
-    dynamic: androidx.compose.material3.ColorScheme? = null
+    dynamic: androidx.compose.material3.ColorScheme? = null,
+    a11y: A11yOptions = A11yOptions.DISABLED
 ): String {
     val scheme = schemeFor(
-        mode, A11yOptions.DISABLED, themeIsDark(mode, systemIsDark), dynamic
+        mode, a11y, themeIsDark(mode, systemIsDark), dynamic
     )
     fun channel(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255)
     fun hex(c: androidx.compose.ui.graphics.Color) =
@@ -888,10 +913,11 @@ internal fun resolvedStartChatHex(
 internal fun resolvedAvatarInkHex(
     mode: String,
     systemIsDark: Boolean,
-    dynamic: androidx.compose.material3.ColorScheme? = null
+    dynamic: androidx.compose.material3.ColorScheme? = null,
+    a11y: A11yOptions = A11yOptions.DISABLED
 ): String {
     val scheme = schemeFor(
-        mode, A11yOptions.DISABLED, themeIsDark(mode, systemIsDark), dynamic
+        mode, a11y, themeIsDark(mode, systemIsDark), dynamic
     )
     val ink = com.anindra.messages.ui.avatarGlyphInk(scheme)
     fun channel(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255)

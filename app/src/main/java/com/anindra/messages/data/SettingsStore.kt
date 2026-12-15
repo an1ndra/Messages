@@ -44,6 +44,7 @@ class SettingsStore(context: Context) {
         const val THEME_DARK = "dark"
         const val THEME_AMOLED = "amoled"
         const val THEME_DYNAMIC = "dynamic"
+        const val THEME_DYNAMIC_AMOLED = "dynamic_amoled"
 
         const val KEY_THEME = "theme_mode"
         const val KEY_CALENDAR = "calendar_system"
@@ -81,6 +82,7 @@ class SettingsStore(context: Context) {
         const val KEY_ALPHANUMERIC_REPAIR_DONE = "alphanumeric_repair_done"
         const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
         const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
+        const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -91,6 +93,9 @@ class SettingsStore(context: Context) {
         const val KEY_SUGGESTED_REPLIES = "suggested_replies_enabled"
         const val KEY_SHOW_SIM_INDICATOR = "show_sim_indicator"
         const val KEY_EMOJI_BUTTON = "emoji_button_enabled"
+        const val KEY_DEFAULT_SMS_PROMPT_SEEN = "default_sms_prompt_seen"
+        const val KEY_SPAM_SCORING_ENABLED = "spam_scoring_enabled"
+        const val KEY_EMOJI_RECENTS = "emoji_recents"
         const val KEY_MMS_ENABLED = "mms_enabled"
         const val KEY_PERMANENT_DELETE = "permanent_delete_enabled"
         const val KEY_PERMANENT_DELETE_WARN = "permanent_delete_warn"
@@ -215,6 +220,14 @@ class SettingsStore(context: Context) {
     var groupThreadRepairDone: Boolean
         get() = prefs.getBoolean(KEY_GROUP_THREAD_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_GROUP_THREAD_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Latin-1 (#652) is
+     * already stored, so the rows filed before the fix have to be read again.
+     */
+    var mojibakeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_MOJIBAKE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_MOJIBAKE_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
@@ -437,6 +450,36 @@ class SettingsStore(context: Context) {
     var emojiButtonEnabled: Boolean
         get() = prefs.getBoolean(KEY_EMOJI_BUTTON, DEFAULTS_EMOJI_BUTTON)
         set(v) { prefs.edit().putBoolean(KEY_EMOJI_BUTTON, v).apply(); _revision.value++ }
+
+    /**
+     * Whether the "make this the default SMS app" prompt has been shown.
+     * One-shot like the other seen-flags: the prompt still appears until the
+     * app holds the role, but only once, instead of on every launch.
+     */
+    var defaultSmsPromptSeen: Boolean
+        get() = prefs.getBoolean(KEY_DEFAULT_SMS_PROMPT_SEEN, false)
+        set(v) { prefs.edit().putBoolean(KEY_DEFAULT_SMS_PROMPT_SEEN, v).apply() }
+
+    /**
+     * Whether first-time promo senders are filed in the Spam tab by the
+     * heuristic scorer. On by default; off restores filing every business
+     * sender under Transactions. Filing is a tab, never a block.
+     */
+    var spamScoringEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SPAM_SCORING_ENABLED, true)
+        set(v) { prefs.edit().putBoolean(KEY_SPAM_SCORING_ENABLED, v).apply(); _revision.value++ }
+
+    /** Recently used emoji, most recent first; encoded by [EmojiRecents]. */
+    var emojiRecents: List<String>
+        get() = EmojiRecents.decode(prefs.getString(KEY_EMOJI_RECENTS, null))
+        set(v) {
+            prefs.edit().putString(KEY_EMOJI_RECENTS, EmojiRecents.encode(v)).apply()
+            _revision.value++
+        }
+
+    fun recordEmojiRecent(emoji: String) {
+        emojiRecents = EmojiRecents.record(emojiRecents, emoji)
+    }
 
     /**
      * Whether the app will send MMS at all.

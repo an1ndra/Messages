@@ -29,7 +29,12 @@
     <string name="keywords_empty">Заблокированных ключевых слов пока нет.</string>
     <string name="keywords_remove">Удалить ключевое слово</string>
     <string name="keywords_subtitle_none">Нет</string>
-    <string name="keywords_subtitle_count">%1$d заблокировано</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d заблокировано</item>
+        <item quantity="few">%1$d заблокировано</item>
+        <item quantity="many">%1$d заблокировано</item>
+        <item quantity="other">%1$d заблокировано</item>
+    </plurals>
     <string name="diagnostics_title">Диагностика</string>
     <string name="diagnostics_subtitle">Диагностика устройства и приложения для устранения неполадок</string>
     <string name="diagnostics_save">Сохранить</string>

@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -96,6 +98,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -121,7 +124,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -154,11 +159,12 @@ import com.anindra.messages.data.StarredMessage
 import com.anindra.messages.data.ConversationList
 import com.anindra.messages.data.SwipeAction
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -175,14 +181,14 @@ fun ConversationsScreen(
     backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val conversations by remember(vm) { vm.conversations }.collectAsState(initial = emptyList())
-    val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val conversations by remember(vm) { vm.conversations }.collectAsStateWithLifecycle(emptyList())
+    val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledPreview = remember(scheduledAll) {
         scheduledAll
             .sortedBy { it.timestamp }
             .associate { it.conversationId to it.body }
     }
-    val contacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val contacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(contacts) {
         contacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -214,8 +220,8 @@ fun ConversationsScreen(
     val openConversationFromSearch = remember(focusManager, keyboardController, onOpenConversation) {
         SearchFocusRelease(focusManager, keyboardController, onOpenConversation)
     }
-    val syncDone by vm.initialSyncDone.collectAsState()
-    val syncProgress by vm.initialSyncProgress.collectAsState()
+    val syncDone by vm.initialSyncDone.collectAsStateWithLifecycle()
+    val syncProgress by vm.initialSyncProgress.collectAsStateWithLifecycle()
     // live SMS access state (re-checked on resume)
     var readSmsAllowed by remember {
         mutableStateOf(
@@ -265,6 +271,22 @@ fun ConversationsScreen(
         (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     val sheetConvo = conversations.find { it.id == sheetConvoId }
+    // The owner's own picture, behind a long press on the top bar's avatar.
+    var ownerSheetOpen by remember { mutableStateOf(false) }
+    val ownerStore = remember { com.anindra.messages.data.OwnerAvatarStore.forContext(context) }
+    val ownerRevision = ownerStore.revision
+    val deviceProfilePhoto by produceState<String?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { resolveOwnerPhotoUri(context) }
+    }
+    val ownerPhoto = remember(ownerRevision) { ownerStore.custom() }
+    val ownerAvatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { picked ->
+        if (picked != null) {
+            ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+        }
+        ownerSheetOpen = false
+    }
     // #340: long-press starts a multi-conversation selection so several threads
     // can be deleted in one go, like the message-level selection inside a chat.
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -272,12 +294,13 @@ fun ConversationsScreen(
     var permanentDeleteTarget by remember { mutableStateOf<Conversation?>(null) }
     // Recompute row-level settings whenever any setting changes (SettingsStore is a
     // singleton, so keying on the object would freeze these at first composition).
-    val settingsRevision by vm.settings.revision.collectAsState()
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
     val leftSwipe = vm.settings.swipeLeftAction != SwipeAction.OFF
     val rightSwipe = vm.settings.swipeRightAction != SwipeAction.OFF
     val rowSettings = remember(settingsRevision) {
         RowSettings(
             pinnedEnabled = vm.settings.pinnedEnabled,
+            draftsEnabled = vm.settings.draftsEnabled,
             archivingEnabled = vm.settings.archivingEnabled,
             blockingEnabled = vm.settings.blockingEnabled,
             swipeEnabled = leftSwipe || rightSwipe,
@@ -337,14 +360,15 @@ fun ConversationsScreen(
             showing?.cancelAndJoin()
             val entry = undoStack.peek() ?: continue
             showing = launch {
+                val undo = entry.undo
                 val result = snackbarHostState.showSnackbar(
                     message = entry.message,
-                    actionLabel = undoLabel,
+                    actionLabel = if (undo == null) null else undoLabel,
                     duration = SnackbarDuration.Long
                 )
-                if (result == SnackbarResult.ActionPerformed) {
+                if (undo != null && result == SnackbarResult.ActionPerformed) {
                     undoStack.pop()
-                    entry.undo()
+                    undo()
                     // Reveal the next entry so repeated Undo keeps walking back.
                     undoRequests.trySend(Unit)
                 } else {
@@ -356,6 +380,12 @@ fun ConversationsScreen(
 
     fun showUndo(message: String, undo: () -> Unit) {
         undoStack.push(UndoEntry(message, undo))
+        undoRequests.trySend(Unit)
+    }
+
+    /** Reports a result that has nothing to undo, so no action button is drawn. */
+    fun showNotice(message: String) {
+        undoStack.push(UndoEntry(message, null))
         undoRequests.trySend(Unit)
     }
 
@@ -405,7 +435,7 @@ fun ConversationsScreen(
 
     val starredHits by remember(resolved, rowSettings.hideLinks) {
         vm.starredMessages(resolved.text, rowSettings.hideLinks, resolved.messageFilters)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
 
     val messageMatchIds = rememberMessageMatchIds(vm, resolved)
 
@@ -470,16 +500,19 @@ fun ConversationsScreen(
         selectedIds = ConversationSelection.toggle(selectedIds, convo.id)
     }
 
-    /** Bulk delete is always recoverable: it moves to Trash with one undo for
-     *  the whole batch. Permanent deletion stays a per-conversation choice,
-     *  because its confirmation dialog names the single thread it will erase. */
+    /** The batch follows the permanent-delete setting like any other delete, so
+     *  it may only offer an Undo when it really went to Trash (#610). */
     fun trashSelection() {
         val ids = ConversationSelection.trashTargets(selectedIds, displayed.map { it.id })
         if (ids.isEmpty()) return
         selectedIds = emptySet()
         ids.forEach { vm.deleteConversation(it) }
-        showUndo(context.getString(R.string.convo_moved_to_trash_count, ids.size)) {
-            ids.forEach { vm.restoreFromTrash(it) }
+        if (BulkDelete.undoable(vm.settings.permanentDeleteEnabled)) {
+            showUndo(context.getString(R.string.convo_moved_to_trash_count, ids.size)) {
+                ids.forEach { vm.restoreFromTrash(it) }
+            }
+        } else {
+            showNotice(context.getString(R.string.convo_deleted_count, ids.size))
         }
     }
 
@@ -605,7 +638,23 @@ fun ConversationsScreen(
                         IconButton(onClick = { searching = true }) {
                             Icon(Icons.Outlined.Search, stringResource(R.string.icon_search))
                         }
-                        IconButton(onClick = onOpenSettings) {
+                        val haptics = LocalHapticFeedback.current
+                        val ownerLabel = stringResource(R.string.owner_avatar_title)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .combinedClickable(
+                                    onClick = onOpenSettings,
+                                    onLongClickLabel = ownerLabel,
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        ownerSheetOpen = true
+                                    }
+                                )
+                                .semantics { contentDescription = ownerLabel },
+                            contentAlignment = Alignment.Center
+                        ) {
                             OwnerAvatar(
                                 size = 32.dp,
                                 backgroundColor = MaterialTheme.colorScheme.primary,
@@ -843,6 +892,27 @@ fun ConversationsScreen(
     ) {
         BackToTopFab(onClick = { scope.launch { listState.animateScrollToItem(0) } })
     }
+    }
+
+    if (ownerSheetOpen) {
+        OwnerProfileSheet(onDismiss = { ownerSheetOpen = false }) {
+            OwnerProfileSheetContent(
+                preview = com.anindra.messages.data.OwnerAvatarStore.resolve(
+                    custom = ownerPhoto,
+                    deviceProfile = deviceProfilePhoto,
+                ),
+                hasCustom = ownerPhoto != null,
+                onAdd = {
+                    ownerAvatarPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onRemove = {
+                    ownerStore.clear()
+                    ownerSheetOpen = false
+                },
+            )
+        }
     }
 
     if (sheetConvo != null) {
@@ -1273,7 +1343,7 @@ internal fun ConversationRow(
     val senderLabel = ContactDetails.listLabel(
         convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
     )
-    val hasDraft = convo.draft.isNotBlank()
+    val hasDraft = settings.draftsEnabled && convo.draft.isNotBlank()
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
     val previewLabel = ConversationPreview.text(
         convo,
@@ -1281,13 +1351,14 @@ internal fun ConversationRow(
         scheduledLabel,
         context.getString(R.string.chat_draft_prefix),
         context.getString(R.string.chat_scheduled_prefix),
-        context.getString(R.string.convo_your_prefix)
+        context.getString(R.string.convo_your_prefix),
+        draftsShown = settings.draftsEnabled
     )
     val a11yLabel = A11y.describe(
         senderLabel,
         previewLabel,
         formatListTime(convo.timestamp, now, context),
-        if (convo.unreadCount > 0) context.getString(R.string.access_unread, convo.unreadCount) else null,
+        if (convo.unreadCount > 0) context.resources.getQuantityString(R.plurals.access_unread, convo.unreadCount, convo.unreadCount) else null,
         if (convo.pinned && settings.pinnedEnabled) context.getString(R.string.access_pinned) else null,
         if (selectionMode && selected) context.getString(R.string.contact_selected) else null
     )
@@ -1336,7 +1407,7 @@ internal fun ConversationRow(
                     Text(
                         text = senderLabel,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Normal,
+                        fontWeight = if (convo.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -1368,7 +1439,7 @@ internal fun ConversationRow(
                     Text(
                         text = previewLabel,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Normal,
+                        fontWeight = if (convo.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (convo.unreadCount > 0) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
@@ -1492,8 +1563,8 @@ internal fun StartChatFab(
 }
 
 
-/** One recoverable inbox action; [message] is what the snackbar says it did. */
-private class UndoEntry(val message: String, val undo: () -> Unit)
+/** One inbox result; [undo] is null when the action cannot be taken back. */
+private class UndoEntry(val message: String, val undo: (() -> Unit)?)
 
 
 /** Home-search scopes (#394). All/Unread filter conversations; Starred lists

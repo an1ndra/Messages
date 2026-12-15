@@ -24,22 +24,29 @@
     <string name="new_chat_send_to">发送到 %s</string>
     <string name="text_placeholder">输入消息</string>
     <string name="conversations_archived">已归档</string>
-    <string name="conversations_spam_blocked">垃圾邮件和已阻止</string>
+    <string name="conversations_spam_blocked">已阻止</string>
     <string name="conversations_back_to_top">回到顶部</string>
-    <string name="conversations_spam_blocked_empty">没有垃圾邮件或已阻止的对话</string>
+    <string name="conversations_spam_blocked_empty">没有已阻止的对话</string>
     <string name="spam_tab_conversations">对话</string>
     <string name="spam_tab_messages">消息</string>
     <string name="spam_blocked_messages_empty">没有已阻止的消息</string>
     <string name="spam_message_deleted">消息已删除</string>
     <string name="conversations_messages">消息</string>
     <string name="conversations_me">我</string>
+    <string name="owner_avatar_title">你的个人资料照片</string>
+    <string name="owner_avatar_body">显示在顶部栏的头像上。</string>
+    <string name="owner_avatar_add">添加照片</string>
+    <string name="owner_avatar_remove">移除照片</string>
     <string name="conversations_allow_sms_access">允许短信访问</string>
     <string name="conversations_sms_permission">消息需要权限来读取您的短信，以便在此显示您的对话。</string>
 
     <string name="convo_close_search">关闭搜索</string>
     <string name="convo_back_to_inbox">返回收件箱</string>
     <string name="spam_empty">清空</string>
-    <string name="spam_empty_confirm">这将从此标签页中删除全部 %d 个项目。此操作无法撤销。</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+        <item quantity="other">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+    </plurals>
     <string name="spam_conversation_deleted">已删除已屏蔽的对话</string>
     <string name="spam_conversations_cleared">已清空已屏蔽的对话</string>
     <string name="spam_messages_cleared">已清空已屏蔽的消息</string>

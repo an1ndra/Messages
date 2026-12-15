@@ -1,5 +1,7 @@
 package com.anindra.messages.sms
 
+import com.anindra.messages.mms.spi.MmsReportText
+
 /**
  * The one logging call MMS code uses, so every line it writes is also readable
  * in Diagnostics.
@@ -27,6 +29,12 @@ internal object MmsTrace {
         record(tag, "e", if (error == null) message else "$message: ${error.message}")
 
     private fun record(tag: String, level: String, message: String) {
-        MmsFacade.diagnostics.noted(tag, level, message)
+        // The recorder boundary: callers interpolate provider rows, URIs and
+        // throwable messages into these lines, and some of those carry a fetch
+        // URL or a number. Scrub once here so no call site has to remember.
+        MmsFacade.diagnostics.noted(tag, level, scrubbed(message))
     }
+
+    /** [MmsReportText.scrubbed], exposed for tests and direct callers. */
+    internal fun scrubbed(message: String): String = MmsReportText.scrubbed(message)
 }

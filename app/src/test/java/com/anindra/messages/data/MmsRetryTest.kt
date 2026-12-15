@@ -93,19 +93,19 @@ class MmsRetryTest {
     }
 
     @Test
-    fun pastTheBudgetATransientFailureRetriesOnTheLongestCooldown() {
+    fun pastTheBudgetATransientFailureIsNotRetriedAnymore() {
         val now = 1_700_000_000_000L
-        // Still inside the longest cooldown: not yet.
+        // Whatever the cooldown, a row that used its whole budget is given up on
+        // rather than retried forever: a carrier answering 504 is not the
+        // transient case the budget was sized for (#613).
+        assertFalse(
+            MmsRetry.shouldRetryNow(
+                MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - MmsRetry.MAX_DELAY_MS, now
+            )
+        )
         assertFalse(
             MmsRetry.shouldRetryNow(
                 MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - 1_000L, now
-            )
-        )
-        // Once it has elapsed the row is attempted again rather than abandoned
-        // for the life of the process, which is what the old rule did.
-        assertTrue(
-            MmsRetry.shouldRetryNow(
-                MmsRetry.AUTO_RETRY, MmsRetry.MAX_AUTO_ATTEMPTS, now - MmsRetry.MAX_DELAY_MS, now
             )
         )
     }
@@ -121,6 +121,59 @@ class MmsRetryTest {
                 MmsRetry.WAIT_FOR_DATA, MmsRetry.MAX_AUTO_ATTEMPTS, now - MmsRetry.MAX_DELAY_MS, now
             )
         )
+    }
+
+    @Test
+    fun aFailureIsDescribedInWordsAPersonCanFollow() {
+        // The reporter of #613 had `code 4, http status 504` and had to guess.
+        assertEquals(
+            "the carrier's server timed out (HTTP 504)",
+            MmsRetry.describeFailure(SmsManager.MMS_ERROR_HTTP_FAILURE, 504)
+        )
+        assertEquals(
+            "the carrier no longer has this message (HTTP 404)",
+            MmsRetry.describeFailure(SmsManager.MMS_ERROR_HTTP_FAILURE, 404)
+        )
+        assertEquals(
+            "the phone had no mobile data",
+            MmsRetry.describeFailure(SmsManager.MMS_ERROR_NO_DATA_NETWORK)
+        )
+        assertEquals(
+            "the carrier has MMS turned off for this line",
+            MmsRetry.describeFailure(SmsManager.MMS_ERROR_MMS_DISABLED_BY_CARRIER)
+        )
+        assertEquals(
+            "the phone reported an unspecified error",
+            MmsRetry.describeFailure(SmsManager.MMS_ERROR_UNSPECIFIED)
+        )
+    }
+
+    @Test
+    fun anUnrecognisedFailureStillSaysItIsOne() {
+        val text = MmsRetry.describeFailure(-12345, 0)
+        assertTrue(text, text.contains("does not recognise"))
+        assertTrue("the number is what a maintainer greps for", text.contains("-12345"))
+    }
+
+    @Test
+    fun aDelayIsSpokenRatherThanCountedInMilliseconds() {
+        assertEquals("right away", MmsRetry.describeDelay(0))
+        assertEquals("30 second(s)", MmsRetry.describeDelay(30_000))
+        assertEquals("2 minute(s)", MmsRetry.describeDelay(120_000))
+        assertEquals("15 minute(s)", MmsRetry.describeDelay(MmsRetry.MAX_DELAY_MS))
+        assertEquals("1 hour(s)", MmsRetry.describeDelay(3_600_000))
+    }
+
+    @Test
+    fun anOutcomeIsDescribedAsWhatItMeansNotAsItsName() {
+        assertEquals("downloaded", MmsRetry.describeOutcome(MmsRetry.SUCCEEDED))
+        assertEquals(
+            "a temporary problem, worth trying again",
+            MmsRetry.describeOutcome(MmsRetry.AUTO_RETRY)
+        )
+        assertEquals("waiting for mobile data", MmsRetry.describeOutcome(MmsRetry.WAIT_FOR_DATA))
+        assertEquals("no point trying again", MmsRetry.describeOutcome(MmsRetry.NO_RETRY))
+        assertEquals("needs a manual retry", MmsRetry.describeOutcome(MmsRetry.MANUAL_RETRY))
     }
 
     @Test

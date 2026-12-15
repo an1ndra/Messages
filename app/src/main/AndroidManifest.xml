@@ -9,17 +9,21 @@
     <uses-permission android:name="android.permission.RECEIVE_MMS" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- Attaching a location sends a maps link to where the phone is. -->
+    <!-- Attaching a location sends a maps link to where the phone is. Coarse
+         only: fine location is never requested by any call site. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Recording a voice note. Requested at the first press of the mic, not at
          launch: an app that only records when asked should not hold the
          microphone at any other time. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Scheduled sends arm with setAlarmClock, which on API 31+ DOES
+         require SCHEDULE_EXACT_ALARM (device-verified SecurityException
+         without it). Declared so it can be granted; when not granted the
+         sender falls back to setAndAllowWhileIdle. USE_EXACT_ALARM stays
+         undeclared (restricted to alarm-clock apps by Play policy). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Granted at install up to Android 13. From 14 it is only auto-granted to
@@ -27,8 +31,9 @@
          Without it the platform discards the intent and a locked screen never
          wakes for an incoming message. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+    <!-- No WRITE_EXTERNAL_STORAGE: minSdk is 29, so the old maxSdkVersion=28
+         declaration could never be granted, and backups/attachments go
+         through MediaStore and the SAF picker instead. -->
 
     <!-- WorkManager declares ACCESS_NETWORK_STATE for its network Constraints, and
          it is merged in from that library rather than declared here. The app
@@ -58,6 +63,7 @@
     <application
         android:name=".MessagesApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -148,7 +154,12 @@
         <!-- The bubble's own window. A plain subclass of MainActivity so it can
              carry a launch mode and task affinity MainActivity cannot: a
              bubble tapped while the app is on screen must get a task of its own
-             instead of being folded into the resumed singleTop one (#354). -->
+             instead of being folded into the resumed singleTop one (#354).
+             Lane6 patch-note (integrator, device-verify first): exported=true
+             lets any app launch this chat window directly. The bubble is
+             started by this app's own PendingIntent, so exported=false should
+             still work — but flip it only after verifying on a device that
+             bubbles still open, expand and answer Back. Not flipped here. -->
         <activity
             android:name=".BubbleChatActivity"
             android:allowEmbedded="true"

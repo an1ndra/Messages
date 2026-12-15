@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.ClipData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -134,9 +136,8 @@ onBack: () -> Unit,
     val copyNumber = remember(context) {
         NumberCopy(
             write = { number ->
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(
-                    ClipData.newPlainText(context.getString(R.string.icon_copy), number)
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.icon_copy), number
                 )
             },
             notify = {
@@ -148,8 +149,8 @@ onBack: () -> Unit,
             }
         )
     }
-    val convo by vm.conversationById(conversationId).collectAsState(initial = null)
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val convo by vm.conversationById(conversationId).collectAsStateWithLifecycle(null)
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -180,14 +181,14 @@ onBack: () -> Unit,
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var showBlockDialog by remember { mutableStateOf(false) }
-    val bubbleRevision by vm.settings.revision.collectAsState()
+    val bubbleRevision by vm.settings.revision.collectAsStateWithLifecycle()
     var bubbleEnabled by remember(bubbleRevision) {
         mutableStateOf(vm.settings.bubblesFor(conversationId))
     }
     var numberIsBlocked by remember { mutableStateOf(false) }
     LaunchedEffect(address) { numberIsBlocked = vm.isNumberBlocked(address) }
 
-    val membershipRevision by vm.membershipRevision.collectAsState()
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     // Null until the participant table has answered. Seeding this with the
     // conversation's primary address made a group render as that one person's
     // 1:1 page for the first frame — avatar, number, Call/Contact, Block —
@@ -197,7 +198,18 @@ onBack: () -> Unit,
         members = vm.conversationRecipients(conversationId).ifEmpty { listOf(address) }
     }
     val recipients = members
-    if (recipients == null) {
+    // Already in Contacts? Then the action opens that person instead of
+    // offering to add them a second time. Asked alongside the participant query,
+    // and the page waits for both: painting the body first meant drawing
+    // "Contact" — the add action — for a saved contact until the answer landed.
+    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
+    var contactsLoaded by remember(address) { mutableStateOf(false) }
+    LaunchedEffect(address) {
+        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
+        contactsLoaded = true
+    }
+
+    if (recipients == null || !contactsLoaded) {
         DetailsLoading(onBack)
         return
     }
@@ -238,15 +250,6 @@ onBack: () -> Unit,
     // typing inserts into the middle of it.
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
-    // Already in Contacts? Then the action opens that person instead of
-    // offering to add them a second time.
-    var savedContact by remember(address) { mutableStateOf<SavedContact?>(null) }
-    var contactsLoaded by remember(address) { mutableStateOf(false) }
-    LaunchedEffect(address) {
-        savedContact = withContext(Dispatchers.IO) { ContactLookup.find(context, address) }
-        contactsLoaded = true
-    }
-
     BackHandler(onBack = onBack)
 
     Scaffold(
@@ -268,7 +271,12 @@ onBack: () -> Unit,
             ) {
                 Box(contentAlignment = Alignment.BottomEnd) {
                     ConversationAvatar(
-                        name = groupTitle,
+                        // The conversation's own name, not the title painted
+                        // below it: for an alphanumeric sender the title is the
+                        // formatted address, which reads as a different string
+                        // and yields an initial ("V" for VK-HDFC-T) where the
+                        // list and the chat header draw the silhouette.
+                        name = name,
                         address = address,
                         groupTitle = if (isGroup) groupTitle else "",
                         size = 96.dp,
@@ -432,8 +440,8 @@ onBack: () -> Unit,
                         // Saved contacts get a plain profile icon and an "Info"
                         // label, matching Google Messages: the person already
                         // exists, so there is nothing to add.
-                        if (contactsLoaded && savedContact != null) {
-                            DetailActionButton(
+                        when {
+                            savedContact != null -> DetailActionButton(
                                 icon = Icons.Rounded.Person,
                                 label = stringResource(R.string.action_info),
                                 onClick = {
@@ -442,8 +450,7 @@ onBack: () -> Unit,
                                     )
                                 }
                             )
-                        } else {
-                            DetailActionButton(
+                            else -> DetailActionButton(
                                 // Same plain profile icon as the saved case: only the
                                 // label says whether this adds or opens the contact.
                                 icon = Icons.Rounded.Person,
@@ -537,7 +544,7 @@ onBack: () -> Unit,
                 ) {
                     Text(
                         if (isGroup) {
-                            context.getString(R.string.contact_people_count, recipients.size)
+                            context.resources.getQuantityString(R.plurals.contact_people_count, recipients.size, recipients.size)
                         } else {
                             stringResource(R.string.contact_one_person)
                         },
@@ -644,7 +651,9 @@ internal fun DetailActionButton(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .width(48.dp)
+            .clickable(onClick = onClick)
     ) {
         Box(
             Modifier
@@ -663,7 +672,14 @@ internal fun DetailActionButton(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // A label wider than the icon must not widen the button: the two
+            // actions sit in a centred row, so any width change moves both
+            // icons (Contact vs Info, or a label that arrives late).
+            modifier = Modifier.wrapContentWidth(
+                Alignment.CenterHorizontally,
+                unbounded = true
+            )
         )
     }
 }

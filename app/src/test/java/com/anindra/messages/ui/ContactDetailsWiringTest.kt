@@ -139,7 +139,8 @@ class ContactDetailsWiringTest {
         )
         assertTrue(
             "the saved branch must be gated on the lookup having finished",
-            screen.contains("contactsLoaded && savedContact != null"),
+            screen.contains("recipients == null || !contactsLoaded") &&
+                screen.contains("savedContact != null -> DetailActionButton("),
         )
     }
 
@@ -266,7 +267,7 @@ class ContactDetailsWiringTest {
             "the recipients must start unknown",
             Regex("""mutableStateOf<List<String>\?>\(null\)""").containsMatchIn(screen),
         )
-        val gate = screen.indexOf("if (recipients == null)")
+        val gate = screen.indexOf("if (recipients == null")
         assertTrue("the screen must wait for the recipient list", gate > 0)
         assertTrue(
             "the wait must come before isGroup decides the layout",
@@ -274,7 +275,7 @@ class ContactDetailsWiringTest {
         )
         assertTrue(
             "the wait must render the app bar instead of a body",
-            screen.substringAfter("if (recipients == null)").substringBefore("}")
+            screen.substringAfter("if (recipients == null").substringBefore("}")
                 .contains("DetailsLoading(onBack)"),
         )
         assertTrue(

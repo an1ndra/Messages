@@ -74,9 +74,17 @@ class RcWorkflowTest {
             "the tag's base version must be checked against versionName",
             rc.contains("""[ "${'$'}BASE" != "${'$'}NAME" ]""")
         )
+        // The guard keys on the RC tag itself, not the base version's final:
+        // an RC of the same versionName may follow the final (same
+        // versionCode + signing key sidegrades for testers), but an
+        // existing release of the exact tag must never be overwritten.
         assertTrue(
-            "an already-published release must never be republished as an RC",
-            rc.contains("releases/tags/v\$NAME") && rc.contains("is already published")
+            "an already-published release of this RC tag must never be overwritten",
+            rc.contains("releases/tags/\$TAG") && rc.contains("is already published")
+        )
+        assertFalse(
+            "the base version's final release must not block its own RC",
+            rc.contains("releases/tags/v\$NAME")
         )
     }
 

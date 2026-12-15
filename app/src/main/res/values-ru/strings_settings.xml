@@ -87,9 +87,15 @@
     <string name="settings_scheduled_none">Нет запланированных сообщений</string>
     <string name="settings_scheduled_search">Поиск по контакту</string>
     <string name="settings_scheduled_reschedule">Изменить время отправки</string>
+    <string name="settings_scheduled_edit_body">Изменить текст сообщения</string>
     <string name="settings_scheduled_no_match">Нет запланированных сообщений с таким именем</string>
     <string name="settings_scheduled_meta">Кому: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">Запланировано: %d</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">Запланировано: %1$d</item>
+            <item quantity="few">Запланировано: %1$d</item>
+            <item quantity="many">Запланировано: %1$d</item>
+            <item quantity="other">Запланировано: %1$d</item>
+        </plurals>
     <string name="settings_link_behaviour_title">Поведение ссылок</string>
     <string name="settings_link_behaviour_subtitle">Скрыть, выделить, предупреждать</string>
     <string name="settings_link_needs_highlight">Сначала включите «Выделять ссылки»</string>
@@ -103,7 +109,12 @@
     <string name="settings_blocking_subtitle">Заблокировать номера, чтобы они не могли отправлять сообщения</string>
     <string name="settings_blocked_numbers_title">Заблокированные номера</string>
     <string name="settings_blocked_numbers_none">Нет</string>
-    <string name="settings_blocked_numbers_count">%1$d заблокировано</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d заблокировано</item>
+        <item quantity="few">%1$d заблокировано</item>
+        <item quantity="many">%1$d заблокировано</item>
+        <item quantity="other">%1$d заблокировано</item>
+    </plurals>
     <string name="blocked_numbers_title">Заблокированные номера</string>
     <string name="blocked_numbers_empty">Нет заблокированных номеров</string>
     <string name="blocked_numbers_empty_message">Заблокированные вами номера не могут писать вам.</string>
@@ -118,7 +129,12 @@
     <string name="settings_retention_title">Автоудаление</string>
     <string name="settings_choose_retention">Применяется к корзине, заблокированным сообщениям и заблокированным отправителям:</string>
     <string name="settings_retention_subtitle">Корзина, заблокированные сообщения и заблокированные отправители удаляются автоматически</string>
-    <string name="settings_retention_days">%d дней</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дней</item>
+    </plurals>
     <string name="settings_retention_trash">Удалённые переписки</string>
     <string name="settings_retention_trash_desc">Переписки, которые вы переместили в корзину</string>
     <string name="settings_retention_keyword">Заблокированные сообщения</string>
@@ -127,7 +143,12 @@
     <string name="settings_retention_blocked_desc">Переписки с номеров, которые вы заблокировали</string>
     <string name="settings_retention_after">Удалить через</string>
     <string name="settings_retention_turned_off">Автоудаление отключено для этой папки</string>
-    <string name="settings_retention_action_active">Автоудаление через %d дней</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">Автоудаление через %1$d день</item>
+        <item quantity="few">Автоудаление через %1$d дня</item>
+        <item quantity="many">Автоудаление через %1$d дней</item>
+        <item quantity="other">Автоудаление через %1$d дней</item>
+    </plurals>
     <string name="settings_retention_action_off">Автоудаление отключено для этой папки</string>
     <string name="settings_retention_keep_trash">Хранить удалённые переписки</string>
     <string name="settings_retention_keep_spam">Хранить заблокированные сообщения и отправителей</string>
@@ -146,6 +167,8 @@
     <string name="settings_backup_unencrypted_title">Создать копию без PIN?</string>
     <string name="settings_backup_unencrypted_warning">Эта копия не будет зашифрована. Любой, кто получит файл, сможет прочитать все ваши сообщения. Используйте PIN, если файл может покинуть это устройство или быть передан.</string>
     <string name="settings_backup_unencrypted_confirm">Всё равно создать</string>
+    <string name="settings_pin_error_too_short_6">PIN-код должен содержать не менее 6 цифр</string>
+    <string name="settings_periodic_backup_unencrypted_warning">Периодические резервные копии не шифруются. Любой, кто получит файл, сможет прочитать все ваши сообщения. Сохраняются только самые новые копии.</string>
     <string name="settings_backup_saved_location_unencrypted">Незашифрованная копия сохранена в %s</string>
     <string name="settings_import_title">Импорт сообщений</string>
     <string name="settings_import_subtitle">Восстановить резервную копию</string>
@@ -177,7 +200,12 @@
     <string name="calendar_indian">Индийский (сака)</string>
     <string name="calendar_coptic">Коптский</string>
     <string name="convo_your_prefix">"Вы: "</string>
-    <string name="settings_restored_msg">Восстановлено %s сообщений. Существующие переписки сохранены.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">Восстановлено %1$d сообщение. Существующие переписки сохранены.</item>
+        <item quantity="few">Восстановлено %1$d сообщения. Существующие переписки сохранены.</item>
+        <item quantity="many">Восстановлено %1$d сообщений. Существующие переписки сохранены.</item>
+        <item quantity="other">Восстановлено %1$d сообщений. Существующие переписки сохранены.</item>
+    </plurals>
     <string name="settings_sim_default">Основная (системная)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">Ошибка резервного копирования</string>
@@ -196,5 +224,6 @@
     <string name="settings_search_hint">Поиск по настройкам</string>
     <string name="settings_search_none">Нет подходящих настроек</string>
     <string name="settings_theme_dynamic">Динамическая</string>
+    <string name="settings_theme_dynamic_amoled">Динамический AMOLED</string>
     <string name="settings_general_title">Общие настройки</string>
 </resources>

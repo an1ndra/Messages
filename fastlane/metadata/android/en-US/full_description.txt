@@ -18,7 +18,21 @@ device except through your carrier.</p>
 * Database backup & restore
 * No ads, no analytics, no trackers
 
-<b>Permissions</b>
+<b>Permissions — what each is for</b>
 
-SMS and contacts permissions are used only to send/receive messages and show
-contact names. The app requests no network access at all.
+* SMS (send / receive / read / write): the messaging service itself, and
+  storing incoming messages when Messages is your default SMS app
+* Contacts: contact names for conversations and pickers
+* Coarse location: only when you tap &quot;Use my location&quot; — fills an editable
+  geo: link (rounded to ~1 m) that you can see and change before sending;
+  the recipient can see it, and the dialog says so. No location tracking
+* Phone state: SIM names/slots for the SIM picker only; the app works
+  without it
+* Microphone: only while you hold the mic to record a voice note
+* Notifications: alerts for incoming messages
+* Wake lock / boot completed / full-screen intent: briefly wake the CPU
+  to store a message, re-arm scheduled sends after a reboot, and wake
+  the screen for a message while locked
+
+No ads, no analytics, no trackers, no network permission — see the
+project PRIVACY.md for the full policy, retention and deletion.

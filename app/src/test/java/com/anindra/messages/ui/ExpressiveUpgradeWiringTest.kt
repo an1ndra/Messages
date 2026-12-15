@@ -79,7 +79,7 @@ class ExpressiveUpgradeWiringTest {
         )
         assertTrue(
             "reduce motion does not fall back to the standard scheme",
-            Regex("""if \(a11y\.reduceMotionEnabled\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
+            Regex("""if \(reduceMotion\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
                 .containsMatchIn(theme)
         )
     }
@@ -110,7 +110,7 @@ class ExpressiveUpgradeWiringTest {
 
     @Test
     fun undoMirrorsUnderRtl() {
-        for ((name, screen) in listOf("Trash" to trash, "Spam & Blocked" to spam)) {
+        for ((name, screen) in listOf("Trash" to trash, "Blocked" to spam)) {
             assertTrue(
                 "$name does not use the mirrored Undo glyph",
                 screen.contains("Icons.AutoMirrored.Rounded.Undo")
