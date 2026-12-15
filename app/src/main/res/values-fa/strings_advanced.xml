@@ -29,7 +29,10 @@
     <string name="keywords_empty">هنوز کلیدواژه‌ای مسدود نشده است.</string>
     <string name="keywords_remove">حذف کلیدواژه</string>
     <string name="keywords_subtitle_none">هیچ</string>
-    <string name="keywords_subtitle_count">%1$d مسدود</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d مسدود</item>
+        <item quantity="other">%1$d مسدود</item>
+    </plurals>
     <string name="diagnostics_title">عیب‌یابی</string>
     <string name="diagnostics_subtitle">اطلاعات دستگاه و برنامه برای رفع اشکال</string>
     <string name="diagnostics_save">ذخیره</string>

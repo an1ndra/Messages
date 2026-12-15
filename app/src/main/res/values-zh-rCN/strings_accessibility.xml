@@ -3,7 +3,10 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">打开对话</string>
     <string name="access_conversation_options">对话选项</string>
-    <string name="access_unread">%1$d 条未读</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d 条未读</item>
+        <item quantity="other">%1$d 条未读</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">无障碍模式</string>
     <string name="settings_accessibility_subtitle">更大字体、高对比度和减少动态效果</string>

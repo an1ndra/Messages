@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">沒有預定訊息</string>
     <string name="settings_scheduled_search">依聯絡人搜尋</string>
     <string name="settings_scheduled_reschedule">更改傳送時間</string>
+    <string name="settings_scheduled_edit_body">編輯訊息文字</string>
     <string name="settings_scheduled_no_match">沒有符合該名稱的排定訊息</string>
     <string name="settings_scheduled_meta">傳送給：%1$s · %2$s</string>
-        <string name="settings_scheduled_count">已預定 %d 則</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">已預定 %1$d 則</item>
+            <item quantity="other">已預定 %1$d 則</item>
+        </plurals>
     <string name="settings_link_behaviour_title">連結行為</string>
     <string name="settings_link_behaviour_subtitle">隱藏、高亮、警告</string>
     <string name="settings_link_needs_highlight">請先開啟「突顯連結」</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">封鎖對方無法向您傳送訊息</string>
     <string name="settings_blocked_numbers_title">已封鎖的號碼</string>
     <string name="settings_blocked_numbers_none">無</string>
-    <string name="settings_blocked_numbers_count">已封鎖 %1$d 個</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">已封鎖 %1$d 個</item>
+        <item quantity="other">已封鎖 %1$d 個</item>
+    </plurals>
     <string name="blocked_numbers_title">已封鎖的號碼</string>
     <string name="blocked_numbers_empty">沒有已封鎖的號碼</string>
     <string name="blocked_numbers_empty_message">你封鎖的號碼無法傳送訊息給你。</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">自動刪除</string>
     <string name="settings_choose_retention">適用於垃圾桶、被封鎖的訊息與被封鎖的寄件者：</string>
     <string name="settings_retention_subtitle">垃圾桶、被封鎖的訊息與被封鎖的寄件者會自動清除</string>
-    <string name="settings_retention_days">%d 天</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
     <string name="settings_retention_trash">已刪除的對話</string>
     <string name="settings_retention_trash_desc">你移到垃圾桶的對話</string>
     <string name="settings_retention_keyword">被封鎖的訊息</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">來自你已封鎖號碼的對話</string>
     <string name="settings_retention_after">刪除時間</string>
     <string name="settings_retention_turned_off">此資料夾已關閉自動刪除</string>
-    <string name="settings_retention_action_active">%d 天後自動刪除</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">%1$d 天後自動刪除</item>
+        <item quantity="other">%1$d 天後自動刪除</item>
+    </plurals>
     <string name="settings_retention_action_off">此資料夾已關閉自動刪除</string>
     <string name="settings_retention_keep_trash">保留已刪除的對話</string>
     <string name="settings_retention_keep_spam">保留被封鎖的訊息與寄件者</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">不使用 PIN 備份？</string>
     <string name="settings_backup_unencrypted_warning">此備份不會被加密。任何取得該檔案的人都能讀取你的所有訊息。如果檔案可能會離開此裝置或被分享，請使用 PIN。</string>
     <string name="settings_backup_unencrypted_confirm">仍然備份</string>
+    <string name="settings_pin_error_too_short_6">PIN 碼至少需要 6 位數</string>
+    <string name="settings_periodic_backup_unencrypted_warning">定期備份未加密。任何取得該檔案的人都可以閱讀您的所有訊息。僅保留最新的幾份副本。</string>
     <string name="settings_backup_saved_location_unencrypted">未加密的備份已儲存至 %s</string>
     <string name="settings_import_title">匯入訊息</string>
     <string name="settings_import_subtitle">還原備份</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">印度曆（塞迦）</string>
     <string name="calendar_coptic">科普特曆</string>
     <string name="convo_your_prefix">"我："</string>
-    <string name="settings_restored_msg">已還原 %s 則訊息。現有對話已保留。</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">已還原 %1$d 則訊息。現有對話已保留。</item>
+        <item quantity="other">已還原 %1$d 則訊息。現有對話已保留。</item>
+    </plurals>
     <string name="settings_sim_default">預設（系統）</string>
     <string name="settings_sim_label_format">%s（SIM %s）</string>
     <string name="settings_backup_failed">備份失敗</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">搜尋設定</string>
     <string name="settings_search_none">沒有相符的設定</string>
     <string name="settings_theme_dynamic">動態</string>
+    <string name="settings_theme_dynamic_amoled">動態 AMOLED</string>
     <string name="settings_general_title">一般設定</string>
 </resources>

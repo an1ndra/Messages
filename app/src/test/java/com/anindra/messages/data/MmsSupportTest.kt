@@ -291,6 +291,22 @@ class MmsSupportTest {
         assertEquals("hi", content.body)
     }
 
+    /** A text part is stored as the network declared it, so the picture caption
+     *  can be a Latin-1 read of UTF-8 and is read again here (#652). */
+    @Test
+    fun readsAMangledCaptionAgain() {
+        val caption = "Wordle 2,002 4/6*\n\n⬛⬛🟨⬛⬛"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
     @Test
     fun readsAVoiceNotePartInsteadOfCallingItUnsupported() {
         val content = MmsSupport.content(listOf(
@@ -326,9 +342,10 @@ class MmsSupportTest {
         ))
         assertEquals("image", content.mediaType)
         assertEquals(4L, content.mediaId)
-        // The audio part is still present, but only one attachment is shown, so
-        // it is reported rather than silently dropped.
-        assertEquals(1, content.omittedParts)
+        // The audio part is now a row of its own (voice notes must not be
+        // dropped on import), so nothing is omitted any more.
+        assertEquals(0, content.omittedParts)
+        assertEquals(listOf(3L), content.audioIds)
     }
 
     @Test

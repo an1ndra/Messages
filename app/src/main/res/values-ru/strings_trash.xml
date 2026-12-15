@@ -12,7 +12,12 @@
     <string name="trash_messages_empty_message">Удалённые сообщения хранятся здесь, пока вы их не удалите</string>
     <string name="trash_empty_is_empty">Корзина пуста</string>
     <string name="trash_empty_message">Удалённые переписки безвозвратно удаляются через 30 дней</string>
-    <string name="trash_empty_confirm">Удалить все %d переписок из корзины? Это действие нельзя отменить.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Удалить %1$d переписку из корзины? Это действие нельзя отменить.</item>
+        <item quantity="few">Удалить все %1$d переписки из корзины? Это действие нельзя отменить.</item>
+        <item quantity="many">Удалить все %1$d переписок из корзины? Это действие нельзя отменить.</item>
+        <item quantity="other">Удалить все %1$d переписок из корзины? Это действие нельзя отменить.</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">Удалить %s безвозвратно? Это нельзя отменить.</string>
     <string name="trash_deleted_on">Удалено %s</string>
     <string name="trash_reason_blocked">Ключевое слово</string>

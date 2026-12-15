@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +64,7 @@ fun AddPeopleScreen(
     onDone: (addresses: List<String>) -> Unit
 ) {
     BackHandler(onBack = onBack)
-    val contacts by vm.contacts.collectAsState()
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf(emptySet<String>()) }

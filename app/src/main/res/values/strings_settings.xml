@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">No scheduled messages</string>
     <string name="settings_scheduled_search">Search by contact</string>
     <string name="settings_scheduled_reschedule">Change send time</string>
+    <string name="settings_scheduled_edit_body">Edit message text</string>
     <string name="settings_scheduled_no_match">No scheduled message matches that name</string>
     <string name="settings_scheduled_meta">To: %1$s · %2$s</string>
-        <string name="settings_scheduled_count">%d scheduled</string>
+        <plurals name="settings_scheduled_count">
+            <item quantity="one">%1$d scheduled</item>
+            <item quantity="other">%1$d scheduled</item>
+        </plurals>
     <string name="settings_link_behaviour_title">Link behaviour</string>
     <string name="settings_link_behaviour_subtitle">Hide, highlight, warn</string>
     <string name="settings_link_needs_highlight">Turn on “Highlight links” first</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">Block numbers from messaging you</string>
     <string name="settings_blocked_numbers_title">Blocked numbers</string>
     <string name="settings_blocked_numbers_none">None</string>
-    <string name="settings_blocked_numbers_count">%1$d blocked</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d blocked</item>
+        <item quantity="other">%1$d blocked</item>
+    </plurals>
     <string name="blocked_numbers_title">Blocked numbers</string>
     <string name="blocked_numbers_empty">No blocked numbers</string>
     <string name="blocked_numbers_empty_message">Numbers you block can\'t message you.</string>
@@ -119,7 +126,10 @@
 
     <string name="settings_choose_retention">Applies to Trash, blocked messages and blocked senders:</string>
     <string name="settings_retention_subtitle">Trash, blocked messages and blocked senders are deleted automatically</string>
-    <string name="settings_retention_days">%d days</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="settings_retention_trash">Deleted chats</string>
     <string name="settings_retention_trash_desc">Chats you moved to Trash</string>
     <string name="settings_retention_keyword">Blocked messages</string>
@@ -128,7 +138,10 @@
     <string name="settings_retention_blocked_desc">Chats from numbers you blocked</string>
     <string name="settings_retention_after">Delete after</string>
     <string name="settings_retention_turned_off">Auto-delete is off for this folder</string>
-    <string name="settings_retention_action_active">Auto-delete after %d days</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">Auto-delete after %1$d day</item>
+        <item quantity="other">Auto-delete after %1$d days</item>
+    </plurals>
     <string name="settings_retention_action_off">Auto-delete is off for this folder</string>
     <string name="settings_retention_keep_trash">Keep deleted chats for</string>
     <string name="settings_retention_keep_spam">Keep blocked messages &amp; senders for</string>
@@ -147,6 +160,8 @@
     <string name="settings_backup_unencrypted_title">Back up without a PIN?</string>
     <string name="settings_backup_unencrypted_warning">This backup will not be encrypted. Anyone who gets the file can read all your messages. Use a PIN if the file may leave this device or be shared.</string>
     <string name="settings_backup_unencrypted_confirm">Back up anyway</string>
+    <string name="settings_pin_error_too_short_6">PIN must be at least 6 digits</string>
+    <string name="settings_periodic_backup_unencrypted_warning">Periodic backups are not encrypted. Anyone who gets the file can read all your messages. Only the newest few copies are kept.</string>
     <string name="settings_backup_saved_location_unencrypted">Unencrypted backup saved to %s</string>
     <string name="settings_import_title">Import messages</string>
     <string name="settings_import_subtitle">Restore a backup</string>
@@ -178,7 +193,10 @@
     <string name="calendar_indian">Indian (Saka)</string>
     <string name="calendar_coptic">Coptic</string>
     <string name="convo_your_prefix">"You: "</string>
-    <string name="settings_restored_msg">Restored %s messages. Existing conversations kept.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">Restored %1$d message. Existing conversations kept.</item>
+        <item quantity="other">Restored %1$d messages. Existing conversations kept.</item>
+    </plurals>
     <string name="settings_sim_default">Default (System)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">Backup failed</string>
@@ -197,5 +215,6 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No settings match</string>
     <string name="settings_theme_dynamic">Dynamic</string>
+    <string name="settings_theme_dynamic_amoled">Dynamic AMOLED</string>
     <string name="settings_general_title">General settings</string>
 </resources>

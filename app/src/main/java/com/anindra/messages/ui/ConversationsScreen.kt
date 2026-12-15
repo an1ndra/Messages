@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -180,14 +181,14 @@ fun ConversationsScreen(
     backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val conversations by remember(vm) { vm.conversations }.collectAsState(initial = emptyList())
-    val scheduledAll by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val conversations by remember(vm) { vm.conversations }.collectAsStateWithLifecycle(emptyList())
+    val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledPreview = remember(scheduledAll) {
         scheduledAll
             .sortedBy { it.timestamp }
             .associate { it.conversationId to it.body }
     }
-    val contacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val contacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(contacts) {
         contacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -219,8 +220,8 @@ fun ConversationsScreen(
     val openConversationFromSearch = remember(focusManager, keyboardController, onOpenConversation) {
         SearchFocusRelease(focusManager, keyboardController, onOpenConversation)
     }
-    val syncDone by vm.initialSyncDone.collectAsState()
-    val syncProgress by vm.initialSyncProgress.collectAsState()
+    val syncDone by vm.initialSyncDone.collectAsStateWithLifecycle()
+    val syncProgress by vm.initialSyncProgress.collectAsStateWithLifecycle()
     // live SMS access state (re-checked on resume)
     var readSmsAllowed by remember {
         mutableStateOf(
@@ -299,7 +300,7 @@ fun ConversationsScreen(
     var permanentDeleteTarget by remember { mutableStateOf<Conversation?>(null) }
     // Recompute row-level settings whenever any setting changes (SettingsStore is a
     // singleton, so keying on the object would freeze these at first composition).
-    val settingsRevision by vm.settings.revision.collectAsState()
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
     val leftSwipe = vm.settings.swipeLeftAction != SwipeAction.OFF
     val rightSwipe = vm.settings.swipeRightAction != SwipeAction.OFF
     val rowSettings = remember(settingsRevision) {
@@ -440,7 +441,7 @@ fun ConversationsScreen(
 
     val starredHits by remember(resolved, rowSettings.hideLinks) {
         vm.starredMessages(resolved.text, rowSettings.hideLinks, resolved.messageFilters)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
 
     val messageMatchIds = rememberMessageMatchIds(vm, resolved)
 
@@ -1363,7 +1364,7 @@ internal fun ConversationRow(
         senderLabel,
         previewLabel,
         formatListTime(convo.timestamp, now, context),
-        if (convo.unreadCount > 0) context.getString(R.string.access_unread, convo.unreadCount) else null,
+        if (convo.unreadCount > 0) context.resources.getQuantityString(R.plurals.access_unread, convo.unreadCount, convo.unreadCount) else null,
         if (convo.pinned && settings.pinnedEnabled) context.getString(R.string.access_pinned) else null,
         if (selectionMode && selected) context.getString(R.string.contact_selected) else null
     )
@@ -1412,7 +1413,7 @@ internal fun ConversationRow(
                     Text(
                         text = senderLabel,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Normal,
+                        fontWeight = if (convo.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -1444,7 +1445,7 @@ internal fun ConversationRow(
                     Text(
                         text = previewLabel,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Normal,
+                        fontWeight = if (convo.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (convo.unreadCount > 0) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1

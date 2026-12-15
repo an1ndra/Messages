@@ -87,9 +87,13 @@
     <string name="settings_scheduled_none">Keine geplanten Nachrichten</string>
     <string name="settings_scheduled_search">Nach Kontakt suchen</string>
     <string name="settings_scheduled_reschedule">Sendezeit ändern</string>
+    <string name="settings_scheduled_edit_body">Nachrichtentext bearbeiten</string>
     <string name="settings_scheduled_no_match">Keine geplante Nachricht mit diesem Namen</string>
     <string name="settings_scheduled_meta">An: %1$s · %2$s</string>
-    <string name="settings_scheduled_count">%d geplant</string>
+    <plurals name="settings_scheduled_count">
+        <item quantity="one">%1$d geplant</item>
+        <item quantity="other">%1$d geplant</item>
+    </plurals>
     <string name="settings_link_behaviour_title">Link-Verhalten</string>
     <string name="settings_link_behaviour_subtitle">Ausblenden, hervorheben, warnen</string>
     <string name="settings_link_needs_highlight">Zuerst „Links hervorheben“ aktivieren</string>
@@ -103,7 +107,10 @@
     <string name="settings_blocking_subtitle">Nummern blockieren, die Sie anschreiben möchten</string>
     <string name="settings_blocked_numbers_title">Blockierte Nummern</string>
     <string name="settings_blocked_numbers_none">Keine</string>
-    <string name="settings_blocked_numbers_count">%1$d blockiert</string>
+    <plurals name="settings_blocked_numbers_count">
+        <item quantity="one">%1$d blockiert</item>
+        <item quantity="other">%1$d blockiert</item>
+    </plurals>
     <string name="blocked_numbers_title">Blockierte Nummern</string>
     <string name="blocked_numbers_empty">Keine blockierten Nummern</string>
     <string name="blocked_numbers_empty_message">Von Ihnen blockierte Nummern können Ihnen keine Nachrichten senden.</string>
@@ -118,7 +125,10 @@
     <string name="settings_retention_title">Automatisches Löschen</string>
     <string name="settings_choose_retention">Gilt für Papierkorb, blockierte Nachrichten und blockierte Absender:</string>
     <string name="settings_retention_subtitle">Papierkorb, blockierte Nachrichten und blockierte Absender werden automatisch gelöscht</string>
-    <string name="settings_retention_days">%d Tage</string>
+    <plurals name="settings_retention_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
     <string name="settings_retention_trash">Gelöschte Unterhaltungen</string>
     <string name="settings_retention_trash_desc">Unterhaltungen, die Sie in den Papierkorb verschoben haben</string>
     <string name="settings_retention_keyword">Blockierte Nachrichten</string>
@@ -127,7 +137,10 @@
     <string name="settings_retention_blocked_desc">Unterhaltungen von Nummern, die Sie blockiert haben</string>
     <string name="settings_retention_after">Löschen nach</string>
     <string name="settings_retention_turned_off">Automatisches Löschen ist für diesen Ordner deaktiviert</string>
-    <string name="settings_retention_action_active">Automatisches Löschen nach %d Tagen</string>
+    <plurals name="settings_retention_action_active">
+        <item quantity="one">Automatisches Löschen nach %1$d Tag</item>
+        <item quantity="other">Automatisches Löschen nach %1$d Tagen</item>
+    </plurals>
     <string name="settings_retention_action_off">Automatisches Löschen ist für diesen Ordner deaktiviert</string>
     <string name="settings_retention_keep_trash">Gelöschte Unterhaltungen aufbewahren für</string>
     <string name="settings_retention_keep_spam">Blockierte Nachrichten und Absender aufbewahren für</string>
@@ -146,6 +159,8 @@
     <string name="settings_backup_unencrypted_title">Ohne PIN sichern?</string>
     <string name="settings_backup_unencrypted_warning">Dieses Backup wird nicht verschlüsselt. Wer die Datei erhält, kann alle deine Nachrichten lesen. Verwende einen PIN, wenn die Datei das Gerät verlassen oder geteilt werden könnte.</string>
     <string name="settings_backup_unencrypted_confirm">Trotzdem sichern</string>
+    <string name="settings_pin_error_too_short_6">PIN muss mindestens 6 Ziffern haben</string>
+    <string name="settings_periodic_backup_unencrypted_warning">Regelmäßige Backups sind nicht verschlüsselt. Jeder mit der Datei kann alle deine Nachrichten lesen. Nur die neuesten Kopien werden behalten.</string>
     <string name="settings_backup_saved_location_unencrypted">Unverschlüsseltes Backup gespeichert unter %s</string>
     <string name="settings_import_title">Nachrichten importieren</string>
     <string name="settings_import_subtitle">Backup wiederherstellen</string>
@@ -177,7 +192,10 @@
     <string name="calendar_indian">Indisch (Saka)</string>
     <string name="calendar_coptic">Koptisch</string>
     <string name="convo_your_prefix">"Sie: "</string>
-    <string name="settings_restored_msg">%s Nachrichten wiederhergestellt. Bestehende Unterhaltungen beibehalten.</string>
+    <plurals name="settings_restored_msg">
+        <item quantity="one">%1$d Nachricht wiederhergestellt. Bestehende Unterhaltungen beibehalten.</item>
+        <item quantity="other">%1$d Nachrichten wiederhergestellt. Bestehende Unterhaltungen beibehalten.</item>
+    </plurals>
     <string name="settings_sim_default">Standard (System)</string>
     <string name="settings_sim_label_format">%s (SIM %s)</string>
     <string name="settings_backup_failed">Sicherung fehlgeschlagen</string>
@@ -196,5 +214,6 @@
     <string name="settings_search_hint">Einstellungen durchsuchen</string>
     <string name="settings_search_none">Keine Einstellung passt</string>
     <string name="settings_theme_dynamic">Dynamisch</string>
+    <string name="settings_theme_dynamic_amoled">Dynamisches AMOLED</string>
     <string name="settings_general_title">Allgemeine Einstellungen</string>
 </resources>
