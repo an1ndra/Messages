@@ -4662,8 +4662,8 @@ class Repository(private val context: Context) {
                 // group's messages into the group once, on the first sync after
                 // the upgrade.
                 if (repairGroupThreadsBlocking()) changed = true
-                // A body that arrived read through the wrong table (#652) is
-                // stored as it arrived; read those rows again once.
+                // A body that arrived read through the wrong table (#652, #666)
+                // is stored as it arrived; read those rows again once.
                 if (repairInboundMojibakeBlocking()) changed = true
 
                 val stale = db.readableDatabase.rawQuery(
@@ -4919,7 +4919,7 @@ class Repository(private val context: Context) {
      * @return true when a body changed, so the caller refreshes.
      */
     private fun repairInboundMojibakeBlocking(): Boolean {
-        if (settings.mojibakeRepairDone) return false
+        if (settings.mojibakeRepairDone && settings.eucKrRepairDone && settings.cjkRepairDone) return false
         val repaired = mutableListOf<Pair<Long, String>>()
         db.readableDatabase.rawQuery(
             "SELECT id,body FROM messages WHERE body<>''", null
@@ -4946,6 +4946,8 @@ class Repository(private val context: Context) {
             }
         }
         settings.mojibakeRepairDone = true
+        settings.eucKrRepairDone = true
+        settings.cjkRepairDone = true
         MmsTrace.i(TRACE, "mojibake repair: ${repaired.size} bod(ies) read again")
         return repaired.isNotEmpty()
     }

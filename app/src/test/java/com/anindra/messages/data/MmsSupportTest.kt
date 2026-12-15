@@ -395,6 +395,64 @@ class MmsSupportTest {
         assertEquals("café", MmsSupport.decodeText(byteArrayOf(99, 97, 102, -23), 4))
     }
 
+    /** #666: charset 38 is EUC-KR in the WAP table the provider stores. */
+    @Test
+    fun decodesKoreanAndJapaneseTextParts() {
+        val korean = "안녕하세요"
+        assertEquals(
+            korean,
+            MmsSupport.decodeText(korean.toByteArray(java.nio.charset.Charset.forName("EUC-KR")), 38)
+        )
+        val japanese = "こんにちは"
+        assertEquals(
+            japanese,
+            MmsSupport.decodeText(japanese.toByteArray(java.nio.charset.Charset.forName("EUC-JP")), 18)
+        )
+    }
+
+    /** The rest of the WAP well-known table AOSP decodes: a declared charset
+     *  must never throw, or the whole MMS is skipped on the file path. */
+    @Test
+    fun decodesTheWellKnownCharsetTable() {
+        fun roundTrip(code: Int, charset: String, text: String) {
+            assertEquals(
+                text,
+                MmsSupport.decodeText(text.toByteArray(java.nio.charset.Charset.forName(charset)), code)
+            )
+        }
+        roundTrip(5, "ISO-8859-2", "Zażółć gęślą jaźń")
+        roundTrip(8, "ISO-8859-5", "Привет")
+        roundTrip(9, "ISO-8859-6", "مرحبا")
+        roundTrip(10, "ISO-8859-7", "Γειά σου")
+        roundTrip(11, "ISO-8859-8", "שלום")
+        roundTrip(12, "ISO-8859-9", "Türkçe ğüş")
+        roundTrip(37, "ISO-2022-KR", "안녕하세요")
+        roundTrip(39, "ISO-2022-JP", "こんにちは")
+        roundTrip(113, "GBK", "你好世界")
+        roundTrip(114, "GB18030", "你好世界")
+        roundTrip(2025, "GB2312", "你好世界")
+        roundTrip(2101, "Big5-HKSCS", "您好世界")
+        // Codes without a sample above still have to decode, not throw.
+        for (code in listOf(6, 7, 40)) {
+            assertEquals("abc", MmsSupport.decodeText("abc".toByteArray(), code))
+        }
+    }
+
+    /** A Korean caption stored as Latin-1 EUC-KR bytes is read again (#666). */
+    @Test
+    fun readsAMangledKoreanCaptionAgain() {
+        val caption = "사진을 첨부했습니다"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.Charset.forName("EUC-KR")),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
     @Test
     fun distinguishesProviderNamespaces() {
         assertEquals("content://sms", MmsSupport.providerUri(MmsSupport.TRANSPORT_SMS))
