@@ -157,4 +157,5 @@
     <string name="chat_album_photos">%1$d枚の写真</string>
     <string name="chat_album_more">写真があと%1$d枚</string>
     <string name="chat_album_previous">前の写真</string>
+    <string name="chat_segment_count_desc">残り%1$d文字、%2$d通</string>
 </resources>

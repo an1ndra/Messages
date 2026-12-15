@@ -157,4 +157,5 @@
     <string name="chat_album_photos">%1$d صور</string>
     <string name="chat_album_more">%1$d صور إضافية</string>
     <string name="chat_album_previous">الصور السابقة</string>
+    <string name="chat_segment_count_desc">تبقّى %1$d حرفًا، %2$d رسائل</string>
 </resources>

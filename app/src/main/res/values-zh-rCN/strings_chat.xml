@@ -153,4 +153,5 @@
     <string name="chat_album_photos">%1$d 张照片</string>
     <string name="chat_album_more">还有 %1$d 张照片</string>
     <string name="chat_album_previous">上一组照片</string>
+    <string name="chat_segment_count_desc">剩余 %1$d 个字符，共 %2$d 条消息</string>
 </resources>
