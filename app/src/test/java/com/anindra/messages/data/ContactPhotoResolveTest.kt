@@ -57,7 +57,12 @@ class ContactPhotoResolveTest {
                 "answered; a SecurityException before READ_CONTACTS was granted " +
                 "otherwise pinned an empty index for the whole process",
             // Block form after dedupe+bucket caching joined this function.
-            Regex("""if \(!failed\) \{[\s\S]{0,200}?indexEntries =""").containsMatchIn(index)
+            Regex("""if \(!failed\) \{[\s\S]{0,240}?indexEntries = deduped""").containsMatchIn(index)
+        )
+        assertTrue(
+            "a build that started before invalidateIndex() must not resurrect " +
+                "the dropped index (#640)",
+            Regex("""if \(indexGeneration == gen\) \{[^}]*indexEntries = deduped""").containsMatchIn(index)
         )
     }
 }

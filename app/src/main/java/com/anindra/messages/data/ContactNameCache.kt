@@ -20,19 +20,31 @@ class ContactNameCache(
     private data class Entry(val name: String?, val at: Long)
 
     private val entries = LinkedHashMap<String, Entry>()
+    private val lock = Any()
+
+    // Bumped by invalidate() so a resolve that started before the drop cannot
+    // resurrect the entry it was replacing.
+    private var generation = 0
 
     /** The cached name for [address], or a fresh [resolve] when absent/expired. */
     fun getOrResolve(address: String, resolve: (String) -> String?): String? {
-        val now = clock()
-        synchronized(entries) {
+        val gen: Int
+        synchronized(lock) {
+            val now = clock()
             entries[address]?.let { if (now - it.at < ttlMs) return it.name }
+            gen = generation
         }
+        // resolve() queries the Contacts provider, so it runs unlocked: holding
+        // the monitor across it let a background batch starve the main thread
+        // into an ANR (#640).
         val name = resolve(address)
-        synchronized(entries) {
-            entries[address] = Entry(name, now)
-            while (entries.size > maxEntries) {
-                val eldest = entries.keys.iterator().next()
-                entries.remove(eldest)
+        synchronized(lock) {
+            if (generation == gen) {
+                entries[address] = Entry(name, clock())
+                while (entries.size > maxEntries) {
+                    val eldest = entries.keys.iterator().next()
+                    entries.remove(eldest)
+                }
             }
         }
         return name
@@ -40,11 +52,14 @@ class ContactNameCache(
 
     /** Forgets every entry, so the next lookup re-reads the provider. */
     fun invalidate() {
-        synchronized(entries) { entries.clear() }
+        synchronized(lock) {
+            generation++
+            entries.clear()
+        }
     }
 
     /** Live entry count, for tests and Diagnostics. */
-    fun size(): Int = synchronized(entries) { entries.size }
+    fun size(): Int = synchronized(lock) { entries.size }
 
     companion object {
         /** How long a resolved name is trusted before it is re-read. */
