@@ -62,6 +62,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -166,7 +169,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class
+)
 @Composable
 fun ConversationsScreen(
     vm: AppViewModel,
@@ -777,9 +784,11 @@ fun ConversationsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            EmptyStateHero(Icons.Filled.Star)
+                            Spacer(Modifier.height(16.dp))
                             Text(
                                 stringResource(R.string.starred_empty),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(8.dp))
@@ -817,6 +826,8 @@ fun ConversationsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            EmptyStateHero(Icons.Outlined.Search)
+                            Spacer(Modifier.height(16.dp))
                             Text(
                                 stringResource(
                                     if (searchScope == SearchScope.Unread) {
@@ -825,7 +836,7 @@ fun ConversationsScreen(
                                         R.string.search_scope_no_results
                                     }
                                 ),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -841,7 +852,8 @@ fun ConversationsScreen(
                                         reduceMotion = reduceMotion,
                                         durationMs = Motion.DURATION_SHORT4
                                     ),
-                                    placementSpec = motionSpring(reduceMotion),
+                                    placementSpec = if (reduceMotion) snap()
+                                    else MaterialTheme.motionScheme.defaultSpatialSpec(),
                                     fadeOutSpec = motionTween(
                                         reduceMotion = reduceMotion,
                                         durationMs = Motion.DURATION_SHORT4
@@ -1501,6 +1513,7 @@ internal fun SheetActionRow(
  * The label never wraps: it is clipped by the shrinking width, so "chat"
  * disappears first and "Start" last.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun StartChatFab(
     expanded: Boolean,
@@ -1513,14 +1526,11 @@ internal fun StartChatFab(
     var naturalWidthPx by remember { mutableIntStateOf(0) }
     val progress = remember { Animatable(if (expanded) 1f else 0f) }
     val reduceMotion = LocalReduceMotion.current
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(expanded) {
         progress.animateTo(
             if (expanded) 1f else 0f,
-            if (reduceMotion) snap()
-            else spring(
-                dampingRatio = Motion.SPATIAL_DAMPING_NO_BOUNCY,
-                stiffness = Motion.SPATIAL_STIFFNESS_MEDIUM
-            )
+            if (reduceMotion) snap() else spatialSpec
         )
     }
     val p = progress.value
@@ -1549,7 +1559,7 @@ internal fun StartChatFab(
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.access_start_chat),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 // The pill is a secondary container, so its content has to be
                 // the matching "on" role: primary on secondaryContainer is not a
                 // pair Material defines, and a wallpaper palette can make the
@@ -1562,6 +1572,26 @@ internal fun StartChatFab(
     }
 }
 
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun EmptyStateHero(icon: ImageVector) {
+    val shape = MaterialShapes.Cookie9Sided.toShape()
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(32.dp)
+        )
+    }
+}
 
 /** One inbox result; [undo] is null when the action cannot be taken back. */
 private class UndoEntry(val message: String, val undo: (() -> Unit)?)
