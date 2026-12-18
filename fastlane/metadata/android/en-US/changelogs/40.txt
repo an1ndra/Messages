@@ -1,0 +1,6 @@
+New in 1.0.37:
+• Notification cards and the app badge are no longer cleared by a channel refresh.
+• Incoming messages that arrived garbled (wrong charset or Korean MMS) are repaired.
+• Contact-name refreshes no longer freeze the app.
+• SMS segment count for Vodafone UK, and composer spacing with attach/emoji off.
+• Broad fixes across telephony, MMS, backups, notifications and privacy.
