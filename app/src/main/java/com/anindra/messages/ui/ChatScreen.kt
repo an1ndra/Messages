@@ -143,9 +143,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
@@ -1843,7 +1840,33 @@ fun ChatScreen(
             ) { mode ->
             when (mode) {
             "select" -> {
-                Spacer(Modifier.height(0.dp))
+                val saveTargets = SelectionToolbar.saveTargets(messages, selectedMessageIds)
+                val saveTarget = saveTargets.firstOrNull()
+                    ?.let { SelectionToolbar.saveTargetFor(it.mediaType) }
+                MessageSelectionToolbar(
+                    count = selectedMessageIds.size,
+                    allLocked = messages.filter { it.id in selectedMessageIds }.all { it.locked },
+                    allStarred = messages.filter { it.id in selectedMessageIds }
+                        .let { sel -> sel.isNotEmpty() && sel.all { it.starred } },
+                    onSelectAll = { selectAllMessages() },
+                    onSelectText = messages.firstOrNull { it.id in selectedMessageIds }
+                        ?.takeIf { it.body.isNotBlank() }
+                        ?.let { m -> { startTextSelection(m.id) } },
+                    saveTarget = saveTarget,
+                    saveCount = saveTargets.size,
+                    onSaveMedia = { saveMessageImages(saveTargets.map { it.id }) },
+                    onClose = { clearSelection() },
+                    onCopy = { copySelection() },
+                    onForward = { forwardSelection() },
+                    onToggleStar = { starSelection() },
+                    onShare = { shareSelection() },
+                    onViewDetails = {
+                        detailsMessage = messages.firstOrNull { it.id in selectedMessageIds }
+                        clearSelection()
+                    },
+                    onDelete = { deleteSelection() },
+                    onLockUnlock = { lockUnlockSelection() }
+                )
             }
             "search" -> {
                 ChatSearchBar(
@@ -1926,42 +1949,6 @@ fun ChatScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .navigationBarsPadding()
             ) {
-                if (selectionActive) {
-                    val saveTargets = SelectionToolbar.saveTargets(messages, selectedMessageIds)
-                    val saveTarget = saveTargets.firstOrNull()
-                        ?.let { SelectionToolbar.saveTargetFor(it.mediaType) }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MessageSelectionToolbar(
-                            count = selectedMessageIds.size,
-                            allLocked = messages.filter { it.id in selectedMessageIds }.all { it.locked },
-                            allStarred = messages.filter { it.id in selectedMessageIds }
-                                .let { sel -> sel.isNotEmpty() && sel.all { it.starred } },
-                            onSelectAll = { selectAllMessages() },
-                            onSelectText = messages.firstOrNull { it.id in selectedMessageIds }
-                                ?.takeIf { it.body.isNotBlank() }
-                                ?.let { m -> { startTextSelection(m.id) } },
-                            saveTarget = saveTarget,
-                            saveCount = saveTargets.size,
-                            onSaveMedia = { saveMessageImages(saveTargets.map { it.id }) },
-                            onClose = { clearSelection() },
-                            onCopy = { copySelection() },
-                            onForward = { forwardSelection() },
-                            onToggleStar = { starSelection() },
-                            onShare = { shareSelection() },
-                            onViewDetails = {
-                                detailsMessage = messages.firstOrNull { it.id in selectedMessageIds }
-                                clearSelection()
-                            },
-                            onDelete = { deleteSelection() },
-                            onLockUnlock = { lockUnlockSelection() }
-                        )
-                    }
-                } else {
                 AnimatedVisibility(
                     visible = showEmoji && !selectionActive,
                     enter = if (reduceMotion) fadeIn(tween(0))
@@ -2282,7 +2269,6 @@ fun ChatScreen(
                             }
                         )
                     )
-                }
                 }
             }
         }
@@ -2709,7 +2695,7 @@ fun ChatScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MessageSelectionToolbar(
     count: Int,
@@ -2731,21 +2717,22 @@ internal fun MessageSelectionToolbar(
     onLockUnlock: () -> Unit
 ) {
     var overflow by remember { mutableStateOf(false) }
-    HorizontalFloatingToolbar(
-        expanded = true,
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-            toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.chatBar,
+            navigationIconContentColor = MaterialTheme.colorScheme.primary,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            actionIconContentColor = MaterialTheme.colorScheme.primary
         ),
-        content = {
+        navigationIcon = {
             IconButton(onClick = onClose) {
                 Icon(Icons.Outlined.Close, stringResource(R.string.icon_cancel_selection), tint = MaterialTheme.colorScheme.primary)
             }
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+        },
+        title = {
+            Text(count.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        },
+        actions = {
             if (SelectionToolbar.showCopy(count)) {
                 IconButton(onClick = onCopy) {
                     Icon(Icons.Default.ContentCopy, stringResource(R.string.icon_copy), tint = MaterialTheme.colorScheme.primary)
