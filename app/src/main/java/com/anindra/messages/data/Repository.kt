@@ -659,7 +659,7 @@ class Repository(private val context: Context) {
             if (convoId > 0) {
                 db.writableDatabase.execSQL(
                     "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                    arrayOf(convoId, target)
+                    arrayOf<Any>(convoId, target)
                 )
             }
             notifyChanged()
@@ -706,7 +706,7 @@ class Repository(private val context: Context) {
             upsertParticipant(db.writableDatabase, a)
             db.writableDatabase.execSQL(
                 "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                arrayOf(newId, a)
+                arrayOf<Any>(newId, a)
             )
         }
         ensureGroupTitle(newId)
@@ -739,14 +739,14 @@ class Repository(private val context: Context) {
         upsertParticipant(db.writableDatabase, target)
         db.writableDatabase.execSQL(
             "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-            arrayOf(newId, target)
+            arrayOf<Any>(newId, target)
         )
         for (a in wanted) {
             val t = canonical(a).ifEmpty { a }
             upsertParticipant(db.writableDatabase, t)
             db.writableDatabase.execSQL(
                 "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                arrayOf(newId, t)
+                arrayOf<Any>(newId, t)
             )
         }
         ensureGroupTitle(newId)
@@ -832,7 +832,7 @@ class Repository(private val context: Context) {
                 added += address
                 db.writableDatabase.execSQL(
                     "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                    arrayOf(conversationId, address)
+                    arrayOf<Any>(conversationId, address)
                 )
             }
             // A conversation that somehow lost its own recipient row would
@@ -844,7 +844,7 @@ class Repository(private val context: Context) {
             if (primary != null && primary !in existing && added.isNotEmpty()) {
                 db.writableDatabase.execSQL(
                     "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                    arrayOf(conversationId, primary)
+                    arrayOf<Any>(conversationId, primary)
                 )
             }
             if (added.isNotEmpty()) {
@@ -1023,7 +1023,7 @@ class Repository(private val context: Context) {
             upsertParticipant(db.writableDatabase, clean)
             db.writableDatabase.execSQL(
                 "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                arrayOf(conversationId, clean)
+                arrayOf<Any>(conversationId, clean)
             )
             added += clean
         }
@@ -1061,7 +1061,7 @@ class Repository(private val context: Context) {
             upsertParticipant(db.writableDatabase, address, subId)
             db.writableDatabase.execSQL(
                 "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                arrayOf(id, address)
+                arrayOf<Any>(id, address)
             )
         }
         ensureGroupTitle(id)
@@ -1493,7 +1493,7 @@ class Repository(private val context: Context) {
         val next = InboxCategoryRules.afterOtp(current, ruleMatched) ?: return
         db.writableDatabase.execSQL(
             "UPDATE conversations SET category=? WHERE id=?",
-            arrayOf(next, conversationId)
+            arrayOf<Any>(next, conversationId)
         )
         notifyChanged()
     }
@@ -1568,7 +1568,7 @@ class Repository(private val context: Context) {
         db.writableDatabase.execSQL(
             """INSERT INTO messages(conversation_id,body,timestamp,is_me,status,deleted_at,blocked_reason)
                VALUES(?,?,?,0,'received',?,?)""",
-            arrayOf(conversationId, body, timestamp, System.currentTimeMillis(), blockedReason)
+            arrayOf<Any>(conversationId, body, timestamp, System.currentTimeMillis(), blockedReason)
         )
         notifyChanged()
     }
@@ -1698,7 +1698,7 @@ class Repository(private val context: Context) {
             dbw.execSQL("UPDATE conversations SET unread_count=0 WHERE id=?", arrayOf(conversationId))
         } else {
             val restored = UnreadCountRestore.restoredCount(unreadBeforeRead.remove(conversationId) ?: 0)
-            dbw.execSQL("UPDATE conversations SET unread_count=? WHERE id=?", arrayOf(restored, conversationId))
+            dbw.execSQL("UPDATE conversations SET unread_count=? WHERE id=?", arrayOf<Any>(restored, conversationId))
         }
         notifyChanged()
     }
@@ -2257,7 +2257,7 @@ class Repository(private val context: Context) {
             assignments.forEach { (id, category) ->
                 dbw.execSQL(
                     "UPDATE conversations SET category=? WHERE id=? AND category=''",
-                    arrayOf(category, id)
+                    arrayOf<Any>(category, id)
                 )
             }
             dbw.setTransactionSuccessful()
@@ -3152,7 +3152,7 @@ class Repository(private val context: Context) {
                             for (person in group) {
                                 database.execSQL(
                                     "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                                    arrayOf(cid, person)
+                                    arrayOf<Any>(cid, person)
                                 )
                                 upsertParticipant(database, person)
                             }
@@ -3174,7 +3174,7 @@ class Repository(private val context: Context) {
                             for (person in group) {
                                 database.execSQL(
                                     "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
-                                    arrayOf(cid, person)
+                                    arrayOf<Any>(cid, person)
                                 )
                             }
                         }
@@ -3846,7 +3846,7 @@ class Repository(private val context: Context) {
                 for ((address, at) in restoredBlocks) {
                     target.execSQL(
                         "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
-                        arrayOf(address, at)
+                        arrayOf<Any>(address, at)
                     )
                 }
 
@@ -4939,7 +4939,7 @@ class Repository(private val context: Context) {
             try {
                 for ((id, body) in repaired) {
                     db.writableDatabase.execSQL(
-                        "UPDATE messages SET body=? WHERE id=?", arrayOf(body, id)
+                        "UPDATE messages SET body=? WHERE id=?", arrayOf<Any>(body, id)
                     )
                 }
                 db.writableDatabase.setTransactionSuccessful()
@@ -5123,7 +5123,7 @@ class Repository(private val context: Context) {
                                 """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
                                    SELECT id, transport, sys_id FROM messages
                                    WHERE transport=? AND sys_id=?""",
-                                arrayOf(MmsSupport.TRANSPORT_MMS, message.id)
+                                arrayOf<Any>(MmsSupport.TRANSPORT_MMS, message.id)
                             )
                             refreshed.add(cid)
                             upsertParticipant(database, address, message.subId)
@@ -5178,7 +5178,7 @@ class Repository(private val context: Context) {
                                 if (refreshedBody != stored) {
                                     database.execSQL(
                                         "UPDATE messages SET body=? WHERE id=?",
-                                        arrayOf(refreshedBody, rowId)
+                                        arrayOf<Any>(refreshedBody, rowId)
                                     )
                                     refreshed.add(
                                         database.rawQuery(
