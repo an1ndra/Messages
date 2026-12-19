@@ -19,7 +19,7 @@
     <string name="chat_media_location">Standort</string>
     <string name="location_use_mine">Meinen Standort verwenden</string>
     <string name="location_hint">Standortlink einfügen oder Ort eingeben</string>
-    <string name="location_precision_warning">Jeder Empfänger kann diesen Standort in der angezeigten Genauigkeit sehen.</string>
+    <string name="location_precision_warning">Jeder, der dies schickt, kann diesen Standort mit der angegebenen Genauigkeit sehen.</string>
     <string name="location_reload">Erhalte eine neue Fix</string>
     <string name="location_locating">Warte auf Fix…</string>
     <string name="location_waiting">Warte auf ein genaues Signal</string>
@@ -131,8 +131,8 @@
     <string name="chat_draft_prefix">"Entwurf: "</string>
     <string name="chat_scheduled_prefix">"Geplant: "</string>
     <plurals name="chat_sending_countdown">
-        <item quantity="one">Senden in %1$d Sekunde…</item>
-        <item quantity="other">Senden in %1$d Sekunden…</item>
+        <item quantity="one">Sende in %1$d Sekunde...</item>
+        <item quantity="other">Sende in %1$d Sekunden...</item>
     </plurals>
     <string name="chat_alphanumeric_error">Sie können keine Nachrichten an alphanumerische Absender wie %s senden. Nur Telefonnummern werden unterstützt.</string>
     <string name="chat_alphanumeric_notice">%s kann keine Antworten empfangen. Nur Telefonnummern werden unterstützt.</string>
@@ -159,14 +159,14 @@
     <string name="chat_unstarred">Markierung entfernt</string>
     <string name="chat_message_starred">Markierte Nachricht</string>
     <plurals name="chat_album_photos">
-        <item quantity="one">%1$d Foto</item>
-        <item quantity="other">%1$d Fotos</item>
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
     </plurals>
     <plurals name="chat_album_more">
-        <item quantity="one">%1$d weiteres Foto</item>
-        <item quantity="other">%1$d weitere Fotos</item>
+        <item quantity="one">%1$d weiteres Bild</item>
+        <item quantity="other">%1$d weitere Bilder</item>
     </plurals>
     <string name="chat_album_previous">Vorherige Fotos</string>
-    <string name="chat_video_too_large">Dieses Video ist für das MMS-Limit deines Anbieters zu groß</string>
-    <string name="chat_segment_count_desc">%1$d Zeichen übrig, %2$d Nachrichten</string>
+    <string name="chat_video_too_large">Dieses Video ist zu groß für das MMS-Limit Ihres Mobilfunkanbieters</string>
+    <string name="chat_segment_count_desc">%1$d Zeichen verbleibend, %2$d Nachrichten</string>
 </resources>
