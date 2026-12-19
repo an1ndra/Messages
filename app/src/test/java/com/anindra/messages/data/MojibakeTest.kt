@@ -18,6 +18,9 @@ class MojibakeTest {
     private fun mangled(clean: String): String =
         String(clean.toByteArray(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1)
 
+    private fun mangledWindows1252(clean: String): String =
+        String(clean.toByteArray(StandardCharsets.UTF_8), Charset.forName("windows-1252"))
+
     @Test
     fun readsAGridOfSquaresAgain() {
         assertEquals(grid, Mojibake.repair(mangled(grid)))
@@ -73,6 +76,24 @@ class MojibakeTest {
     fun leavesABodyWhoseBytesAreNotUtf8Alone() {
         val broken = "\u009B\u00FF ti\u009F"
         assertEquals(broken, Mojibake.repair(broken))
+    }
+
+    /** #670: a Polish MMS caption arrives as its UTF-8 bytes read through
+     *  Windows-1252 — `ł` becomes `Å‚`, `ą` becomes `Ä…`, `ć` `Ä‡`. */
+    @Test
+    fun readsWindows1252MojibakeAgain() {
+        val clean = "Byłeś w Żorach, żądam więcej — ćma śpiewa ósemkę"
+        val broken = mangledWindows1252(clean)
+        assertTrue(broken.any { it.code > 0xFF })
+        assertEquals(clean, Mojibake.repair(broken))
+        assertEquals(clean, Mojibake.repair(Mojibake.repair(broken)))
+        assertEquals(clean, Mojibake.repair(clean))
+    }
+
+    @Test
+    fun leavesCleanWindows1252PunctuationAlone() {
+        assertEquals("Café — 5 €", Mojibake.repair("Café — 5 €"))
+        assertEquals("„Żółć” — 5 €", Mojibake.repair("„Żółć” — 5 €"))
     }
 
     private fun mangledKorean(clean: String): String =
