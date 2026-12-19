@@ -24,6 +24,13 @@ import java.nio.charset.StandardCharsets
  * the EUC-KR reading (#666). The same fault in Japanese or Chinese bytes
  * needs the device language to pick the table: the CJK encodings decode
  * validly into each other, so bytes alone cannot prove which one was meant.
+ *
+ * A Polish MMS caption arrived as its UTF-8 bytes read through Windows-1252
+ * instead of Latin-1 (#670): `ł` became `Å‚`, `ą` became `Ä…`, so the body
+ * carried printable quotes and ellipses where the C1 controls would sit.
+ * Those cp1252 extras map back to their 0x80..0x9F bytes before the strict
+ * UTF-8 read, and their presence is the proof — clean Polish (`ł`, `ą`) is
+ * not cp1252-encodable, and clean Western text with `…` or `—` is not UTF-8.
  */
 object Mojibake {
 
@@ -34,8 +41,21 @@ object Mojibake {
     private val GBK: Charset = Charset.forName("GBK")
     private val BIG5: Charset = Charset.forName("Big5")
 
+    /** Windows-1252's printable replacements for the 0x80..0x9F bytes; the
+     *  positions it leaves undefined keep their Latin-1 control values. */
+    private val CP1252_EXTRA: Map<Char, Int> = mapOf(
+        '\u20AC' to 0x80, '\u201A' to 0x82, '\u0192' to 0x83, '\u201E' to 0x84,
+        '\u2026' to 0x85, '\u2020' to 0x86, '\u2021' to 0x87, '\u02C6' to 0x88,
+        '\u2030' to 0x89, '\u0160' to 0x8A, '\u2039' to 0x8B, '\u0152' to 0x8C,
+        '\u017D' to 0x8E, '\u2018' to 0x91, '\u2019' to 0x92, '\u201C' to 0x93,
+        '\u201D' to 0x94, '\u2022' to 0x95, '\u2013' to 0x96, '\u2014' to 0x97,
+        '\u02DC' to 0x98, '\u2122' to 0x99, '\u0161' to 0x9A, '\u203A' to 0x9B,
+        '\u0153' to 0x9C, '\u017E' to 0x9E, '\u0178' to 0x9F
+    )
+
     fun repair(text: String): String {
-        if (text.isEmpty() || text.any { it.code > 0xFF }) return text
+        if (text.isEmpty()) return text
+        if (text.any { it.code > 0xFF }) return repairWindows1252(text)
         val bytes = text.toByteArray(StandardCharsets.ISO_8859_1)
         val repaired = decodeStrict(bytes, StandardCharsets.UTF_8)
         // Already clean: a body that is pure ASCII, or whose bytes never formed
@@ -76,6 +96,29 @@ object Mojibake {
             if (repaired.count(expected) >= 2) return repaired
         }
         return text
+    }
+
+    /** A body that only makes sense as UTF-8 read through Windows-1252: every
+     *  character must be cp1252-encodable (clean Polish `ł` or `ż` is not),
+     *  at least one must be a cp1252 punctuation replacement, and the bytes
+     *  must read back as valid UTF-8 without controls or non-Latin letters. */
+    private fun repairWindows1252(text: String): String {
+        val bytes = ByteArray(text.length)
+        var sawReplacement = false
+        for ((i, ch) in text.withIndex()) {
+            if (ch.code <= 0xFF) {
+                bytes[i] = ch.code.toByte()
+            } else {
+                val byte = CP1252_EXTRA[ch] ?: return text
+                bytes[i] = byte.toByte()
+                sawReplacement = true
+            }
+        }
+        if (!sawReplacement) return text
+        val repaired = decodeStrict(bytes, StandardCharsets.UTF_8) ?: return text
+        if (repaired == text || repaired.any(::isControl)) return text
+        if (isNonLatinLetter(repaired)) return text
+        return repaired
     }
 
     private fun isHangulSyllable(c: Char): Boolean = c.code in 0xAC00..0xD7A3
