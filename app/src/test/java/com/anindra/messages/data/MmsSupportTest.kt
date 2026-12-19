@@ -438,6 +438,22 @@ class MmsSupportTest {
         }
     }
 
+    /** A Polish caption stored as Windows-1252 UTF-8 bytes is read again
+     *  (#670). */
+    @Test
+    fun readsAMangledPolishCaptionAgain() {
+        val caption = "Byłeś w Żorach, żądam więcej"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.Charset.forName("windows-1252"),
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
     /** A Korean caption stored as Latin-1 EUC-KR bytes is read again (#666). */
     @Test
     fun readsAMangledKoreanCaptionAgain() {

@@ -85,6 +85,7 @@ class SettingsStore(context: Context) {
         const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
         const val KEY_EUC_KR_REPAIR_DONE = "euc_kr_repair_done"
         const val KEY_CJK_REPAIR_DONE = "cjk_repair_done"
+        const val KEY_CP1252_REPAIR_DONE = "cp1252_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -250,6 +251,15 @@ class SettingsStore(context: Context) {
     var cjkRepairDone: Boolean
         get() = prefs.getBoolean(KEY_CJK_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_CJK_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Windows-1252
+     * (#670) is already stored, so rows filed before that fix have to be read
+     * again. Separate from the flags above for the same reason.
+     */
+    var cp1252RepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CP1252_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CP1252_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""

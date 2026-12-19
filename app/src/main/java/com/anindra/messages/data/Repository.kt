@@ -4919,7 +4919,9 @@ class Repository(private val context: Context) {
      * @return true when a body changed, so the caller refreshes.
      */
     private fun repairInboundMojibakeBlocking(): Boolean {
-        if (settings.mojibakeRepairDone && settings.eucKrRepairDone && settings.cjkRepairDone) return false
+        if (settings.mojibakeRepairDone && settings.eucKrRepairDone && settings.cjkRepairDone &&
+            settings.cp1252RepairDone
+        ) return false
         val repaired = mutableListOf<Pair<Long, String>>()
         db.readableDatabase.rawQuery(
             "SELECT id,body FROM messages WHERE body<>''", null
@@ -4948,6 +4950,7 @@ class Repository(private val context: Context) {
         settings.mojibakeRepairDone = true
         settings.eucKrRepairDone = true
         settings.cjkRepairDone = true
+        settings.cp1252RepairDone = true
         MmsTrace.i(TRACE, "mojibake repair: ${repaired.size} bod(ies) read again")
         return repaired.isNotEmpty()
     }
