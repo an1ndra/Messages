@@ -125,6 +125,7 @@ class SettingsStore(context: Context) {
         const val FONT_FIGTREE = "figtree"
         const val FONT_POPPINS = "poppins"
         const val KEY_BLOCKED_KEYWORDS = "blocked_keywords"
+        const val KEY_KEYWORD_ALLOWED_SENDERS = "keyword_allowed_senders"
         const val KEY_CHAT_ZOOM_PREFIX = "chat_zoom_"
         const val KEY_BACKUP_TREE_URI = "backup_tree_uri"
         const val KEY_PERIODIC_BACKUP = "periodic_backup_enabled"
@@ -591,6 +592,27 @@ class SettingsStore(context: Context) {
     var blockedKeywords: Set<String>
         get() = prefs.getStringSet(KEY_BLOCKED_KEYWORDS, emptySet()) ?: emptySet()
         set(v) { prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, v).apply(); _revision.value++ }
+
+    /** Senders exempt from keyword blocking (Spam & blocked → Allow sender). */
+    var keywordAllowedSenders: Set<String>
+        get() = prefs.getStringSet(KEY_KEYWORD_ALLOWED_SENDERS, emptySet()) ?: emptySet()
+        set(v) { prefs.edit().putStringSet(KEY_KEYWORD_ALLOWED_SENDERS, v).apply(); _revision.value++ }
+
+    fun isKeywordSenderAllowed(address: String): Boolean =
+        KeywordFilter.isSenderAllowed(keywordAllowedSenders, address)
+
+    fun allowKeywordSender(address: String) {
+        if (address.isBlank()) return
+        val canonical = AddressIdentity.canonical(address, PhoneNumberUtils.region())
+        if (isKeywordSenderAllowed(canonical)) return
+        keywordAllowedSenders = keywordAllowedSenders + canonical
+    }
+
+    fun removeKeywordSender(address: String) {
+        keywordAllowedSenders = keywordAllowedSenders.filterNot {
+            AddressIdentity.samePerson(it, address)
+        }.toSet()
+    }
 
     /** Master switch for accessibility mode; when off every a11y option is ignored. */
     var a11yEnabled: Boolean

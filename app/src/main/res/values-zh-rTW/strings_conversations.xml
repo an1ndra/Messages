@@ -83,4 +83,7 @@
     <string name="inbox_rules_pattern_hint">關鍵字或寄件者</string>
     <string name="settings_inbox_categories_title">顯示分類</string>
     <string name="settings_inbox_categories_subtitle">主畫面上的分類標籤</string>
+    <string name="spam_allow_sender">允許寄件者</string>
+    <string name="keywords_allowed_title">已允許的寄件者</string>
+    <string name="access_open_message">開啟訊息</string>
 </resources>

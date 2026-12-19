@@ -84,4 +84,7 @@
     <string name="inbox_rules_pattern_hint">キーワードまたは送信者</string>
     <string name="settings_inbox_categories_title">カテゴリを表示</string>
     <string name="settings_inbox_categories_subtitle">メイン画面のカテゴリタブ</string>
+    <string name="spam_allow_sender">送信者を許可</string>
+    <string name="keywords_allowed_title">許可された送信者</string>
+    <string name="access_open_message">メッセージを開く</string>
 </resources>

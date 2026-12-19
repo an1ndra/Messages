@@ -86,4 +86,7 @@
     <string name="inbox_rules_pattern_hint">Слово или отправитель</string>
     <string name="settings_inbox_categories_title">Показывать категории</string>
     <string name="settings_inbox_categories_subtitle">Вкладки категорий на главном экране</string>
+    <string name="spam_allow_sender">Разрешить отправителя</string>
+    <string name="keywords_allowed_title">Разрешённые отправители</string>
+    <string name="access_open_message">Открыть сообщение</string>
 </resources>

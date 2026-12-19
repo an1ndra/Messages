@@ -5069,7 +5069,8 @@ class Repository(private val context: Context) {
                                 isMe = message.isMe,
                                 addressBlocked = !message.isMe && isAddressBlocked(address),
                                 body = message.content.body,
-                                keywords = settings.blockedKeywords
+                                keywords = settings.blockedKeywords,
+                                keywordSenderAllowed = settings.isKeywordSenderAllowed(address)
                             )
                             mediaRows.forEachIndexed { index, (mediaType, partId) ->
                                 val uri = partUri(partId)

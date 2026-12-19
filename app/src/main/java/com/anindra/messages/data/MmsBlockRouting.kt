@@ -15,9 +15,10 @@ object MmsBlockRouting {
         isMe: Boolean,
         addressBlocked: Boolean,
         body: String,
-        keywords: Set<String>
+        keywords: Set<String>,
+        keywordSenderAllowed: Boolean = false
     ): Decision = when (
-        InboundIngest.classify(addressBlocked, body, keywords, isMe)
+        InboundIngest.classify(addressBlocked, body, keywords, isMe, keywordSenderAllowed)
     ) {
         InboundKind.BLOCKED_NUMBER -> Decision.BLOCKED_NUMBER
         InboundKind.BLOCKED_KEYWORD -> Decision.BLOCKED_KEYWORD

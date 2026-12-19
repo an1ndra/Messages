@@ -423,6 +423,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.blockedKeywords = settings.blockedKeywords - keyword
     }
 
+    fun allowKeywordSender(address: String) {
+        settings.allowKeywordSender(address)
+    }
+
+    fun removeKeywordSender(address: String) {
+        settings.removeKeywordSender(address)
+    }
+
     fun messages(conversationId: Long, limit: Int = Int.MAX_VALUE, offset: Int = 0): Flow<List<Message>> =
         repo.messages(conversationId, limit, offset)
 
@@ -526,6 +534,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun returnBlockedMessageToChat(messageId: Long) =
         scope.launch(Dispatchers.IO) { repo.returnBlockedMessageToChat(messageId) }
+
+    fun restoreBlockedMessageAndAllowSender(messageId: Long, address: String) =
+        scope.launch(Dispatchers.IO) {
+            settings.allowKeywordSender(address)
+            repo.returnBlockedMessageToChat(messageId)
+        }
 
     fun unblockAllNumbers() = scope.launch(Dispatchers.IO) { repo.unblockAllNumbers() }
 

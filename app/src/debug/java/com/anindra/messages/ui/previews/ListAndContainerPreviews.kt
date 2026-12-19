@@ -195,7 +195,7 @@ private fun SpamMessagesTabPreview() {
                 sampleBlockedMessage(2, "Offers", "Today only", reason = "Blocked number")
             ),
             listState = androidx.compose.foundation.lazy.rememberLazyListState(),
-            restorable = { true },
+            onOpenMessage = {},
             onDelete = {},
             onRestore = {}
         )

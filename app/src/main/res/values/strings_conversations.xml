@@ -84,4 +84,7 @@
     <string name="inbox_rules_pattern_hint">Word or sender</string>
     <string name="settings_inbox_categories_title">Show categories</string>
     <string name="settings_inbox_categories_subtitle">Category tabs on the main screen</string>
+    <string name="spam_allow_sender">Allow sender</string>
+    <string name="keywords_allowed_title">Allowed senders</string>
+    <string name="access_open_message">Open message</string>
 </resources>

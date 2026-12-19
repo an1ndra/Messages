@@ -24,11 +24,12 @@ object InboundIngest {
         addressBlocked: Boolean,
         body: String,
         keywords: Set<String>,
-        isMe: Boolean = false
+        isMe: Boolean = false,
+        keywordSenderAllowed: Boolean = false
     ): InboundKind = when {
         isMe -> InboundKind.NORMAL
         addressBlocked -> InboundKind.BLOCKED_NUMBER
-        KeywordFilter.isBlocked(body, keywords) -> InboundKind.BLOCKED_KEYWORD
+        KeywordFilter.isBlocked(body, keywords, keywordSenderAllowed) -> InboundKind.BLOCKED_KEYWORD
         else -> InboundKind.NORMAL
     }
 

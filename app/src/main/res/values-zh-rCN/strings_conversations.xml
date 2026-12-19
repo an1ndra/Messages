@@ -83,4 +83,7 @@
     <string name="inbox_rules_pattern_hint">关键词或发件人</string>
     <string name="settings_inbox_categories_title">显示分类</string>
     <string name="settings_inbox_categories_subtitle">主屏幕上的分类标签</string>
+    <string name="spam_allow_sender">允许发件人</string>
+    <string name="keywords_allowed_title">已允许的发件人</string>
+    <string name="access_open_message">打开消息</string>
 </resources>
