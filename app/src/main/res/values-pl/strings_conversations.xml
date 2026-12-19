@@ -86,4 +86,7 @@
     <string name="inbox_rules_pattern_hint">Słowo lub nadawca</string>
     <string name="settings_inbox_categories_title">Pokaż kategorie</string>
     <string name="settings_inbox_categories_subtitle">Karty kategorii na ekranie głównym</string>
+    <string name="spam_allow_sender">Zezwól nadawcy</string>
+    <string name="keywords_allowed_title">Dozwoleni nadawcy</string>
+    <string name="access_open_message">Otwórz wiadomość</string>
 </resources>

@@ -82,4 +82,7 @@
     <string name="inbox_rules_pattern_hint">Mot ou expéditeur</string>
     <string name="settings_inbox_categories_title">Afficher les catégories</string>
     <string name="settings_inbox_categories_subtitle">Onglets des catégories sur l\'écran principal</string>
+    <string name="spam_allow_sender">Autoriser l\'expéditeur</string>
+    <string name="keywords_allowed_title">Expéditeurs autorisés</string>
+    <string name="access_open_message">Ouvrir le message</string>
 </resources>

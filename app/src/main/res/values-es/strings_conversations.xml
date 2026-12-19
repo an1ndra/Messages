@@ -84,4 +84,7 @@
     <string name="inbox_rules_pattern_hint">Palabra o remitente</string>
     <string name="settings_inbox_categories_title">Mostrar categorías</string>
     <string name="settings_inbox_categories_subtitle">Pestañas de categorías en la pantalla principal</string>
+    <string name="spam_allow_sender">Permitir remitente</string>
+    <string name="keywords_allowed_title">Remitentes permitidos</string>
+    <string name="access_open_message">Abrir mensaje</string>
 </resources>

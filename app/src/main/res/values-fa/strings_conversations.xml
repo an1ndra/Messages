@@ -84,4 +84,7 @@
     <string name="inbox_rules_pattern_hint">واژه یا فرستنده</string>
     <string name="settings_inbox_categories_title">نمایش دسته‌ها</string>
     <string name="settings_inbox_categories_subtitle">زبانه‌های دسته در صفحه اصلی</string>
+    <string name="spam_allow_sender">اجازه دادن به فرستنده</string>
+    <string name="keywords_allowed_title">فرستنده‌های مجاز</string>
+    <string name="access_open_message">باز کردن پیام</string>
 </resources>

@@ -88,4 +88,7 @@
     <string name="inbox_rules_pattern_hint">كلمة أو المُرسِل</string>
     <string name="settings_inbox_categories_title">إظهار الفئات</string>
     <string name="settings_inbox_categories_subtitle">علامات الفئات على الشاشة الرئيسية</string>
+    <string name="spam_allow_sender">السماح للمرسل</string>
+    <string name="keywords_allowed_title">المرسلون المسموح بهم</string>
+    <string name="access_open_message">فتح الرسالة</string>
 </resources>

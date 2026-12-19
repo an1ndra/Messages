@@ -82,4 +82,7 @@
     <string name="inbox_rules_pattern_hint">Wort oder Absender</string>
     <string name="settings_inbox_categories_title">Kategorien anzeigen</string>
     <string name="settings_inbox_categories_subtitle">Kategorie-Tabs auf dem Hauptbildschirm</string>
+    <string name="spam_allow_sender">Absender erlauben</string>
+    <string name="keywords_allowed_title">Erlaubte Absender</string>
+    <string name="access_open_message">Nachricht öffnen</string>
 </resources>
