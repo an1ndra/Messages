@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">خروج از بایگانی</string>
     <string name="sheet_unpin">برداشتن سنجاق</string>
     <string name="sheet_pin">سنجاق کردن</string>
+    <string name="sheet_mark_read">علامت‌گذاری به‌عنوان خوانده‌شده</string>
+    <string name="sheet_mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</string>
     <string name="sheet_archive">بایگانی</string>
     <string name="sheet_delete">حذف</string>
     <string name="sheet_block">مسدود کردن</string>

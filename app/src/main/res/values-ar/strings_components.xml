@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">إلغاء الأرشفة</string>
     <string name="sheet_unpin">إلغاء التثبيت</string>
     <string name="sheet_pin">تثبيت</string>
+    <string name="sheet_mark_read">تعليم كمقروء</string>
+    <string name="sheet_mark_unread">تعليم كغير مقروء</string>
     <string name="sheet_archive">أرشفة</string>
     <string name="sheet_delete">حذف</string>
     <string name="sheet_block">حظر</string>

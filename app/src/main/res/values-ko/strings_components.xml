@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">보관 해제</string>
     <string name="sheet_unpin">고정 해제</string>
     <string name="sheet_pin">고정</string>
+    <string name="sheet_mark_read">읽음으로 표시</string>
+    <string name="sheet_mark_unread">안 읽음으로 표시</string>
     <string name="sheet_archive">보관</string>
     <string name="sheet_delete">삭제</string>
     <string name="sheet_block">차단</string>
