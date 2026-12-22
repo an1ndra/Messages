@@ -13,7 +13,7 @@ glance = "1.2.0"
 biometric = "1.4.0"
 fragmentKtx = "1.9.2"
 junit = "4.13.2"
-orgJson = "20260814"
+orgJson = "20261213"
 androidxTestExtJunit = "1.1.5"
 
 [libraries]
