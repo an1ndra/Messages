@@ -3296,6 +3296,9 @@ fun formatPhoneNumber(
         // A dial string is not a phone number: libphonenumber reads the digits
         // of "*21*2258#" as 212258 and would paint "021 2258".
         if (raw.any { it == '*' || it == '#' || it == ',' || it == ';' }) raw
+        // A sender ID such as "Digikala" or "X1 INFO" is not a phone number
+        // either; stripping it to digits blanked alphanumeric blocked senders (#691).
+        else if (raw.any { it.isLetter() }) raw
         // Short codes are not phone numbers either: 198 is one number, not
         // "1 98", which is what the short-number metadata produced. Google
         // Messages paints the digits alone, so join them.
