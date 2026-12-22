@@ -29,22 +29,27 @@ jobs:
       - name: Self-check
         run: bash .github/download-stats/test.sh
 
-      - name: Fetch GitHub and F-Droid download counts
+      - name: Fetch GitHub and F-Droid stats
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/download-stats/update.py --output .github/downloads.json
+        run: |
+          python3 .github/download-stats/update.py \
+            --output .github/downloads.json \
+            --fdroid-output .github/fdroid.json
 
       - name: Publish badge state
         run: |
           cat .github/downloads.json
-          if git diff --quiet -- .github/downloads.json; then
-            echo "Badge unchanged, nothing to commit"
+          cat .github/fdroid.json
+          if git diff --quiet -- .github/downloads.json .github/fdroid.json; then
+            echo "Badges unchanged, nothing to commit"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           TOTAL=$(python3 -c "import json; print(json.load(open('.github/downloads.json'))['message'])")
-          git add .github/downloads.json
-          git commit -m "chore: update download badge ($TOTAL)"
+          VERSION=$(python3 -c "import json; print(json.load(open('.github/fdroid.json'))['message'])")
+          git add .github/downloads.json .github/fdroid.json
+          git commit -m "chore: update stats badges ($TOTAL downloads, F-Droid $VERSION)"
           git push origin "HEAD:$DEFAULT_BRANCH" \
-            || echo "::warning::Could not push badge; README badge will lag"
+            || echo "::warning::Could not push badges; README badges will lag"

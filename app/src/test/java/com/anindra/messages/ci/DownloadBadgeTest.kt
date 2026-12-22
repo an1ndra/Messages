@@ -12,6 +12,7 @@ class DownloadBadgeTest {
     private val root = LocaleCatalog.repoRoot()
     private val readme: String by lazy { File(root, "README.md").readText() }
     private val badge: String by lazy { File(root, ".github/downloads.json").readText() }
+    private val fdroidBadge: String by lazy { File(root, ".github/fdroid.json").readText() }
     private val workflow: String by lazy {
         File(root, ".github/workflows/download-stats.yml").readText()
     }
@@ -63,13 +64,40 @@ class DownloadBadgeTest {
     }
 
     @Test
-    fun workflowFetchesBothSourcesAndCommitsToDefaultBranch() {
+    fun fdroidBadgeReadsVersionFromDefaultBranch() {
+        val expected =
+            "https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/" +
+                "an1ndra/Messages/Develop/.github/fdroid.json&logo=fdroid&style=for-the-badge"
+        assertTrue(
+            "README must show the F-Droid version badge from the repository JSON",
+            readme.contains(expected),
+        )
+        assertFalse(
+            "README must not use the flaky shields.io F-Droid upstream badge",
+            readme.contains("/f-droid/v/"),
+        )
+    }
+
+    @Test
+    fun fdroidJsonIsAValidShieldsEndpointBadge() {
+        assertTrue(fdroidBadge.contains("\"schemaVersion\": 1"))
+        assertTrue(fdroidBadge.contains("\"label\": \"F-Droid\""))
+        assertTrue(fdroidBadge.contains("\"color\": \"blue\""))
+        assertTrue(
+            "F-Droid badge message must carry a v-prefixed version",
+            Regex("\"message\": \"v[0-9][^\"\\s]*\"").containsMatchIn(fdroidBadge),
+        )
+    }
+
+    @Test
+    fun workflowFetchesAllSourcesAndCommitsToDefaultBranch() {
         assertTrue(workflow.contains("schedule:"))
         assertTrue(workflow.contains("workflow_dispatch:"))
         assertTrue(workflow.contains("contents: write"))
         assertTrue(workflow.contains("github.event.repository.default_branch"))
         assertTrue(workflow.contains("python3 .github/download-stats/update.py"))
         assertTrue(workflow.contains("bash .github/download-stats/test.sh"))
+        assertTrue(workflow.contains(".github/fdroid.json"))
         assertTrue(workflow.contains("git push origin"))
         assertTrue(
             "PR builds must run the badge updater's offline self-check",
@@ -79,5 +107,6 @@ class DownloadBadgeTest {
         assertTrue(script.contains("api.github.com/repos/{repo}/releases"))
         assertTrue(script.contains("endswith(\".apk\")"))
         assertTrue(script.contains("fdroid-metrics-distilled"))
+        assertTrue(script.contains("api/v1/packages/{PACKAGE}"))
     }
 }

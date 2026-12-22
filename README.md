@@ -3,7 +3,7 @@
 [![VirusTotal](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/virustotal.json&style=for-the-badge)](https://github.com/an1ndra/Messages/releases/latest)
 [![Release](https://img.shields.io/github/v/release/an1ndra/Messages?label=Release&logo=github&style=for-the-badge)](https://github.com/an1ndra/Messages/releases/latest)
 [![Downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/downloads.json&style=for-the-badge)](#download)
-[![F-Droid](https://img.shields.io/f-droid/v/com.anindra.messages?label=F-Droid&logo=fdroid&style=for-the-badge)](https://f-droid.org/en/packages/com.anindra.messages/)
+[![F-Droid](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/fdroid.json&logo=fdroid&style=for-the-badge)](https://f-droid.org/en/packages/com.anindra.messages/)
 [![License](https://img.shields.io/github/license/an1ndra/Messages?label=License&style=for-the-badge)](LICENSE)
 
 Simple, private SMS messaging. Offline-first, no ads, no tracking.

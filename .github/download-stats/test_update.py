@@ -73,6 +73,41 @@ class UpdateTest(unittest.TestCase):
             update.badge_json(1234, 23630),
         )
 
+    def test_fdroid_version_uses_suggested_version_code(self):
+        package_info = {
+            "packageName": "com.anindra.messages",
+            "suggestedVersionCode": 39,
+            "packages": [
+                {"versionName": "1.0.36", "versionCode": 39},
+                {"versionName": "1.0.34", "versionCode": 37},
+            ],
+        }
+        self.assertEqual("1.0.36", update.fdroid_version_name(package_info))
+
+    def test_fdroid_version_prefers_suggested_version_name(self):
+        package_info = {"suggestedVersionName": "1.0.36", "packages": []}
+        self.assertEqual("1.0.36", update.fdroid_version_name(package_info))
+
+    def test_fdroid_version_rejects_missing_suggested_package(self):
+        with self.assertRaises(ValueError):
+            update.fdroid_version_name({"suggestedVersionCode": 99, "packages": []})
+        with self.assertRaises(ValueError):
+            update.fdroid_version_name(
+                {"suggestedVersionCode": 39, "packages": [{"versionCode": 38}]}
+            )
+
+    def test_fdroid_badge_formats_version(self):
+        self.assertEqual(
+            {
+                "schemaVersion": 1,
+                "label": "F-Droid",
+                "message": "v1.0.36",
+                "color": "blue",
+            },
+            update.fdroid_badge_json("1.0.36"),
+        )
+        self.assertEqual("v1.0.36", update.fdroid_badge_json("v1.0.36")["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

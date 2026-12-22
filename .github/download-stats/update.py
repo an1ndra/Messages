@@ -11,6 +11,7 @@ import urllib.request
 
 PACKAGE = "com.anindra.messages"
 FDROID_URL = f"https://grote.gitlab.io/fdroid-metrics-distilled/apps/{PACKAGE}.json"
+FDROID_API_URL = f"https://f-droid.org/api/v1/packages/{PACKAGE}"
 USER_AGENT = "Messages-download-stats"
 
 
@@ -65,11 +66,45 @@ def fetch_fdroid_downloads(url=FDROID_URL):
     return fdroid_weekly_downloads(_get_json(url))
 
 
+def fdroid_version_name(package_info):
+    if not isinstance(package_info, dict):
+        raise ValueError(f"unexpected F-Droid package response: {package_info!r}")
+    suggested_name = package_info.get("suggestedVersionName")
+    if suggested_name:
+        return str(suggested_name)
+    suggested_code = package_info.get("suggestedVersionCode")
+    packages = package_info.get("packages")
+    if not isinstance(packages, list) or not packages:
+        raise ValueError(f"unexpected F-Droid package response: {package_info!r}")
+    for package in packages:
+        if (
+            isinstance(package, dict)
+            and package.get("versionCode") == suggested_code
+            and package.get("versionName")
+        ):
+            return str(package["versionName"])
+    raise ValueError(f"no F-Droid package for suggestedVersionCode {suggested_code!r}")
+
+
+def fetch_fdroid_version(url=FDROID_API_URL):
+    return fdroid_version_name(_get_json(url))
+
+
 def badge_json(github, fdroid):
     return {
         "schemaVersion": 1,
         "label": "Downloads",
         "message": f"{github + fdroid:,}",
+        "color": "blue",
+    }
+
+
+def fdroid_badge_json(version):
+    message = version if version.startswith("v") else f"v{version}"
+    return {
+        "schemaVersion": 1,
+        "label": "F-Droid",
+        "message": message,
         "color": "blue",
     }
 
@@ -83,17 +118,25 @@ def main():
         "--token", default=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     )
     parser.add_argument("--fdroid-url", default=FDROID_URL)
+    parser.add_argument("--fdroid-api-url", default=FDROID_API_URL)
     parser.add_argument("--output", default=".github/downloads.json")
+    parser.add_argument("--fdroid-output", default=".github/fdroid.json")
     args = parser.parse_args()
 
     github = fetch_github_apk_downloads(args.repo, args.token)
     fdroid = fetch_fdroid_downloads(args.fdroid_url)
-    with open(args.output, "w", encoding="utf-8") as output:
-        json.dump(badge_json(github, fdroid), output, indent=2)
-        output.write("\n")
+    version = fetch_fdroid_version(args.fdroid_api_url)
+    for path, badge in (
+        (args.output, badge_json(github, fdroid)),
+        (args.fdroid_output, fdroid_badge_json(version)),
+    ):
+        with open(path, "w", encoding="utf-8") as output:
+            json.dump(badge, output, indent=2)
+            output.write("\n")
     print(f"GitHub APK downloads: {github:,}")
     print(f"F-Droid downloads: {fdroid:,}")
     print(f"Total: {github + fdroid:,}")
+    print(f"F-Droid version: {version}")
 
 
 if __name__ == "__main__":
