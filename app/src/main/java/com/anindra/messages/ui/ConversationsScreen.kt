@@ -835,6 +835,22 @@ fun ConversationsScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    } else if (!searching && scoped.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            EmptyFolder(
+                                text = stringResource(
+                                    if (showArchived) R.string.conversations_archived_empty
+                                    else R.string.conversations_empty
+                                ),
+                                illustration = androidx.compose.ui.res.painterResource(
+                                    R.drawable.ic_empty_conversations
+                                )
+                            )
+                        }
                     } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->

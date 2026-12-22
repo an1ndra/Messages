@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">फ़ोटो हटाएँ</string>
     <string name="conversations_allow_sms_access">SMS पहुँच अनुमति दें</string>
     <string name="conversations_sms_permission">Messages को आपके SMS पढ़ने की अनुमति की आवश्यकता है ताकि आपके संदर्भ यहाँ दिखें।</string>
+    <string name="conversations_empty">नई बातचीत शुरू करने पर वह यहाँ दिखाई देगी</string>
+    <string name="conversations_archived_empty">संग्रहीत बातचीत यहाँ दिखाई देगी</string>
 
     <string name="convo_close_search">खोज बंद करें</string>
     <string name="convo_back_to_inbox">इनबॉक्स पर वापस जाएं</string>

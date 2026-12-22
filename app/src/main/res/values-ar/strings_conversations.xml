@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">إزالة الصورة</string>
     <string name="conversations_allow_sms_access">السماح بالوصول إلى الرسائل القصيرة</string>
     <string name="conversations_sms_permission">يحتاج التطبيق إلى إذن لقراءة رسائل SMS القصيرة حتى تظهر محادثاتك هنا.</string>
+    <string name="conversations_empty">بمجرد بدء محادثة جديدة، سترى المحادثة مدرجة هنا</string>
+    <string name="conversations_archived_empty">تظهر المحادثات المؤرشفة هنا</string>
 
     <string name="convo_close_search">إغلاق البحث</string>
     <string name="convo_back_to_inbox">العودة إلى صندوق الوارد</string>

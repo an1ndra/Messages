@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
+    <string name="conversations_empty">Когда вы начнете новую беседу, она появится здесь</string>
+    <string name="conversations_archived_empty">Архивированные беседы появятся здесь</string>
 
     <string name="convo_close_search">Закрыть поиск</string>
     <string name="convo_back_to_inbox">Вернуться в входящие</string>

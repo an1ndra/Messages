@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">Remover foto</string>
     <string name="conversations_allow_sms_access">Permitir acesso SMS</string>
     <string name="conversations_sms_permission">Messages precisa de permissão para ler seus SMS para que suas conversas apareçam aqui.</string>
+    <string name="conversations_empty">Quando você iniciar uma nova conversa, ela aparecerá aqui</string>
+    <string name="conversations_archived_empty">Conversas arquivadas aparecem aqui</string>
 
     <string name="convo_close_search">Fechar pesquisa</string>
     <string name="convo_back_to_inbox">Voltar à caixa de entrada</string>
