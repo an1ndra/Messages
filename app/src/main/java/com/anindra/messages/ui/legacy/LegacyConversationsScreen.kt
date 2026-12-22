@@ -128,6 +128,7 @@ import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.ConversationList
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.anindra.messages.ui.A11y
 import com.anindra.messages.ui.ContactDetails
@@ -158,7 +159,11 @@ fun ConversationsScreen(
     backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val conversations by remember(vm) { vm.conversations }.collectAsStateWithLifecycle(emptyList())
+    val conversationsState by remember(vm) {
+        vm.conversations.map { it as List<Conversation>? }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val conversationsEmitted = conversationsState != null
+    val conversations = conversationsState.orEmpty()
     // same scheduling preview the redesigned list shows, so a queued message
     // reads identically whichever UI is switched on
     val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
@@ -240,8 +245,14 @@ fun ConversationsScreen(
     // an inbox that is still being filled for the first time — not for the
     // background re-sync every launch runs, which used to hold a full inbox
     // behind a skeleton for as long as the import took.
-    val loaded = minSkeletonShown &&
-        (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
+    val loaded = com.anindra.messages.ui.InboxLoadState.loaded(
+        minSkeletonShown = minSkeletonShown,
+        conversationsEmitted = conversationsEmitted,
+        hasConversations = conversations.isNotEmpty(),
+        readSmsAllowed = readSmsAllowed,
+        syncDone = syncDone,
+        syncProgress = syncProgress
+    )
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     // #340: long-press starts a multi-conversation selection so several threads
     // can be deleted in one go. The redesigned list carries the same bar.
@@ -271,7 +282,13 @@ fun ConversationsScreen(
         }
     }
     LaunchedEffect(loaded) {
-        if (loaded && !vm.hasLoadedOnce) vm.hasLoadedOnce = true
+        if (loaded) {
+            if (!vm.hasLoadedOnce) vm.hasLoadedOnce = true
+            android.util.Log.d(
+                "InboxLoad",
+                "loaded conversations=${conversations.size} emitted=$conversationsEmitted"
+            )
+        }
     }
     // Only a real scroll gesture counts; idle anchor shifts must not flip this.
     LaunchedEffect(listState) {
@@ -602,6 +619,9 @@ fun ConversationsScreen(
                     LocalScheduledPreview provides scheduledPreview
                 ) {
                     if (!searching && displayed.isEmpty()) {
+                        LaunchedEffect(showArchived) {
+                            android.util.Log.d("InboxEmpty", "shown archived=$showArchived")
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)

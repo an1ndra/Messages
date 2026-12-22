@@ -165,6 +165,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -181,7 +182,11 @@ fun ConversationsScreen(
     backHandled: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val conversations by remember(vm) { vm.conversations }.collectAsStateWithLifecycle(emptyList())
+    val conversationsState by remember(vm) {
+        vm.conversations.map { it as List<Conversation>? }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val conversationsEmitted = conversationsState != null
+    val conversations = conversationsState.orEmpty()
     val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val scheduledPreview = remember(scheduledAll) {
         scheduledAll
@@ -267,8 +272,14 @@ fun ConversationsScreen(
     // an inbox that is still being filled for the first time — not for the
     // background re-sync every launch runs, which used to hold a full inbox
     // behind a skeleton for as long as the import took.
-    val loaded = minSkeletonShown &&
-        (conversations.isNotEmpty() || !readSmsAllowed || (syncDone && syncProgress == null))
+    val loaded = InboxLoadState.loaded(
+        minSkeletonShown = minSkeletonShown,
+        conversationsEmitted = conversationsEmitted,
+        hasConversations = conversations.isNotEmpty(),
+        readSmsAllowed = readSmsAllowed,
+        syncDone = syncDone,
+        syncProgress = syncProgress
+    )
     var sheetConvoId by remember { mutableLongStateOf(-1L) }
     val sheetConvo = conversations.find { it.id == sheetConvoId }
     // The owner's own picture, behind a long press on the top bar's avatar.
@@ -323,7 +334,13 @@ fun ConversationsScreen(
         }
     }
     LaunchedEffect(loaded) {
-        if (loaded && !vm.hasLoadedOnce) vm.hasLoadedOnce = true
+        if (loaded) {
+            if (!vm.hasLoadedOnce) vm.hasLoadedOnce = true
+            android.util.Log.d(
+                "InboxLoad",
+                "loaded conversations=${conversations.size} emitted=$conversationsEmitted"
+            )
+        }
     }
     // Only a real scroll gesture counts; idle anchor shifts must not flip this.
     LaunchedEffect(listState) {
@@ -836,6 +853,9 @@ fun ConversationsScreen(
                             )
                         }
                     } else if (!searching && scoped.isEmpty()) {
+                        LaunchedEffect(showArchived) {
+                            android.util.Log.d("InboxEmpty", "shown archived=$showArchived")
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)

@@ -30,7 +30,12 @@ class InboxSkeletonTest {
             val screen = src(path)
             assertTrue(
                 "$path: the skeleton must survive a running import",
-                Regex("""val loaded = minSkeletonShown &&[\s\S]{0,200}?conversations\.isNotEmpty\(\)""").containsMatchIn(screen)
+                Regex("""InboxLoadState\.loaded\([\s\S]{0,400}?hasConversations = conversations\.isNotEmpty\(\)""")
+                    .containsMatchIn(screen)
+            )
+            assertTrue(
+                "$path: and must wait for the first conversations emission",
+                screen.contains("conversationsEmitted = conversationsEmitted")
             )
             assertTrue(
                 "$path: and the progress bar is still wired to the same state",
