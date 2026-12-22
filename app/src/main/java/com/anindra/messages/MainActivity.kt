@@ -434,6 +434,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun messages(conversationId: Long, limit: Int = Int.MAX_VALUE, offset: Int = 0): Flow<List<Message>> =
         repo.messages(conversationId, limit, offset)
 
+    fun conversationAttachments(conversationId: Long) =
+        repo.conversationAttachments(conversationId)
+
     fun messageCount(conversationId: Long): Int = repo.messageCount(conversationId)
 
     /** Rows a search-result jump must load to bring [messageId] into the window. */

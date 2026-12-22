@@ -89,4 +89,7 @@
     <string name="spam_allow_sender">प्रेषक को अनुमति दें</string>
     <string name="keywords_allowed_title">अनुमत प्रेषक</string>
     <string name="access_open_message">संदेश खोलें</string>
+
+    <string name="search_category_places">स्थान</string>
+    <string name="search_category_links">लिंक</string>
 </resources>

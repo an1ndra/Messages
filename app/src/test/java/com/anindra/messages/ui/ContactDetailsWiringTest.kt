@@ -18,7 +18,7 @@ import org.junit.Test
  *  - the group name is edited in place, with the pencil below it
  *  - a group shows no per-person actions, no number, no block row
  *  - a saved contact offers Info instead of creating a duplicate
- *  - member rows are listed for a group and only for a group
+ *  - member rows are listed for everyone, including a 1:1 contact
  *
  * All of it is asserted at the source level, because these live inside the
  * Scaffold's composition and none of it is reachable from a JVM test.
@@ -84,13 +84,29 @@ class ContactDetailsWiringTest {
     }
 
     @Test
-    fun memberRowsAreListedForGroupsOnly() {
-        // A 1:1's single member is already named and numbered in the header, so
-        // listing them again is pure duplication. A group must list everyone —
-        // that list is also the only UI for removeParticipant.
+    fun memberRowsAreListedForEveryoneIncludingOneToOne() {
+        // Like Google Messages, the participant card lists the contact even in
+        // a 1:1. The header identifies the chat; the member row carries the
+        // avatar and opens the person's details; extra group members keep the
+        // remove control.
         assertTrue(
-            "the member rows must be gated on isGroup",
+            "all recipients must be listed, including a 1:1 contact",
+            Regex("""(?m)^\s*recipients\.forEachIndexed \{ index, member ->""")
+                .containsMatchIn(screen),
+        )
+        assertFalse(
+            "the member list must not be hidden behind isGroup",
             Regex("""if \(isGroup\) \{[\s\S]{0,300}?recipients\.forEachIndexed""")
+                .containsMatchIn(screen),
+        )
+        assertTrue(
+            "a 1:1 member row shows the conversation's contact name and number",
+            screen.contains("ContactDetails.title(name, address, display)") &&
+                screen.contains("ContactDetails.subtitle(name, address, display)"),
+        )
+        assertTrue(
+            "only extra group members get the remove control",
+            Regex("""if \(index > 0\) \{[\s\S]{0,220}?vm\.removeParticipant""")
                 .containsMatchIn(screen),
         )
     }
