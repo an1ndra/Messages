@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">取消封存</string>
     <string name="sheet_unpin">取消置頂</string>
     <string name="sheet_pin">置頂</string>
+    <string name="sheet_mark_read">標記為已讀</string>
+    <string name="sheet_mark_unread">標記為未讀</string>
     <string name="sheet_archive">封存</string>
     <string name="sheet_delete">刪除</string>
     <string name="sheet_block">封鎖</string>

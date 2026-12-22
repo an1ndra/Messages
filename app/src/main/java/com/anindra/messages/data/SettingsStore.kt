@@ -83,6 +83,9 @@ class SettingsStore(context: Context) {
         const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
         const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
         const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
+        const val KEY_EUC_KR_REPAIR_DONE = "euc_kr_repair_done"
+        const val KEY_CJK_REPAIR_DONE = "cjk_repair_done"
+        const val KEY_CP1252_REPAIR_DONE = "cp1252_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -122,6 +125,7 @@ class SettingsStore(context: Context) {
         const val FONT_FIGTREE = "figtree"
         const val FONT_POPPINS = "poppins"
         const val KEY_BLOCKED_KEYWORDS = "blocked_keywords"
+        const val KEY_KEYWORD_ALLOWED_SENDERS = "keyword_allowed_senders"
         const val KEY_CHAT_ZOOM_PREFIX = "chat_zoom_"
         const val KEY_BACKUP_TREE_URI = "backup_tree_uri"
         const val KEY_PERIODIC_BACKUP = "periodic_backup_enabled"
@@ -228,6 +232,34 @@ class SettingsStore(context: Context) {
     var mojibakeRepairDone: Boolean
         get() = prefs.getBoolean(KEY_MOJIBAKE_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_MOJIBAKE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as EUC-KR read through Latin-1 (#666) is
+     * already stored, so the rows filed before that fix have to be read again.
+     * Separate from [mojibakeRepairDone]: installs that ran the UTF-8 pass
+     * still need this one.
+     */
+    var eucKrRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_EUC_KR_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_EUC_KR_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as CJK bytes (Shift_JIS, GB2312, Big5)
+     * read through Latin-1 is already stored. Separate from the flags above
+     * for the same reason: each widening of the repair needs its own pass.
+     */
+    var cjkRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CJK_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CJK_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Windows-1252
+     * (#670) is already stored, so rows filed before that fix have to be read
+     * again. Separate from the flags above for the same reason.
+     */
+    var cp1252RepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CP1252_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CP1252_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
@@ -560,6 +592,27 @@ class SettingsStore(context: Context) {
     var blockedKeywords: Set<String>
         get() = prefs.getStringSet(KEY_BLOCKED_KEYWORDS, emptySet()) ?: emptySet()
         set(v) { prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, v).apply(); _revision.value++ }
+
+    /** Senders exempt from keyword blocking (Spam & blocked → Allow sender). */
+    var keywordAllowedSenders: Set<String>
+        get() = prefs.getStringSet(KEY_KEYWORD_ALLOWED_SENDERS, emptySet()) ?: emptySet()
+        set(v) { prefs.edit().putStringSet(KEY_KEYWORD_ALLOWED_SENDERS, v).apply(); _revision.value++ }
+
+    fun isKeywordSenderAllowed(address: String): Boolean =
+        KeywordFilter.isSenderAllowed(keywordAllowedSenders, address)
+
+    fun allowKeywordSender(address: String) {
+        if (address.isBlank()) return
+        val canonical = AddressIdentity.canonical(address, PhoneNumberUtils.region())
+        if (isKeywordSenderAllowed(canonical)) return
+        keywordAllowedSenders = keywordAllowedSenders + canonical
+    }
+
+    fun removeKeywordSender(address: String) {
+        keywordAllowedSenders = keywordAllowedSenders.filterNot {
+            AddressIdentity.samePerson(it, address)
+        }.toSet()
+    }
 
     /** Master switch for accessibility mode; when off every a11y option is ignored. */
     var a11yEnabled: Boolean

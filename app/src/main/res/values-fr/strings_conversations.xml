@@ -39,6 +39,8 @@
     <string name="owner_avatar_remove">Supprimer la photo</string>
     <string name="conversations_allow_sms_access">Autoriser l\'accès SMS</string>
     <string name="conversations_sms_permission">Messages a besoin de la permission pour lire vos SMS afin que vos conversations apparaissent ici.</string>
+    <string name="conversations_empty">Dès que vous démarrez une nouvelle conversation, elle apparaît ici</string>
+    <string name="conversations_archived_empty">Les conversations archivées apparaissent ici</string>
     <string name="convo_close_search">Fermer la recherche</string>
     <string name="convo_back_to_inbox">Retour à la boîte de réception</string>
     <string name="spam_empty">Vider</string>
@@ -82,4 +84,7 @@
     <string name="inbox_rules_pattern_hint">Mot ou expéditeur</string>
     <string name="settings_inbox_categories_title">Afficher les catégories</string>
     <string name="settings_inbox_categories_subtitle">Onglets des catégories sur l\'écran principal</string>
+    <string name="spam_allow_sender">Autoriser l\'expéditeur</string>
+    <string name="keywords_allowed_title">Expéditeurs autorisés</string>
+    <string name="access_open_message">Ouvrir le message</string>
 </resources>

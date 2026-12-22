@@ -113,7 +113,10 @@ class SmsReceiver : BroadcastReceiver() {
 
             // Blocked keyword: store it soft-deleted for Spam & blocked and skip
             // the notification/sound. It does not go to Trash.
-            if (KeywordFilter.route(body, repo.settings.blockedKeywords) == KeywordFilter.Route.TRASH) {
+            if (KeywordFilter.route(
+                    body, repo.settings.blockedKeywords, repo.settings.isKeywordSenderAllowed(address)
+                ) == KeywordFilter.Route.TRASH
+            ) {
                 repo.receiveBlockedMessage(address, body, subId = subId)
                 continue
             }

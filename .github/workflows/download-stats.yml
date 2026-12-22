@@ -1,0 +1,55 @@
+name: Download Stats
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+env:
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+jobs:
+  update:
+    name: Update README download badge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Self-check
+        run: bash .github/download-stats/test.sh
+
+      - name: Fetch GitHub and F-Droid stats
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/download-stats/update.py \
+            --output .github/downloads.json \
+            --fdroid-output .github/fdroid.json
+
+      - name: Publish badge state
+        run: |
+          cat .github/downloads.json
+          cat .github/fdroid.json
+          if git diff --quiet -- .github/downloads.json .github/fdroid.json; then
+            echo "Badges unchanged, nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          TOTAL=$(python3 -c "import json; print(json.load(open('.github/downloads.json'))['message'])")
+          VERSION=$(python3 -c "import json; print(json.load(open('.github/fdroid.json'))['message'])")
+          git add .github/downloads.json .github/fdroid.json
+          git commit -m "chore: update stats badges ($TOTAL downloads, F-Droid $VERSION)"
+          git push origin "HEAD:$DEFAULT_BRANCH" \
+            || echo "::warning::Could not push badges; README badges will lag"

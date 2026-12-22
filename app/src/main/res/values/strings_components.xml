@@ -62,6 +62,8 @@
     <string name="sheet_unarchive">Unarchive</string>
     <string name="sheet_unpin">Unpin</string>
     <string name="sheet_pin">Pin</string>
+    <string name="sheet_mark_read">Mark read</string>
+    <string name="sheet_mark_unread">Mark unread</string>
     <string name="sheet_archive">Archive</string>
     <string name="sheet_delete">Delete</string>
     <string name="sheet_block">Block</string>

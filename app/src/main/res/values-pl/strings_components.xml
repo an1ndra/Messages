@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">Przywróć z archiwum</string>
     <string name="sheet_unpin">Odepnij</string>
     <string name="sheet_pin">Przypnij</string>
+    <string name="sheet_mark_read">Oznacz jako przeczytane</string>
+    <string name="sheet_mark_unread">Oznacz jako nieprzeczytane</string>
     <string name="sheet_archive">Archiwizuj</string>
     <string name="sheet_delete">Usuń</string>
     <string name="sheet_block">Blokuj</string>

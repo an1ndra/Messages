@@ -2301,7 +2301,7 @@ fun ChatScreen(
                         )
                     },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)
             ) {
                 itemsIndexed(chatRows, key = { _, row -> row.key }) { idx, row ->
                     if (row is ChatRow.Pending) {
@@ -3067,7 +3067,7 @@ internal fun ChatMessageList(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
     ) {
         if (showEntrySkeleton) {
             items(3, key = { "entry_skeleton_$it" }) { SkeletonMessageRow() }
