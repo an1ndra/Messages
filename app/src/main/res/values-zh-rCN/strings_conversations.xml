@@ -39,6 +39,8 @@
     <string name="owner_avatar_remove">移除照片</string>
     <string name="conversations_allow_sms_access">允许短信访问</string>
     <string name="conversations_sms_permission">消息需要权限来读取您的短信，以便在此显示您的对话。</string>
+    <string name="conversations_empty">开始新对话后，它将显示在这里</string>
+    <string name="conversations_archived_empty">已归档的对话显示在这里</string>
 
     <string name="convo_close_search">关闭搜索</string>
     <string name="convo_back_to_inbox">返回收件箱</string>

@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">حذف عکس</string>
     <string name="conversations_allow_sms_access">اجازه دسترسی به SMS</string>
     <string name="conversations_sms_permission">پیام‌ها برای نمایش گفتگوها در اینجا به اجازه خواندن پیامک‌های شما نیاز دارد.</string>
+    <string name="conversations_empty">پس از شروع یک گفتگوی جدید، آن را اینجا خواهید دید</string>
+    <string name="conversations_archived_empty">گفتگوهای بایگانی‌شده اینجا نمایش داده می‌شوند</string>
 
     <string name="convo_close_search">بستن جستجو</string>
     <string name="convo_back_to_inbox">بازگشت به صندوق ورودی</string>

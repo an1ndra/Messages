@@ -584,6 +584,22 @@ fun ConversationsScreen(
                     LocalNowTick provides nowTick,
                     LocalScheduledPreview provides scheduledPreview
                 ) {
+                    if (!searching && displayed.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            com.anindra.messages.ui.EmptyFolder(
+                                if (showArchived) Icons.Rounded.Archive
+                                else Icons.AutoMirrored.Outlined.Chat,
+                                stringResource(
+                                    if (showArchived) R.string.conversations_archived_empty
+                                    else R.string.conversations_empty
+                                )
+                            )
+                        }
+                    } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         items(displayed, key = { it.id }) { convo ->
                             SwipeableConversationItem(

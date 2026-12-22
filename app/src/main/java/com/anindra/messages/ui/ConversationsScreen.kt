@@ -835,6 +835,21 @@ fun ConversationsScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    } else if (!searching && scoped.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            EmptyFolder(
+                                if (showArchived) Icons.Rounded.Archive
+                                else Icons.AutoMirrored.Outlined.Chat,
+                                stringResource(
+                                    if (showArchived) R.string.conversations_archived_empty
+                                    else R.string.conversations_empty
+                                )
+                            )
+                        }
                     } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->

@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">Usuń zdjęcie</string>
     <string name="conversations_allow_sms_access">Zezwól na dostęp do SMS</string>
     <string name="conversations_sms_permission">Aplikacja Wiadomości wymaga uprawnień do odczytu Twoich wiadomości SMS, aby rozmowy pojawiały się tutaj.</string>
+    <string name="conversations_empty">Gdy rozpoczniesz nową rozmowę, pojawi się ona tutaj</string>
+    <string name="conversations_archived_empty">Zarchiwizowane rozmowy pojawią się tutaj</string>
 
     <string name="convo_close_search">Zamknij wyszukiwanie</string>
     <string name="convo_back_to_inbox">Wróć do skrzynki odbiorczej</string>
