@@ -13,14 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -90,9 +91,9 @@ fun SpamBlockedScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val blockedKeywords = remember(vm.settings.revision) { vm.settings.blockedKeywords }
     val scope = rememberCoroutineScope()
     var showEmptyDialog by remember { mutableStateOf(false) }
+    var previewMessage by remember { mutableStateOf<BlockedMessage?>(null) }
     var spamDays by remember(vm.settings.revision) { mutableStateOf(vm.settings.retentionSpamDays) }
 
     // Same stale-anchor hazard as Trash: emptying a folder must not leave the
@@ -167,9 +168,7 @@ fun SpamBlockedScreen(
                     MessagesTab(
                         messages = blockedMessages,
                         listState = messageListState,
-                        restorable = { msg ->
-                            SpamRestore.canReturnToChat(msg.body, blockedKeywords)
-                        },
+                        onOpenMessage = { previewMessage = it },
                         onDelete = { msg ->
                             vm.deleteBlockedMessage(msg.id)
                             scope.launch {
@@ -190,6 +189,51 @@ fun SpamBlockedScreen(
                 }
             }
         }
+    }
+
+    previewMessage?.let { msg ->
+        val sender = if (msg.name == msg.address) BidiText.ltr(formatPhoneNumber(msg.address)) else msg.name
+        AlertDialog(
+            onDismissRequest = { previewMessage = null },
+            title = { Text(sender) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    item {
+                        Column {
+                            Text(
+                                text = formatListTime(msg.timestamp, LocalNowTick.current, context),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            SelectionContainer {
+                                Text(text = msg.body, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = {
+                                vm.restoreBlockedMessageAndAllowSender(msg.id, msg.address)
+                                previewMessage = null
+                            }) {
+                                Text(stringResource(R.string.spam_allow_sender))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.returnBlockedMessageToChat(msg.id)
+                    previewMessage = null
+                }) {
+                    Text(stringResource(R.string.access_restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewMessage = null }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
+        )
     }
 
     if (showEmptyDialog) {
@@ -301,7 +345,7 @@ internal fun ConversationsTab(
 internal fun MessagesTab(
     messages: List<BlockedMessage>,
     listState: LazyListState,
-    restorable: (BlockedMessage) -> Boolean,
+    onOpenMessage: (BlockedMessage) -> Unit,
     onDelete: (BlockedMessage) -> Unit,
     onRestore: (BlockedMessage) -> Unit
 ) {
@@ -314,10 +358,20 @@ internal fun MessagesTab(
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(messages, key = { it.id }) { msg ->
             val sender = if (msg.name == msg.address) BidiText.ltr(formatPhoneNumber(msg.address)) else msg.name
+            val time = formatListTime(msg.timestamp, now, context)
             Row(
                 Modifier
                     .fillMaxWidth()
                     .animateItem()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = A11y.describe(sender, msg.body, time)
+                        role = Role.Button
+                        onClick(label = context.getString(R.string.access_open_message)) {
+                            onOpenMessage(msg)
+                            true
+                        }
+                    }
+                    .clickable { onOpenMessage(msg) }
                     .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -336,37 +390,25 @@ internal fun MessagesTab(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = A11y.describe(sender, msg.body)
-                        }
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = formatListTime(msg.timestamp, now, context),
+                        text = time,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
                 // X removes the message for good. The undo arrow puts it back in its
-                // conversation, which only makes sense once the keyword that caught
-                // it is off the block list - otherwise it would just be caught again,
-                // so the control stays disabled until then.
-                val canRestore = restorable(msg)
-                IconButton(onClick = { onRestore(msg) }, enabled = canRestore) {
+                // conversation even if a keyword still matches; "Allow sender" in the
+                // preview also adds that sender to the keyword allowlist.
+                IconButton(onClick = { onRestore(msg) }) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Undo,
                         contentDescription = stringResource(R.string.action_undo),
                         modifier = Modifier.size(22.dp),
-                        tint = if (canRestore) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            IconTint.disabled(
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                isSystemInDarkTheme()
-                            )
-                        }
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 IconButton(onClick = { onDelete(msg) }) {
@@ -383,7 +425,11 @@ internal fun MessagesTab(
 }
 
 @Composable
-internal fun EmptyFolder(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+internal fun EmptyFolder(
+    icon: ImageVector? = null,
+    text: String,
+    illustration: androidx.compose.ui.graphics.painter.Painter? = null
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -391,13 +437,23 @@ internal fun EmptyFolder(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(16.dp))
+        if (illustration != null) {
+            Icon(
+                illustration,
+                contentDescription = null,
+                modifier = Modifier.width(216.dp).height(298.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(20.dp))
+        } else if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         Text(
             text,
             style = MaterialTheme.typography.titleMedium,

@@ -1,0 +1,4 @@
+New in 1.0.38:
+• Polish and other accented MMS captions read through Windows-1252 now display correctly.
+• Keyword-blocked messages can be opened to read and restored to their conversation even while the keyword still matches.
+• Blocked messages can allow their sender past keyword blocking, and allowed senders are listed under Blocked keywords.

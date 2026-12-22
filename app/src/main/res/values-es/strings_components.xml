@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">Desarchivar</string>
     <string name="sheet_unpin">Desfijar</string>
     <string name="sheet_pin">Fijar</string>
+    <string name="sheet_mark_read">Marcar como leído</string>
+    <string name="sheet_mark_unread">Marcar como no leído</string>
     <string name="sheet_archive">Archivar</string>
     <string name="sheet_delete">Eliminar</string>
     <string name="sheet_block">Bloquear</string>

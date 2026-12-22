@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">사진 삭제</string>
     <string name="conversations_allow_sms_access">SMS 접근 허용</string>
     <string name="conversations_sms_permission">대화가 여기에 표시되도록 Messages에 SMS 읽기 권한이 필요합니다.</string>
+    <string name="conversations_empty">새 대화를 시작하면 여기에 표시됩니다</string>
+    <string name="conversations_archived_empty">보관된 대화가 여기에 표시됩니다</string>
 
     <string name="convo_close_search">검색 닫기</string>
     <string name="convo_back_to_inbox">받은 편지함으로 돌아가기</string>
@@ -84,4 +86,7 @@
     <string name="inbox_rules_pattern_hint">키워드 또는 발신자</string>
     <string name="settings_inbox_categories_title">카테고리 표시</string>
     <string name="settings_inbox_categories_subtitle">기본 화면의 카테고리 탭</string>
+    <string name="spam_allow_sender">발신자 허용</string>
+    <string name="keywords_allowed_title">허용된 발신자</string>
+    <string name="access_open_message">메시지 열기</string>
 </resources>

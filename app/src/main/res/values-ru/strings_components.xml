@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">Восстановить из архива</string>
     <string name="sheet_unpin">Открепить</string>
     <string name="sheet_pin">Закрепить</string>
+    <string name="sheet_mark_read">Отметить прочитанным</string>
+    <string name="sheet_mark_unread">Отметить непрочитанным</string>
     <string name="sheet_archive">В архив</string>
     <string name="sheet_delete">Удалить</string>
     <string name="sheet_block">Блок</string>

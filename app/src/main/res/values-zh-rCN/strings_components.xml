@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">取消归档</string>
     <string name="sheet_unpin">取消置顶</string>
     <string name="sheet_pin">置顶</string>
+    <string name="sheet_mark_read">标记为已读</string>
+    <string name="sheet_mark_unread">标记为未读</string>
     <string name="sheet_archive">归档</string>
     <string name="sheet_delete">删除</string>
     <string name="sheet_block">阻止</string>

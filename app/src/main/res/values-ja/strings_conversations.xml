@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">写真を削除</string>
     <string name="conversations_allow_sms_access">SMSアクセスを許可</string>
     <string name="conversations_sms_permission">メッセージにはSMSを読み取る権限が必要です。これにより会話がここに表示されます。</string>
+    <string name="conversations_empty">新しい会話を始めると、ここに表示されます</string>
+    <string name="conversations_archived_empty">アーカイブされた会話はここに表示されます</string>
 
     <string name="convo_close_search">検索を閉じる</string>
     <string name="convo_back_to_inbox">受信トレイに戻る</string>
@@ -84,4 +86,7 @@
     <string name="inbox_rules_pattern_hint">キーワードまたは送信者</string>
     <string name="settings_inbox_categories_title">カテゴリを表示</string>
     <string name="settings_inbox_categories_subtitle">メイン画面のカテゴリタブ</string>
+    <string name="spam_allow_sender">送信者を許可</string>
+    <string name="keywords_allowed_title">許可された送信者</string>
+    <string name="access_open_message">メッセージを開く</string>
 </resources>

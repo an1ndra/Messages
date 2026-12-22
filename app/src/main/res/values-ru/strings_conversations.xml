@@ -40,6 +40,8 @@
     <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
+    <string name="conversations_empty">Когда вы начнете новую беседу, она появится здесь</string>
+    <string name="conversations_archived_empty">Архивированные беседы появятся здесь</string>
 
     <string name="convo_close_search">Закрыть поиск</string>
     <string name="convo_back_to_inbox">Вернуться в входящие</string>
@@ -86,4 +88,7 @@
     <string name="inbox_rules_pattern_hint">Слово или отправитель</string>
     <string name="settings_inbox_categories_title">Показывать категории</string>
     <string name="settings_inbox_categories_subtitle">Вкладки категорий на главном экране</string>
+    <string name="spam_allow_sender">Разрешить отправителя</string>
+    <string name="keywords_allowed_title">Разрешённые отправители</string>
+    <string name="access_open_message">Открыть сообщение</string>
 </resources>

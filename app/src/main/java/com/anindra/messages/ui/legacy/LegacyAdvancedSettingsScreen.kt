@@ -513,6 +513,8 @@ fun AdvancedSettingsScreen(
             keywords = vm.settings.blockedKeywords.sorted(),
             onAdd = { vm.addBlockedKeyword(it) },
             onRemove = { vm.removeBlockedKeyword(it) },
+            allowedSenders = vm.settings.keywordAllowedSenders.sorted(),
+            onRemoveAllowedSender = { vm.removeKeywordSender(it) },
             onDismiss = { keywordsDialog = false }
         )
     }

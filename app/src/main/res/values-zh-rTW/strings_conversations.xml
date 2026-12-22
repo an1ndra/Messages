@@ -39,6 +39,8 @@
     <string name="owner_avatar_remove">移除相片</string>
     <string name="conversations_allow_sms_access">允許 SMS 存取</string>
     <string name="conversations_sms_permission">訊息需要權限來讀取您的 SMS，以便在此顯示您的對話。</string>
+    <string name="conversations_empty">開始新對話後，它會顯示在這裡</string>
+    <string name="conversations_archived_empty">已封存的對話會顯示在這裡</string>
 
     <string name="convo_close_search">关闭搜索</string>
     <string name="convo_back_to_inbox">返回收件匣</string>
@@ -83,4 +85,7 @@
     <string name="inbox_rules_pattern_hint">關鍵字或寄件者</string>
     <string name="settings_inbox_categories_title">顯示分類</string>
     <string name="settings_inbox_categories_subtitle">主畫面上的分類標籤</string>
+    <string name="spam_allow_sender">允許寄件者</string>
+    <string name="keywords_allowed_title">已允許的寄件者</string>
+    <string name="access_open_message">開啟訊息</string>
 </resources>

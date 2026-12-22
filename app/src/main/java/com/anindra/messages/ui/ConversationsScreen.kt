@@ -282,8 +282,14 @@ fun ConversationsScreen(
     val ownerAvatarPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { picked ->
-        if (picked != null) {
-            ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+        if (picked != null && "content".equals(picked.scheme)) {
+            // The picker hands back a URI the user chose, and the store copies
+            // its bytes into the app's own files — so the URI must never be
+            // allowed to point at the app's private storage (#522/#523).
+            val normalized = java.io.File(picked.path ?: "").canonicalFile.toPath()
+            if (!normalized.startsWith("/data")) {
+                ownerStore.set(picked) { context.contentResolver.openInputStream(it) }
+            }
         }
         ownerSheetOpen = false
     }
@@ -829,6 +835,22 @@ fun ConversationsScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    } else if (!searching && scoped.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            EmptyFolder(
+                                text = stringResource(
+                                    if (showArchived) R.string.conversations_archived_empty
+                                    else R.string.conversations_empty
+                                ),
+                                illustration = androidx.compose.ui.res.painterResource(
+                                    R.drawable.ic_empty_conversations
+                                )
+                            )
+                        }
                     } else
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->
@@ -957,6 +979,14 @@ fun ConversationsScreen(
                             sheetConvoId = -1L; archiveWithUndo(sheetConvo)
                         }
                     }
+                    val unread = sheetConvo.unreadCount > 0
+                    SheetActionRow(
+                        if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread,
+                        stringResource(
+                            if (unread) R.string.sheet_mark_read else R.string.sheet_mark_unread
+                        ),
+                        MaterialTheme.colorScheme.primary
+                    ) { sheetConvoId = -1L; markReadWithUndo(sheetConvo) }
                     SheetActionRow(
                         Icons.Rounded.SelectAll,
                         stringResource(R.string.sheet_multi_select),
@@ -1171,7 +1201,7 @@ private fun SwipeAction.icon(unread: Boolean): ImageVector = when (this) {
     SwipeAction.DELETE -> Icons.Rounded.Delete
     // Flips with the row so the icon always says what will happen.
     SwipeAction.MARK_READ_UNREAD ->
-        if (unread) Icons.Rounded.MarkEmailUnread else Icons.Rounded.MarkEmailRead
+        if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread
     SwipeAction.PIN -> Icons.Rounded.PushPin
     SwipeAction.BLOCK -> Icons.Rounded.Block
     SwipeAction.OFF -> Icons.Rounded.Archive
