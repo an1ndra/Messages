@@ -89,4 +89,7 @@
     <string name="spam_allow_sender">送信者を許可</string>
     <string name="keywords_allowed_title">許可された送信者</string>
     <string name="access_open_message">メッセージを開く</string>
+
+    <string name="search_category_places">場所</string>
+    <string name="search_category_links">リンク</string>
 </resources>

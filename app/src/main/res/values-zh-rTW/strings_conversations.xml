@@ -88,4 +88,7 @@
     <string name="spam_allow_sender">允許寄件者</string>
     <string name="keywords_allowed_title">已允許的寄件者</string>
     <string name="access_open_message">開啟訊息</string>
+
+    <string name="search_category_places">地點</string>
+    <string name="search_category_links">連結</string>
 </resources>

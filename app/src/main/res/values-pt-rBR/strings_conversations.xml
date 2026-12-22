@@ -89,4 +89,7 @@
     <string name="spam_allow_sender">Permitir remetente</string>
     <string name="keywords_allowed_title">Remetentes permitidos</string>
     <string name="access_open_message">Abrir mensagem</string>
+
+    <string name="search_category_places">Locais</string>
+    <string name="search_category_links">Links</string>
 </resources>

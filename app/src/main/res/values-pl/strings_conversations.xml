@@ -91,4 +91,7 @@
     <string name="spam_allow_sender">Zezwól nadawcy</string>
     <string name="keywords_allowed_title">Dozwoleni nadawcy</string>
     <string name="access_open_message">Otwórz wiadomość</string>
+
+    <string name="search_category_places">Miejsca</string>
+    <string name="search_category_links">Linki</string>
 </resources>

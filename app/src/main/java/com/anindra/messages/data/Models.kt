@@ -66,6 +66,20 @@ data class Message(
     val sysId: Long = 0
 )
 
+/**
+ * One attachment row for the contact gallery (#669): a picture, video or voice
+ * note exchanged with a chat, newest first. Text and contact cards are not
+ * media and stay out of the grid.
+ */
+data class ConversationAttachment(
+    val messageId: Long,
+    val mediaType: String,
+    val mediaUri: String,
+    val timestamp: Long,
+    val isMe: Boolean,
+    val caption: String = ""
+)
+
 /** A bookmarked message, with the chat it came from (#394). */
 data class StarredMessage(
     val messageId: Long,

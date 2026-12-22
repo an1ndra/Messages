@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">Profil de notification</string>
     <string name="contact_one_person">1 autre personne</string>
     <string name="contact_add_people">Ajouter des personnes</string>
+
+    <string name="contact_media_sound">Son</string>
+    <string name="contact_media_images">Images</string>
+    <string name="contact_media_videos">Vidéos</string>
+
+    <string name="contact_media_empty_sound">Aucun message vocal pour l’instant</string>
+    <string name="contact_media_empty_images">Aucune photo pour l’instant</string>
+    <string name="contact_media_empty_videos">Aucune vidéo pour l’instant</string>
+
+    <string name="contact_media_title">Médias</string>
+
+    <string name="contact_gallery_tab_video">Vidéo</string>
+    <string name="contact_gallery_tab_photos">Photos</string>
+    <string name="contact_gallery_tab_audio">Audio</string>
 </resources>

@@ -93,4 +93,7 @@
     <string name="spam_allow_sender">السماح للمرسل</string>
     <string name="keywords_allowed_title">المرسلون المسموح بهم</string>
     <string name="access_open_message">فتح الرسالة</string>
+
+    <string name="search_category_places">الأماكن</string>
+    <string name="search_category_links">الروابط</string>
 </resources>
