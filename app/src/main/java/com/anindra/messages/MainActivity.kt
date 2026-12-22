@@ -1273,15 +1273,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun blockedNumbers() = repo.blockedNumbers()
 
-    /** Whether this chat has overcome its category channel with one of its own. */
+    /** Whether this chat has a channel of its own (any vibration-pattern id). */
     fun conversationCustomChannel(conversationId: Long): Boolean =
         com.anindra.messages.sms.NotificationHelper
-            .conversationChannelExists(getApplication(), conversationId)
+            .conversationHasChannel(getApplication(), conversationId)
+
+    /** Stored vibration pattern for this chat, or blank for the system default. */
+    fun conversationVibrationPattern(conversationId: Long): String =
+        repo.conversationVibrationPatternBlocking(conversationId)
+
+    /**
+     * Stores a vibration pattern for this chat's notification channel and, when
+     * the channel is enabled, rebuilds it under the matching channel id because
+     * Android does not allow a channel's vibration to change after creation.
+     */
+    fun setConversationVibrationPattern(conversationId: Long, pattern: String) {
+        scope.launch(Dispatchers.IO) {
+            val stored = com.anindra.messages.data.VibrationPattern.canonical(pattern) ?: ""
+            repo.setConversationVibrationPatternBlocking(conversationId, stored)
+            val helper = com.anindra.messages.sms.NotificationHelper
+            if (!helper.conversationHasChannel(getApplication(), conversationId)) return@launch
+            val target = repo.conversationChannelTargetBlocking(conversationId) ?: return@launch
+            helper.ensureConversationChannel(
+                getApplication(),
+                target,
+                repo.settings.receiveSoundEnabled
+            )
+        }
+    }
 
     /**
      * Turns this chat's own notification channel on or off. On creates it with
-     * the system default tone; off deletes it, so the chat falls back to its
-     * category channel instead of going quiet.
+     * the chat's stored vibration pattern (or the system default); off deletes
+     * it, so the chat falls back to its category channel instead of going
+     * quiet.
      */
     fun setConversationCustomChannel(conversationId: Long, enabled: Boolean) {
         scope.launch(Dispatchers.IO) {

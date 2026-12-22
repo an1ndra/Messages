@@ -19,6 +19,7 @@ import com.anindra.messages.MainActivity
 import com.anindra.messages.R
 import com.anindra.messages.data.ConversationChannelTarget
 import com.anindra.messages.data.SettingsStore
+import com.anindra.messages.data.VibrationPattern
 import com.anindra.messages.hideUrls
 import kotlinx.coroutines.launch
 
@@ -32,14 +33,29 @@ object NotificationHelper {
         category: NotificationCategory,
         soundOn: Boolean,
         conversationId: Long?,
-        customChannelOn: Boolean
+        customChannelOn: Boolean,
+        vibrationPattern: String = ""
     ): String =
-        NotificationChannels.forMessage(category, soundOn, conversationId, customChannelOn)
+        NotificationChannels.forMessage(
+            category, soundOn, conversationId, customChannelOn, vibrationPattern
+        )
 
     /** Whether this chat has opted-in channel of its own. */
-    fun conversationChannelExists(context: Context, conversationId: Long): Boolean =
+    fun conversationChannelExists(
+        context: Context,
+        conversationId: Long,
+        vibrationPattern: String = ""
+    ): Boolean =
         context.getSystemService(NotificationManager::class.java)
-            ?.getNotificationChannel(NotificationChannels.forConversation(conversationId)) != null
+            ?.getNotificationChannel(
+                NotificationChannels.forConversation(conversationId, vibrationPattern)
+            ) != null
+
+    /** Whether any live per-chat channel exists for this conversation. */
+    fun conversationHasChannel(context: Context, conversationId: Long): Boolean =
+        context.getSystemService(NotificationManager::class.java)
+            ?.notificationChannels
+            ?.any { NotificationChannels.conversationIdOf(it.id) == conversationId } == true
 
     /**
      * The channel a message from [from] posts to: the conversation's own channel
@@ -61,11 +77,13 @@ object NotificationHelper {
                 knownContact = app.repository.contactNameFor(from) != null,
                 replyable = com.anindra.messages.data.AddressIdentity.isReplyable(from)
             )
+        val pattern = target?.vibrationPattern.orEmpty()
         return channelIdFor(
             category,
             app.repository.settings.receiveSoundEnabled,
             convoId,
-            convoId != null && conversationChannelExists(context, convoId)
+            convoId != null && conversationChannelExists(context, convoId, pattern),
+            pattern
         )
     }
 
@@ -278,34 +296,83 @@ object NotificationHelper {
         target: ConversationChannelTarget,
         soundOn: Boolean
     ): String {
-        val id = NotificationChannels.forConversation(target.conversationId)
+        val id = NotificationChannels.forConversation(
+            target.conversationId, target.vibrationPattern
+        )
         val nm = context.getSystemService(NotificationManager::class.java) ?: return id
         val label = channelLabel(target)
         val description = context.getString(R.string.notification_channel_convo_desc)
         val existing = nm.getNotificationChannel(id)
+        // The previous channel for this chat may be the base id (before a
+        // pattern was picked) or a suffix for an older pattern. Its sound and
+        // importance belong to the user and are carried onto the replacement.
+        val previous = nm.notificationChannels
+            .filter {
+                it.id != id &&
+                    NotificationChannels.conversationIdOf(it.id) == target.conversationId &&
+                    !NotificationChannels.isLegacyConversationChannel(it.id)
+            }
+            .firstOrNull()
         // Already right: one binder read, no write, so the rename refresh stays
         // cheap however many chats have a channel.
-        if (existing != null && existing.name == label && existing.description == description) return id
+        if (existing != null && existing.name == label && existing.description == description) {
+            previous?.let { nm.deleteNotificationChannel(it.id) }
+            NotificationChannels.legacyConversationVariants(target.conversationId)
+                .forEach { nm.deleteNotificationChannel(it) }
+            return id
+        }
         if (existing == null) {
             // The per-tone ids this chat may still carry are the scheme that let
             // the app and Android disagree; they are never reused.
             NotificationChannels.legacyConversationVariants(target.conversationId)
                 .forEach { nm.deleteNotificationChannel(it) }
         }
-        nm.createNotificationChannel(
-            NotificationChannel(id, label, NotificationManager.IMPORTANCE_HIGH).apply {
-                this.description = description
-                // Seeded once. It is the user's afterwards, and the upsert must
-                // not overwrite it.
-                if (existing == null) {
+        val newChannel = NotificationChannel(
+            id,
+            label,
+            previous?.importance ?: NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            this.description = description
+            // Seeded once. It is the user's afterwards, and the upsert must
+            // not overwrite it.
+            if (existing == null) {
+                if (previous != null) {
+                    copyChannelTuning(previous)
+                    if (previous.sound != null) {
+                        setSound(
+                            previous.sound,
+                            previous.audioAttributes
+                                ?: android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT
+                        )
+                    } else {
+                        setSound(null, null)
+                    }
+                } else {
                     setSound(
                         channelSoundUri(context, soundOn),
                         android.app.Notification.AUDIO_ATTRIBUTES_DEFAULT
                     )
                 }
+                val vibration = VibrationPattern.decode(target.vibrationPattern)
+                if (vibration != null) {
+                    enableVibration(true)
+                    vibrationPattern = vibration
+                }
             }
-        )
+        }
+        nm.createNotificationChannel(newChannel)
+        if (existing == null) {
+            previous?.let { nm.deleteNotificationChannel(it.id) }
+        }
         return id
+    }
+
+    private fun NotificationChannel.copyChannelTuning(old: NotificationChannel) {
+        setShowBadge(old.canShowBadge())
+        lockscreenVisibility = old.lockscreenVisibility
+        enableLights(old.shouldShowLights())
+        if (old.shouldShowLights()) lightColor = old.lightColor
+        group = old.group
     }
 
     /** The row Android shows in system settings for a conversation. */
@@ -330,8 +397,13 @@ object NotificationHelper {
     /** Deletes a conversation's channel, current and legacy ids alike. */
     fun deleteConversationChannels(context: Context, conversationId: Long) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        NotificationChannels.conversationVariants(conversationId)
-            .forEach { nm.deleteNotificationChannel(it) }
+        val ids = NotificationChannels.conversationVariants(conversationId).toMutableSet()
+        nm.notificationChannels.forEach { channel ->
+            if (NotificationChannels.conversationIdOf(channel.id) == conversationId) {
+                ids += channel.id
+            }
+        }
+        ids.forEach { nm.deleteNotificationChannel(it) }
     }
 
     /** Drops the channels of conversations that no longer exist. */
@@ -826,7 +898,10 @@ object NotificationHelper {
             category,
             settings.receiveSoundEnabled,
             convoId,
-            convoId != null && conversationChannelExists(context, convoId)
+            convoId != null && conversationChannelExists(
+                context, convoId, target?.vibrationPattern.orEmpty()
+            ),
+            target?.vibrationPattern.orEmpty()
         )
         val failId = (convoId ?: to.hashCode().toLong()).toInt()
 

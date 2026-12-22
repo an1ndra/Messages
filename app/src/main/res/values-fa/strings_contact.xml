@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">پروفایل اعلان‌ها</string>
     <string name="contact_one_person">یک نفر دیگر</string>
     <string name="contact_add_people">افزودن افراد</string>
+
+    <string name="contact_vibration_pattern">الگوی لرزش</string>
+    <string name="contact_vibration_default">پیش‌فرض سیستم</string>
+    <string name="contact_vibration_short">کوتاه</string>
+    <string name="contact_vibration_double">دو ضربه</string>
+    <string name="contact_vibration_long">ضربه بلند</string>
+    <string name="contact_vibration_heartbeat">ضربان قلب</string>
+    <string name="contact_vibration_custom">سفارشی</string>
+    <string name="contact_vibration_hint">مدت‌ها بر حسب میلی‌ثانیه، مثلاً 0، 100، 100، 100</string>
+    <string name="contact_vibration_invalid">فهرست زوجی از مدت‌ها بین 0 تا 5000 میلی‌ثانیه وارد کنید</string>
 </resources>

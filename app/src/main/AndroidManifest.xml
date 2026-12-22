@@ -30,6 +30,9 @@
          calling/messaging apps; as the default SMS handler this app qualifies.
          Without it the platform discards the intent and a locked screen never
          wakes for an incoming message. -->
+    <!-- Posted notifications ask for a per-chat vibration pattern (#676).
+         Normal permission, granted at install. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- No WRITE_EXTERNAL_STORAGE: minSdk is 29, so the old maxSdkVersion=28
          declaration could never be granted, and backups/attachments go

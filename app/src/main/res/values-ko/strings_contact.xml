@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">알림 프로필</string>
     <string name="contact_one_person">다른 사람 1명</string>
     <string name="contact_add_people">사람 추가</string>
+
+    <string name="contact_vibration_pattern">진동 패턴</string>
+    <string name="contact_vibration_default">시스템 기본값</string>
+    <string name="contact_vibration_short">짧게</string>
+    <string name="contact_vibration_double">두 번 탭</string>
+    <string name="contact_vibration_long">길게</string>
+    <string name="contact_vibration_heartbeat">심장 박동</string>
+    <string name="contact_vibration_custom">사용자 지정</string>
+    <string name="contact_vibration_hint">밀리초 단위 길이, 예: 0, 100, 100, 100</string>
+    <string name="contact_vibration_invalid">0~5000ms 사이의 길이를 짝수 개 입력하세요</string>
 </resources>

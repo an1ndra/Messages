@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">सूचना प्रोफ़ाइल</string>
     <string name="contact_one_person">1 अन्य व्यक्ति</string>
     <string name="contact_add_people">लोगों को जोड़ें</string>
+
+    <string name="contact_vibration_pattern">कंपन पैटर्न</string>
+    <string name="contact_vibration_default">सिस्टम डिफ़ॉल्ट</string>
+    <string name="contact_vibration_short">छोटा</string>
+    <string name="contact_vibration_double">डबल टैप</string>
+    <string name="contact_vibration_long">लंबी स्पंद</string>
+    <string name="contact_vibration_heartbeat">धड़कन</string>
+    <string name="contact_vibration_custom">कस्टम</string>
+    <string name="contact_vibration_hint">अवधि मिलीसेकंड में, जैसे 0, 100, 100, 100</string>
+    <string name="contact_vibration_invalid">0 से 5000 मि.से. के बीच सम संख्या में अवधियाँ दें</string>
 </resources>

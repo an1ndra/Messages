@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,11 +45,14 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -96,6 +101,7 @@ import com.anindra.messages.AppViewModel
 import kotlinx.coroutines.withContext
 import com.anindra.messages.data.SavedContact
 import com.anindra.messages.data.ContactLookup
+import com.anindra.messages.data.VibrationPattern
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -181,6 +187,10 @@ onBack: () -> Unit,
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var showBlockDialog by remember { mutableStateOf(false) }
+    var showVibrationPicker by remember { mutableStateOf(false) }
+    var vibrationPattern by remember(conversationId) {
+        mutableStateOf(vm.conversationVibrationPattern(conversationId))
+    }
     val bubbleRevision by vm.settings.revision.collectAsStateWithLifecycle()
     var bubbleEnabled by remember(bubbleRevision) {
         mutableStateOf(vm.settings.bubblesFor(conversationId))
@@ -502,6 +512,20 @@ onBack: () -> Unit,
                         null
                     }
                 )
+                if (channelOn) {
+                    DetailCardRow(
+                        icon = Icons.Rounded.Vibration,
+                        title = stringResource(R.string.contact_vibration_pattern),
+                        trailing = {
+                            Text(
+                                stringResource(vibrationPatternLabelRes(vibrationPattern)),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = { showVibrationPicker = true }
+                    )
+                }
                 DetailCardRow(
                     icon = Icons.Rounded.ChatBubble,
                     title = stringResource(R.string.contact_bubble_conversation),
@@ -624,6 +648,18 @@ onBack: () -> Unit,
         }
     }
 
+    if (showVibrationPicker) {
+        VibrationPatternDialog(
+            current = vibrationPattern,
+            onPick = { picked ->
+                vibrationPattern = picked
+                vm.setConversationVibrationPattern(conversationId, picked)
+                showVibrationPicker = false
+            },
+            onDismiss = { showVibrationPicker = false }
+        )
+    }
+
     if (showBlockDialog) {
         AlertDialog(
             onDismissRequest = { showBlockDialog = false },
@@ -641,6 +677,125 @@ onBack: () -> Unit,
             }
         )
     }
+}
+
+internal fun vibrationPatternLabelRes(pattern: String): Int = when (pattern) {
+    VibrationPattern.DEFAULT -> R.string.contact_vibration_default
+    VibrationPattern.SHORT_KEY -> R.string.contact_vibration_short
+    VibrationPattern.DOUBLE_KEY -> R.string.contact_vibration_double
+    VibrationPattern.LONG_KEY -> R.string.contact_vibration_long
+    VibrationPattern.HEARTBEAT_KEY -> R.string.contact_vibration_heartbeat
+    else -> R.string.contact_vibration_custom
+}
+
+@Composable
+internal fun VibrationPatternDialog(
+    current: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val presets = listOf(
+        VibrationPattern.DEFAULT to R.string.contact_vibration_default,
+        VibrationPattern.SHORT_KEY to R.string.contact_vibration_short,
+        VibrationPattern.DOUBLE_KEY to R.string.contact_vibration_double,
+        VibrationPattern.LONG_KEY to R.string.contact_vibration_long,
+        VibrationPattern.HEARTBEAT_KEY to R.string.contact_vibration_heartbeat
+    )
+    val currentIsPreset = current in VibrationPattern.PRESET_KEYS
+    var customMode by remember(current) { mutableStateOf(!currentIsPreset) }
+    var selectedPreset by remember(current) {
+        mutableStateOf(if (currentIsPreset) current else VibrationPattern.DEFAULT)
+    }
+    var customText by remember(current) {
+        mutableStateOf(if (!currentIsPreset) current else "0, 100, 100, 100")
+    }
+    var customError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.contact_vibration_pattern)) },
+        text = {
+            val scroll = rememberScrollState()
+            Column(Modifier.verticalScroll(scroll)) {
+                presets.forEach { (value, labelRes) ->
+                    val selected = !customMode && selectedPreset == value
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected,
+                                onClick = {
+                                    selectedPreset = value
+                                    customMode = false
+                                }
+                            )
+                            .heightIn(min = A11y.MIN_TOUCH_DP.dp)
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(
+                            text = stringResource(labelRes),
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = customMode,
+                            onClick = { customMode = true }
+                        )
+                        .heightIn(min = A11y.MIN_TOUCH_DP.dp)
+                ) {
+                    RadioButton(selected = customMode, onClick = null)
+                    Text(
+                        text = stringResource(R.string.contact_vibration_custom),
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                if (customMode) {
+                    OutlinedTextField(
+                        value = customText,
+                        onValueChange = {
+                            customText = it
+                            customError = false
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, top = 4.dp),
+                        singleLine = true,
+                        isError = customError,
+                        placeholder = { Text(stringResource(R.string.contact_vibration_hint)) },
+                        supportingText = {
+                            Text(
+                                stringResource(
+                                    if (customError) R.string.contact_vibration_invalid
+                                    else R.string.contact_vibration_hint
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (customMode) {
+                        val canonical = VibrationPattern.canonical(customText)
+                        if (canonical == null) customError = true else onPick(canonical)
+                    } else {
+                        onPick(selectedPreset)
+                    }
+                }
+            ) { Text(stringResource(R.string.common_done)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        }
+    )
 }
 
 @Composable

@@ -130,5 +130,6 @@ data class ConversationChannelTarget(
     val name: String,
     val display: String,
     val groupTitle: String,
-    val recipients: Int
+    val recipients: Int,
+    val vibrationPattern: String = ""
 )

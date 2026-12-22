@@ -7,4 +7,14 @@
 
     <string name="contact_one_person">1 other person</string>
     <string name="contact_add_people">Add people</string>
+
+    <string name="contact_vibration_pattern">Vibration pattern</string>
+    <string name="contact_vibration_default">System default</string>
+    <string name="contact_vibration_short">Short</string>
+    <string name="contact_vibration_double">Double tap</string>
+    <string name="contact_vibration_long">Long pulse</string>
+    <string name="contact_vibration_heartbeat">Heartbeat</string>
+    <string name="contact_vibration_custom">Custom</string>
+    <string name="contact_vibration_hint">Durations in ms, e.g. 0, 100, 100, 100</string>
+    <string name="contact_vibration_invalid">Use an even list of durations between 0 and 5000 ms</string>
 </resources>

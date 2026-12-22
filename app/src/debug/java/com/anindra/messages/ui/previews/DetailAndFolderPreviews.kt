@@ -42,6 +42,7 @@ import com.anindra.messages.ui.legacy.SettingsSearchResults
 import com.anindra.messages.ui.TrashMessageRow
 import com.anindra.messages.ui.TrashReasonTag
 import com.anindra.messages.ui.TrashRow
+import com.anindra.messages.ui.VibrationPatternDialog
 
 @PreviewLightDark
 @Preview(name = "Contact details loading", showBackground = true, widthDp = 380)
@@ -279,6 +280,15 @@ private fun EmptyStatesPreview() {
             text = "Once you start a new conversation, you’ll see it listed here",
             illustration = painterResource(R.drawable.ic_empty_conversations)
         )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Vibration pattern dialog", showBackground = true, widthDp = 380)
+@Composable
+private fun VibrationPatternDialogPreview() {
+    Stage {
+        VibrationPatternDialog(current = "", onPick = {}, onDismiss = {})
     }
 }
 
