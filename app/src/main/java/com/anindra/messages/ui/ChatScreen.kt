@@ -115,6 +115,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -975,14 +976,13 @@ fun ChatScreen(
     // this a scheduled row above a message shifts every tail below it.
     val sentIndexAt = rememberSentIndexAt(chatRows)
     val lastSentRow = remember(chatRows, sentIndexAt) { sentIndexAt.indexOfLast { it >= 0 } }
-    // In-chat search (from the overflow menu): matches this conversation only.
-    var searchOpen by remember { mutableStateOf(false) }
-    var chatQuery by remember { mutableStateOf("") }
-    // The query driving the highlight: the in-chat search while it is open,
-    // otherwise the query handed over from the home list. `activeSearch` is
-    // trimmed so a query of only spaces behaves like no search at all.
-    val activeSearch = remember(searchQuery, searchOpen, chatQuery) {
-        (if (searchOpen) chatQuery else searchQuery)?.trim()?.takeIf { it.isNotEmpty() }
+    // GM-style in-chat search overlay, matching the 1:1 contact-details search.
+    var chatSearchOpen by remember { mutableStateOf(false) }
+    var jumpMessageId by remember(conversationId) { mutableStateOf<Long?>(null) }
+    // The query handed over from the home list still drives the chat highlight.
+    // `activeSearch` is trimmed so a query of only spaces behaves like no search.
+    val activeSearch = remember(searchQuery) {
+        searchQuery?.trim()?.takeIf { it.isNotEmpty() }
     }
     // The matches come from the whole thread, which the chat loads in full, so a
     // hit buried deep in its history is reachable from the home list too.
@@ -995,18 +995,11 @@ fun ChatScreen(
     // previous/next buttons. Stored as an id override rather than an index,
     // because an index shifts whenever the thread changes and the old
     // index-keyed effect snapped the view back to the hit (issue #284).
-    var focusedOverrideId by remember(activeSearch) { mutableStateOf<Long?>(null) }
-    val focusedSearchId = focusedOverrideId ?: searchMatches.lastOrNull()
-    val focusedMatchIndex = focusedSearchId?.let { searchMatches.indexOf(it) } ?: -1
+    val focusedSearchId = searchMatches.lastOrNull()
     // A search hit is always a row already: the whole thread is loaded, so the
     // scroll and flash effects below never wait for older history to arrive.
     val focusedRowLoaded = focusedSearchId != null &&
         chatRows.any { focusedSearchId in it.messageIds() }
-    fun navigateMatch(delta: Int) {
-        if (searchMatches.isEmpty()) return
-        val from = focusedMatchIndex.takeIf { it >= 0 } ?: -1
-        focusedOverrideId = searchMatches[MessageSearch.step(from, delta, searchMatches.size)]
-    }
     // Highest id already on screen when the chat was opened (or first loaded);
     // only newer arrivals play the entrance animation, so scrolling back and
     // forward never replays it.
@@ -1584,10 +1577,6 @@ fun ChatScreen(
     // one Compose calls, and the tray is a keyboard replacement, not a screen.
     BackHandler(enabled = attachOpen) { attachOpen = false }
     BackHandler(enabled = selectionActive) { clearSelection() }
-    BackHandler(enabled = searchOpen) {
-        searchOpen = false
-        chatQuery = ""
-    }
 
     // Bottom on load + new messages. Int.MAX_VALUE clamps to the last row, so the newest
     // message is brought into view even before layout has counted the freshly added row.
@@ -1606,6 +1595,15 @@ fun ChatScreen(
             listState.scrollToItem(target)
             hasScrolledToBottom = true
             scrolledToFocusedId = id
+        }
+    }
+    LaunchedEffect(jumpMessageId, messages.size) {
+        val id = jumpMessageId ?: return@LaunchedEffect
+        val target = chatRows.indexOfFirst { id in it.messageIds() }
+        if (target >= 0) {
+            listState.scrollToItem(target)
+            hasScrolledToBottom = true
+            jumpMessageId = null
         }
     }
     LaunchedEffect(newestId) {
@@ -1817,11 +1815,7 @@ fun ChatScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            val topBarMode = when {
-                selectionActive -> "select"
-                searchOpen -> "search"
-                else -> "normal"
-            }
+            val topBarMode = if (selectionActive) "select" else "normal"
             AnimatedContent(
                 targetState = topBarMode,
                 transitionSpec = {
@@ -1866,17 +1860,6 @@ fun ChatScreen(
                     },
                     onDelete = { deleteSelection() },
                     onLockUnlock = { lockUnlockSelection() }
-                )
-            }
-            "search" -> {
-                ChatSearchBar(
-                    query = chatQuery,
-                    onQueryChange = { chatQuery = it },
-                    matchIndex = focusedMatchIndex,
-                    matchCount = searchMatches.size,
-                    onPrevious = { navigateMatch(-1) },
-                    onNext = { navigateMatch(1) },
-                    onClose = { searchOpen = false; chatQuery = "" }
                 )
             }
             else -> {
@@ -1937,7 +1920,7 @@ fun ChatScreen(
                     }
                 },
                 onAddPeople = onAddPeople,
-                onSearch = { searchOpen = true; chatQuery = "" }
+                onSearch = { chatSearchOpen = true }
             )
             }
             }
@@ -2603,6 +2586,41 @@ fun ChatScreen(
             address = convo?.address ?: "",
             onDismiss = { detailsMessage = null }
         )
+    }
+
+    if (chatSearchOpen) {
+        val searchAttachments by remember(vm, conversationId) {
+            vm.conversationAttachments(conversationId)
+        }.collectAsStateWithLifecycle(emptyList())
+        val chatTitle = convo?.let {
+            if (it.groupTitle.isNotBlank()) BidiText.groupTitle(it.groupTitle)
+            else if (it.name != it.address) it.name
+            else BidiText.ltr(it.display)
+        }.orEmpty()
+        Dialog(
+            onDismissRequest = { chatSearchOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            ConversationSearchScreen(
+                attachments = searchAttachments,
+                messages = messages,
+                contactName = chatTitle,
+                hideLinks = hideLinks,
+                onOpenAttachment = { attachment ->
+                    chatSearchOpen = false
+                    val message = messages.firstOrNull { it.id == attachment.messageId }
+                    if (message != null) {
+                        if (attachment.mediaType == "video") playingVideo = message
+                        else previewImage = message
+                    }
+                },
+                onOpenMessage = { message ->
+                    chatSearchOpen = false
+                    jumpMessageId = message.id
+                },
+                onDismiss = { chatSearchOpen = false }
+            )
+        }
     }
 
     previewImage?.let { picture ->

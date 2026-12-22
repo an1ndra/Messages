@@ -1,8 +1,12 @@
 package com.anindra.messages.ui.previews
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.automirrored.rounded.Chat
@@ -23,6 +27,18 @@ import com.anindra.messages.diagnostics.DiagnosticsDialog
 import com.anindra.messages.ui.ArchiveInboundChoiceDialog
 import com.anindra.messages.ui.AutoDeleteDurationAction
 import com.anindra.messages.data.BlockedNumber
+import com.anindra.messages.data.ConversationAttachment
+import com.anindra.messages.data.Message
+import com.anindra.messages.ui.ConversationSearchScreen
+import com.anindra.messages.ui.SearchEmptyState
+import com.anindra.messages.ui.SearchMediaGrid
+import com.anindra.messages.ui.ContactMediaEmpty
+import com.anindra.messages.ui.ContactMediaGrid
+import com.anindra.messages.ui.ContactMediaTabs
+import com.anindra.messages.ui.ContactMediaTile
+import com.anindra.messages.ui.ContactVoiceRow
+import com.anindra.messages.ui.ContactGallery
+import com.anindra.messages.ui.ContactImagesCard
 import com.anindra.messages.ui.BlockedKeywordsDialog
 import com.anindra.messages.ui.BlockedNumbersDialog
 import com.anindra.messages.ui.CalendarPickerDialog
@@ -278,6 +294,99 @@ private fun EmptyStatesPreview() {
         EmptyFolder(
             text = "Once you start a new conversation, you’ll see it listed here",
             illustration = painterResource(R.drawable.ic_empty_conversations)
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Contact media gallery", showBackground = true, widthDp = 380, heightDp = 420)
+@Composable
+private fun ContactMediaGalleryPreview() {
+    Stage {
+        ContactMediaGrid(
+            attachments = listOf(
+                ConversationAttachment(1, "image", "content://preview/1", SAMPLE_TS, false),
+                ConversationAttachment(2, "image", "content://preview/2", SAMPLE_TS_OLD, true),
+                ConversationAttachment(3, "image", "content://preview/3", SAMPLE_TS_OLD, false),
+                ConversationAttachment(4, "video", "content://preview/4", SAMPLE_TS_OLD, false),
+                ConversationAttachment(5, "audio", "content://preview/5", SAMPLE_TS_OLD, false)
+            ),
+            onOpen = {}
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Contact images card", showBackground = true, widthDp = 380, heightDp = 220)
+@Composable
+private fun ContactImagesCardPreview() {
+    Stage {
+        ContactImagesCard(
+            media = listOf(
+                ConversationAttachment(1, "image", "content://preview/1", SAMPLE_TS, false),
+                ConversationAttachment(2, "video", "content://preview/2", SAMPLE_TS_OLD, true),
+                ConversationAttachment(3, "image", "content://preview/3", SAMPLE_TS_OLD, false)
+            ),
+            onOpen = {},
+            onOpenAll = {}
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Contact media parts", showBackground = true, widthDp = 380, heightDp = 320)
+@Composable
+private fun ContactMediaPartsPreview() {
+    Stage {
+        ContactMediaTabs(selected = ContactGallery.TAB_IMAGES, onSelect = {})
+        ContactMediaEmpty(tab = ContactGallery.TAB_VIDEOS)
+        Row {
+            ContactMediaTile(
+                attachment = ConversationAttachment(10, "image", "content://preview/10", SAMPLE_TS, false),
+                onOpen = {},
+                modifier = Modifier.weight(1f)
+            )
+            ContactMediaTile(
+                attachment = ConversationAttachment(11, "video", "content://preview/11", SAMPLE_TS_OLD, true),
+                onOpen = {},
+                modifier = Modifier.weight(1f)
+            )
+        }
+        ContactVoiceRow(
+            ConversationAttachment(12, "audio", "content://preview/12", SAMPLE_TS_OLD, false)
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "1:1 conversation search", showBackground = true, widthDp = 380, heightDp = 520)
+@Composable
+private fun ConversationSearchPreview() {
+    Stage {
+        Box(Modifier.fillMaxWidth().height(440.dp)) {
+            ConversationSearchScreen(
+                attachments = listOf(
+                    ConversationAttachment(1, "image", "content://preview/1", SAMPLE_TS, false),
+                    ConversationAttachment(2, "video", "content://preview/2", SAMPLE_TS_OLD, true),
+                    ConversationAttachment(3, "audio", "content://preview/3", SAMPLE_TS_OLD, false)
+                ),
+                messages = listOf(
+                    Message(1, 1, "Lunch at noon?", SAMPLE_TS, false, "received", starred = true),
+                    Message(2, 1, "See https://example.com", SAMPLE_TS_OLD, true, "sent")
+                ),
+                contactName = "Priya Raman",
+                hideLinks = false,
+                onOpenAttachment = {},
+                onOpenMessage = {},
+                onDismiss = {}
+            )
+        }
+        SearchEmptyState()
+        SearchMediaGrid(
+            items = listOf(
+                ConversationAttachment(4, "image", "content://preview/4", SAMPLE_TS, false)
+            ),
+            onOpen = {}
         )
     }
 }

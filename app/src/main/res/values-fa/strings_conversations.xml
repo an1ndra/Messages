@@ -89,4 +89,7 @@
     <string name="spam_allow_sender">اجازه دادن به فرستنده</string>
     <string name="keywords_allowed_title">فرستنده‌های مجاز</string>
     <string name="access_open_message">باز کردن پیام</string>
+
+    <string name="search_category_places">مکان‌ها</string>
+    <string name="search_category_links">پیوندها</string>
 </resources>

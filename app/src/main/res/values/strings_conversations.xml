@@ -89,4 +89,7 @@
     <string name="spam_allow_sender">Allow sender</string>
     <string name="keywords_allowed_title">Allowed senders</string>
     <string name="access_open_message">Open message</string>
+
+    <string name="search_category_places">Places</string>
+    <string name="search_category_links">Links</string>
 </resources>

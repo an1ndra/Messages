@@ -332,6 +332,32 @@ class Repository(private val context: Context) {
         out.reversed()
     }
 
+    /** Media attachments exchanged in a chat, newest first (#669). */
+    fun conversationAttachments(conversationId: Long): Flow<List<ConversationAttachment>> = observe {
+        val out = mutableListOf<ConversationAttachment>()
+        db.readableDatabase.rawQuery(
+            """SELECT id,media_type,media_uri,timestamp,is_me,body FROM messages
+               WHERE conversation_id=? AND deleted_at=0 AND locked=0 AND media_uri != ''
+                 AND media_type IN ('image','video','audio')
+               ORDER BY timestamp DESC, id DESC""",
+            arrayOf(conversationId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    ConversationAttachment(
+                        messageId = c.getLong(0),
+                        mediaType = c.getString(1),
+                        mediaUri = c.getString(2),
+                        timestamp = c.getLong(3),
+                        isMe = c.getInt(4) == 1,
+                        caption = c.getString(5).orEmpty()
+                    )
+                )
+            }
+        }
+        out
+    }
+
     /** Bookmarks or clears [ids] (#394). Returns the number of rows changed. */
     fun setStarred(ids: Collection<Long>, starred: Boolean): Int {
         if (ids.isEmpty()) return 0

@@ -91,4 +91,7 @@
     <string name="spam_allow_sender">Разрешить отправителя</string>
     <string name="keywords_allowed_title">Разрешённые отправители</string>
     <string name="access_open_message">Открыть сообщение</string>
+
+    <string name="search_category_places">Места</string>
+    <string name="search_category_links">Ссылки</string>
 </resources>

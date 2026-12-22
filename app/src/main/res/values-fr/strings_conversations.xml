@@ -87,4 +87,7 @@
     <string name="spam_allow_sender">Autoriser l\'expéditeur</string>
     <string name="keywords_allowed_title">Expéditeurs autorisés</string>
     <string name="access_open_message">Ouvrir le message</string>
+
+    <string name="search_category_places">Lieux</string>
+    <string name="search_category_links">Liens</string>
 </resources>
