@@ -963,6 +963,14 @@ fun ConversationsScreen(
                             sheetConvoId = -1L; archiveWithUndo(sheetConvo)
                         }
                     }
+                    val unread = sheetConvo.unreadCount > 0
+                    SheetActionRow(
+                        if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread,
+                        stringResource(
+                            if (unread) R.string.sheet_mark_read else R.string.sheet_mark_unread
+                        ),
+                        MaterialTheme.colorScheme.primary
+                    ) { sheetConvoId = -1L; markReadWithUndo(sheetConvo) }
                     SheetActionRow(
                         Icons.Rounded.SelectAll,
                         stringResource(R.string.sheet_multi_select),
@@ -1177,7 +1185,7 @@ private fun SwipeAction.icon(unread: Boolean): ImageVector = when (this) {
     SwipeAction.DELETE -> Icons.Rounded.Delete
     // Flips with the row so the icon always says what will happen.
     SwipeAction.MARK_READ_UNREAD ->
-        if (unread) Icons.Rounded.MarkEmailUnread else Icons.Rounded.MarkEmailRead
+        if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread
     SwipeAction.PIN -> Icons.Rounded.PushPin
     SwipeAction.BLOCK -> Icons.Rounded.Block
     SwipeAction.OFF -> Icons.Rounded.Archive

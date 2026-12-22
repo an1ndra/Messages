@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.MarkEmailRead
+import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SelectAll
@@ -332,6 +334,21 @@ fun ConversationsScreen(
                 duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) vm.unarchiveConversation(convo.id)
+        }
+    }
+
+    fun markReadWithUndo(convo: Conversation) {
+        val wasUnread = convo.unreadCount > 0
+        if (wasUnread) vm.markRead(convo.id) else vm.markUnread(convo.id)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = context.getString(
+                    if (wasUnread) R.string.convo_marked_read else R.string.convo_marked_unread
+                ),
+                actionLabel = context.getString(R.string.action_undo),
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.setRead(convo.id, !wasUnread)
         }
     }
 
@@ -670,6 +687,14 @@ fun ConversationsScreen(
                             sheetConvoId = -1L; archiveWithUndo(sheetConvo)
                         }
                     }
+                    val unread = sheetConvo.unreadCount > 0
+                    SheetActionRow(
+                        if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread,
+                        stringResource(
+                            if (unread) R.string.sheet_mark_read else R.string.sheet_mark_unread
+                        ),
+                        MaterialTheme.colorScheme.primary
+                    ) { sheetConvoId = -1L; markReadWithUndo(sheetConvo) }
                     SheetActionRow(
                         Icons.Rounded.SelectAll,
                         stringResource(R.string.sheet_multi_select),

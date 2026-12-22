@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">अंग्रहीत करें</string>
     <string name="sheet_unpin">अनपिन</string>
     <string name="sheet_pin">पिन</string>
+    <string name="sheet_mark_read">पढ़ा चिह्नित करें</string>
+    <string name="sheet_mark_unread">अपठा चिह्नित करें</string>
     <string name="sheet_archive">संग्रहित करें</string>
     <string name="sheet_delete">हटाएं</string>
     <string name="sheet_block">ब्लॉक करें</string>
