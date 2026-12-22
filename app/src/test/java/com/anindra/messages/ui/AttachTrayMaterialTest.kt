@@ -1,15 +1,14 @@
 package com.anindra.messages.ui
 
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The tray is built from Material 3 roles rather than picked colours: the page
- * colour behind it, surfaceContainerHighest cards, onSurfaceVariant labels and
- * one accent per tile from the scheme's two chromatic accents, primary and
- * tertiary — never the muted secondary.
+ * colour behind it, secondaryContainer tonal badges, primary icons and
+ * onSurface labels.
  */
 class AttachTrayMaterialTest {
 
@@ -30,27 +29,36 @@ class AttachTrayMaterialTest {
     }
 
     @Test
-    fun theTonalLadderIsTheMaterialOne() {
+    fun theTonalRolesAreTheMaterialOnes() {
         assertTrue(".background(colors.background)" in source)
-        assertTrue("color = colors.surfaceContainerHighest" in source)
-        assertTrue("color = colors.onSurfaceVariant" in source)
+        assertTrue("colors.secondaryContainer" in source)
         assertTrue("colors.primary" in source)
-        assertTrue("colors.tertiary" in source)
+        assertTrue("color = colors.onSurface" in source)
         assertFalse(
-            "secondary is the muted role: a tile tinted with it looks uncoloured",
-            "colors.secondary" in source
+            "the heavy gray tile fill is gone",
+            "surfaceContainerHighest" in source
+        )
+        assertFalse(
+            "labels are no longer muted gray",
+            "onSurfaceVariant" in source
+        )
+        assertFalse(
+            "the per-tile accent cycle is gone",
+            "colors.tertiary" in source
         )
     }
 
     @Test
-    fun theShapesAndIconsScaleWithTheirTile() {
-        assertTrue(
-            "RoundedCornerShape(width * AttachTrayMetrics.RADIUS_FRACTION)" in source
-        )
-        assertTrue(
-            ".size(minOf(width, height) * AttachTrayMetrics.ICON_FRACTION)" in source
-        )
-        assertTrue("const val ICON_FRACTION = 0.24f" in source)
-        assertTrue("const val RADIUS_FRACTION = 0.107f" in source)
+    fun theBadgeAndIconUseTheReferenceGeometry() {
+        assertTrue("const val BADGE_DP = 56f" in source)
+        assertTrue("const val BADGE_RADIUS_DP = 18f" in source)
+        assertTrue("const val ICON_DP = 26f" in source)
+        assertTrue("const val LABEL_GAP_DP = 8f" in source)
+        assertTrue("const val MAX_BADGE_SCALE = 1.2f" in source)
+        assertTrue("const val MAX_BADGE_SCALE_PCT = 20" in source)
+        assertTrue("RoundedCornerShape(badgeRadius)" in source)
+        assertTrue(".size(badge)" in source)
+        assertTrue(".size(iconSize)" in source)
+        assertTrue("MaterialTheme.typography.labelLarge" in source)
     }
 }
