@@ -50,6 +50,10 @@ class GmChatParityTest {
             modern.contains("EmptyFolder(")
         )
         assertTrue(
+            "the modern empty branch must show the conversation illustration",
+            modern.contains("R.drawable.ic_empty_conversations")
+        )
+        assertTrue(
             "the modern empty branch must name both places",
             modern.contains("R.string.conversations_empty") &&
                 modern.contains("R.string.conversations_archived_empty")
@@ -65,10 +69,24 @@ class GmChatParityTest {
             legacy.contains("EmptyFolder(")
         )
         assertTrue(
+            "the legacy empty branch must show the conversation illustration",
+            legacy.contains("R.drawable.ic_empty_conversations")
+        )
+        assertTrue(
             "the legacy empty branch must name both places",
             legacy.contains("R.string.conversations_empty") &&
                 legacy.contains("R.string.conversations_archived_empty")
         )
+    }
+
+    @Test
+    fun theEmptyConversationIllustrationIsALineDrawing() {
+        val drawable = File(app, "src/main/res/drawable/ic_empty_conversations.xml")
+        assertTrue("the empty conversation drawable is missing", drawable.isFile)
+        val text = drawable.readText()
+        assertTrue("it must be a vector drawable", text.contains("<vector"))
+        assertTrue("the line art needs stroked paths", text.contains("strokeColor"))
+        assertTrue("it should draw speech bubbles and a person", text.contains("strokeWidth"))
     }
 
     @Test

@@ -591,11 +591,12 @@ fun ConversationsScreen(
                                 .fillMaxWidth()
                         ) {
                             com.anindra.messages.ui.EmptyFolder(
-                                if (showArchived) Icons.Rounded.Archive
-                                else Icons.AutoMirrored.Outlined.Chat,
-                                stringResource(
+                                text = stringResource(
                                     if (showArchived) R.string.conversations_archived_empty
                                     else R.string.conversations_empty
+                                ),
+                                illustration = androidx.compose.ui.res.painterResource(
+                                    R.drawable.ic_empty_conversations
                                 )
                             )
                         }
