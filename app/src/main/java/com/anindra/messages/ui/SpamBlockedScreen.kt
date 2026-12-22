@@ -425,11 +425,7 @@ internal fun MessagesTab(
 }
 
 @Composable
-internal fun EmptyFolder(
-    icon: ImageVector? = null,
-    text: String,
-    illustration: androidx.compose.ui.graphics.painter.Painter? = null
-) {
+internal fun EmptyFolder(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Column(
         Modifier
             .fillMaxSize()
@@ -437,23 +433,13 @@ internal fun EmptyFolder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (illustration != null) {
-            Icon(
-                illustration,
-                contentDescription = null,
-                modifier = Modifier.size(144.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(20.dp))
-        } else if (icon != null) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(16.dp))
-        }
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text,
             style = MaterialTheme.typography.titleMedium,

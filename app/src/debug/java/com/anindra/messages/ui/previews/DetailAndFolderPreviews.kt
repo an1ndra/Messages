@@ -12,11 +12,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import com.anindra.messages.R
 import com.anindra.messages.crash.CrashReportDialog
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.diagnostics.DiagnosticsDialog
@@ -275,10 +273,6 @@ private fun EmptyStatesPreview() {
     Stage {
         EmptyFolder(Icons.Rounded.Flag, "Nothing is blocked")
         EmptyFolder(Icons.Rounded.DeleteForever, "Trash is empty")
-        EmptyFolder(
-            text = "Once you start a new conversation, you’ll see it listed here",
-            illustration = painterResource(R.drawable.ic_empty_conversations)
-        )
     }
 }
 
