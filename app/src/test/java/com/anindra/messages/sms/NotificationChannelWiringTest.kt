@@ -41,7 +41,7 @@ class NotificationChannelWiringTest {
         // check is what keeps a message alive after the user removes it.
         assertTrue(
             "posting does not check that the chat's channel exists",
-            s.contains("conversationChannelExists(context, convoId)")
+            s.contains("conversationChannelExists(context, convoId")
         )
     }
 
@@ -127,6 +127,40 @@ class NotificationChannelWiringTest {
             "sound is not selected on a v29 backup",
             repo.contains("\"conversation_id,notifications_enabled,sound\"")
         )
+        assertTrue(
+            "backup import never looks for vibration_pattern",
+            repo.contains("backupHasColumn(\n                        backup, \"conversation_notifications\", \"vibration_pattern\"")
+        )
+        assertTrue(
+            "v36 vibration patterns must be carried across a restore",
+            repo.contains("\"conversation_id,notifications_enabled,sound,vibration_pattern\"")
+        )
+    }
+
+    @Test
+    fun perConversationVibrationPatternIsPersistedAndApplied() {
+        val schema = src("data/Db.kt")
+        assertTrue(
+            "fresh schema lost vibration_pattern",
+            schema.contains("vibration_pattern TEXT NOT NULL DEFAULT ''")
+        )
+        assertTrue(
+            "no v36 migration for vibration_pattern",
+            schema.contains("ALTER TABLE conversation_notifications ADD COLUMN vibration_pattern")
+        )
+        val repo = src("data/Repository.kt")
+        assertTrue(repo.contains("fun conversationVibrationPatternBlocking("))
+        assertTrue(repo.contains("fun setConversationVibrationPatternBlocking("))
+        assertTrue(repo.contains("COALESCE(n.vibration_pattern, '')"))
+        val activity = read("java/com/anindra/messages/MainActivity.kt")
+        assertTrue(activity.contains("fun conversationVibrationPattern("))
+        assertTrue(activity.contains("fun setConversationVibrationPattern("))
+        val screen = read("java/com/anindra/messages/ui/ContactDetailsScreen.kt")
+        assertTrue(screen.contains("R.string.contact_vibration_pattern"))
+        assertTrue(screen.contains("VibrationPatternDialog("))
+        assertTrue(screen.contains("setConversationVibrationPattern"))
+        val manifest = read("AndroidManifest.xml")
+        assertTrue("VIBRATE permission is required for notification vibration", manifest.contains("android.permission.VIBRATE"))
     }
 
     @Test
@@ -138,7 +172,8 @@ class NotificationChannelWiringTest {
         assertTrue("the category is re-derived outside the shared decision", s.contains("internal fun categoryFor("))
         assertTrue(
             "the channel id is not the stable one",
-            s.contains("NotificationChannels.forConversation(target.conversationId)")
+            s.contains("NotificationChannels.forConversation(") &&
+                s.contains("target.vibrationPattern")
         )
         assertTrue(
             "old per-tone channels of a conversation are never deleted",
@@ -150,7 +185,11 @@ class NotificationChannelWiringTest {
             .substringBefore("\n    /** The row Android shows")
         assertTrue(
             "the channel's sound is re-applied on every refresh",
-            body.contains("if (existing == null) {\n                    setSound(")
+            Regex("""if \(existing == null\) \{[\s\S]{0,500}?setSound\(""").containsMatchIn(body)
+        )
+        assertTrue(
+            "the chat's vibration pattern is not seeded when its channel is created",
+            Regex("""if \(existing == null\) \{[\s\S]{0,900}?vibrationPattern = vibration""").containsMatchIn(body)
         )
     }
 
@@ -375,7 +414,16 @@ class NotificationChannelWiringTest {
             "notification_channel_convo_desc",
             "contact_notification_profile",
             "settings_notif_manage_channels",
-            "settings_notif_manage_channels_subtitle"
+            "settings_notif_manage_channels_subtitle",
+            "contact_vibration_pattern",
+            "contact_vibration_default",
+            "contact_vibration_short",
+            "contact_vibration_double",
+            "contact_vibration_long",
+            "contact_vibration_heartbeat",
+            "contact_vibration_custom",
+            "contact_vibration_hint",
+            "contact_vibration_invalid"
         )
         val baseText = File(main, "res/values").listFiles { f -> f.name.startsWith("strings") }
             .orEmpty().joinToString("\n") { it.readText() }

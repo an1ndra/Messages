@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">Profil de notification</string>
     <string name="contact_one_person">1 autre personne</string>
     <string name="contact_add_people">Ajouter des personnes</string>
+
+    <string name="contact_vibration_pattern">Motif de vibration</string>
+    <string name="contact_vibration_default">Par défaut du système</string>
+    <string name="contact_vibration_short">Court</string>
+    <string name="contact_vibration_double">Double appui</string>
+    <string name="contact_vibration_long">Impulsion longue</string>
+    <string name="contact_vibration_heartbeat">Battement</string>
+    <string name="contact_vibration_custom">Personnalisé</string>
+    <string name="contact_vibration_hint">Durées en ms, ex. 0, 100, 100, 100</string>
+    <string name="contact_vibration_invalid">Utilisez une liste paire de durées entre 0 et 5000 ms</string>
 </resources>

@@ -102,7 +102,8 @@ class Db(context: Context) :
             """CREATE TABLE conversation_notifications(
                 conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
                 notifications_enabled INTEGER NOT NULL DEFAULT 1,
-                sound TEXT NOT NULL DEFAULT '')"""
+                sound TEXT NOT NULL DEFAULT '',
+                vibration_pattern TEXT NOT NULL DEFAULT '')"""
         )
         db.execSQL(
             """CREATE TABLE participants(
@@ -362,6 +363,13 @@ class Db(context: Context) :
                     category TEXT NOT NULL)"""
             )
         }
+        if (oldVersion < 36) {
+            // Per-conversation notification vibration pattern (#676); empty
+            // means the system default.
+            db.execSQL(
+                "ALTER TABLE conversation_notifications ADD COLUMN vibration_pattern TEXT NOT NULL DEFAULT ''"
+            )
+        }
         if (oldVersion < 34 && !hasColumn(db, "conversations", "category")) {
             // Which tab of the inbox this thread belongs to. Blank means "not
             // classified yet": the inbox classifies it on the next read and
@@ -488,7 +496,8 @@ class Db(context: Context) :
             """CREATE TABLE IF NOT EXISTS conversation_notifications(
                 conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
                 notifications_enabled INTEGER NOT NULL DEFAULT 1,
-                sound TEXT NOT NULL DEFAULT '')"""
+                sound TEXT NOT NULL DEFAULT '',
+                vibration_pattern TEXT NOT NULL DEFAULT '')"""
         )
         // The ALTER/INDEX healing below only needs to run once per install; running
         // it on every DB open rebuilds the unique index over the whole messages

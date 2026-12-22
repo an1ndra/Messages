@@ -1,5 +1,7 @@
 package com.anindra.messages.sms
 
+import com.anindra.messages.data.VibrationPattern
+
 /**
  * Which notification channel an incoming message belongs to.
  *
@@ -91,10 +93,11 @@ object NotificationChannels {
         category: NotificationCategory,
         soundOn: Boolean,
         conversationId: Long?,
-        customChannelOn: Boolean
+        customChannelOn: Boolean,
+        vibrationPattern: String = ""
     ): String =
         if (conversationId != null && customChannelOn) {
-            forConversation(conversationId)
+            forConversation(conversationId, vibrationPattern)
         } else {
             forCategory(category, soundOn)
         }
@@ -102,13 +105,17 @@ object NotificationChannels {
     fun conversationPrefix(conversationId: Long): String = "${PREFIX}_convo_$conversationId"
 
     /**
-     * A conversation's channel id, stable for the chat's lifetime. The sound is
-     * deliberately NOT part of it: the system owns the tone once the channel
-     * exists, so changing it in Android's settings keeps the same channel and
-     * keeps the rest of the user's tuning. An id that moved with the tone would
-     * throw all of that away on every change.
+     * A conversation's channel id. The base id is stable for the chat's
+     * lifetime when it keeps Android's default vibration; a custom vibration
+     * pattern (#676) adds a suffix because the platform keeps a channel's
+     * vibration after creation, so changing the pattern needs a fresh id.
+     * The tone stays outside the id: it belongs to the system once created.
      */
-    fun forConversation(conversationId: Long): String = conversationPrefix(conversationId)
+    fun forConversation(conversationId: Long, vibrationPattern: String = ""): String {
+        val base = conversationPrefix(conversationId)
+        val suffix = VibrationPattern.channelSuffix(vibrationPattern)
+        return if (suffix.isEmpty()) base else "${base}_$suffix"
+    }
 
     /**
      * Ids the per-chat channels used to carry (one per tone). Deleted on sight:
@@ -125,10 +132,13 @@ object NotificationChannels {
     /**
      * Whether an id is one of the old per-tone channels. Those were created for
      * every recent chat rather than at the user's request, so the launch pass
-     * deletes them instead of re-creating them under the stable id.
+     * deletes them instead of re-creating them under the stable id. Pattern
+     * suffixes (`vpshort`, `vpc…`) are current channels, not legacy ones.
      */
-    fun isLegacyConversationChannel(channelId: String): Boolean =
-        Regex("^${PREFIX}_convo_\\d+_[a-z0-9]+$").matches(channelId)
+    fun isLegacyConversationChannel(channelId: String): Boolean {
+        val suffix = channelId.substringAfterLast('_', "")
+        return conversationIdOf(channelId) != null && suffix in SOUND_SUFFIXES
+    }
 
     /**
      * The conversation a channel id belongs to, or null for a category or

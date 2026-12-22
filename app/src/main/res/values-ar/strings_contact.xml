@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">ملف تعريف الإشعارات</string>
     <string name="contact_one_person">شخص آخر واحد</string>
     <string name="contact_add_people">إضافة أشخاص</string>
+
+    <string name="contact_vibration_pattern">نمط الاهتزاز</string>
+    <string name="contact_vibration_default">افتراضي النظام</string>
+    <string name="contact_vibration_short">قصير</string>
+    <string name="contact_vibration_double">نقرة مزدوجة</string>
+    <string name="contact_vibration_long">نبضة طويلة</string>
+    <string name="contact_vibration_heartbeat">نبض القلب</string>
+    <string name="contact_vibration_custom">مخصص</string>
+    <string name="contact_vibration_hint">المدد بالمللي ثانية، مثل 0، 100، 100، 100</string>
+    <string name="contact_vibration_invalid">استخدم قائمة مدد زوجية بين 0 و5000 مللي ثانية</string>
 </resources>

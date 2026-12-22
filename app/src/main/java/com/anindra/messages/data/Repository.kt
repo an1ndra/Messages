@@ -64,7 +64,7 @@ private const val IMPORT_PROGRESS_EVERY = 250
 /** Tag for the MMS provider-import trace; see com.anindra.messages.sms.MmsTrace. */
 private const val TRACE = "MmsImport"
 
-internal const val DB_VERSION = 35
+internal const val DB_VERSION = 36
 
 class Repository(private val context: Context) {
 
@@ -2378,9 +2378,9 @@ class Repository(private val context: Context) {
     // (off / silent / sound). The app keeps no mute of its own — a second switch
     // could only ever disagree with the channel (#339).
     //
-    // The `conversation_notifications` columns stay for restores: older backups
-    // carry `notifications_enabled` and `sound`, and dropping them would cost a
-    // migration for values nothing reads any more.
+    // The `conversation_notifications` `sound` column stays for restores:
+    // older backups carry it, and dropping it would cost a migration for a
+    // value nothing reads any more. `vibration_pattern` is live (#676).
 
     /**
      * One conversation's notification-channel inputs, or null when the row is
@@ -2393,6 +2393,38 @@ class Repository(private val context: Context) {
             arrayOf(conversationId.toString())
         ).use { c -> if (c.moveToFirst()) out = readChannelTarget(c) }
         return out
+    }
+
+    /** The stored vibration pattern for a chat, or blank for the system default. */
+    fun conversationVibrationPatternBlocking(conversationId: Long): String {
+        var out = ""
+        db.readableDatabase.rawQuery(
+            "SELECT vibration_pattern FROM conversation_notifications WHERE conversation_id=?",
+            arrayOf(conversationId.toString())
+        ).use { c -> if (c.moveToFirst()) out = c.getString(0).orEmpty() }
+        return out
+    }
+
+    /** Writes the chat's vibration pattern; the caller has already validated it. */
+    fun setConversationVibrationPatternBlocking(conversationId: Long, pattern: String) {
+        val dbw = db.writableDatabase
+        val values = ContentValues().apply { put("vibration_pattern", pattern) }
+        val updated = dbw.update(
+            "conversation_notifications",
+            values,
+            "conversation_id=?",
+            arrayOf(conversationId.toString())
+        )
+        if (updated == 0) {
+            dbw.insertOrThrow(
+                "conversation_notifications",
+                null,
+                ContentValues().apply {
+                    put("conversation_id", conversationId)
+                    put("vibration_pattern", pattern)
+                }
+            )
+        }
     }
 
     /** Conversations that still exist, so channels of deleted ones can be pruned. */
@@ -2411,7 +2443,8 @@ class Repository(private val context: Context) {
             name = c.getString(2),
             display = c.getString(3),
             groupTitle = c.getString(4).orEmpty(),
-            recipients = c.getInt(5)
+            recipients = c.getInt(5),
+            vibrationPattern = c.getString(6).orEmpty()
         )
 
     fun blockedNumbers(): Flow<List<BlockedNumber>> = observe {
@@ -3855,27 +3888,54 @@ class Repository(private val context: Context) {
                 // notification settings are then left at their default, which is
                 // what a fresh conversation gets anyway.
                 if (backupHasTable(backup, "conversation_notifications")) {
-                    // A per-conversation sound only exists from schema v29; an
-                    // older backup has the table without the column, so the
-                    // select has to adapt rather than assume it.
+                    // sound arrived in schema v29 and vibration_pattern in
+                    // v36; older backups have the table without them, so the
+                    // select adapts rather than assuming either column.
                     val hasSound = backupHasColumn(backup, "conversation_notifications", "sound")
-                    val columns = if (hasSound) "conversation_id,notifications_enabled,sound"
-                    else "conversation_id,notifications_enabled"
+                    val hasVibration = backupHasColumn(
+                        backup, "conversation_notifications", "vibration_pattern"
+                    )
+                    val columns = when {
+                        hasSound && hasVibration ->
+                            "conversation_id,notifications_enabled,sound,vibration_pattern"
+                        hasVibration ->
+                            "conversation_id,notifications_enabled,vibration_pattern"
+                        hasSound -> "conversation_id,notifications_enabled,sound"
+                        else -> "conversation_id,notifications_enabled"
+                    }
                     backup.rawQuery(
                         "SELECT $columns FROM conversation_notifications", null
                     ).use { c ->
                         while (c.moveToNext()) {
                             val tId = convoMap[c.getLong(0)] ?: continue
-                            if (hasSound) {
-                                target.execSQL(
-                                    "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled,sound) VALUES(?,?,?)",
-                                    arrayOf<Any?>(tId, c.getInt(1), c.getString(2) ?: "")
-                                )
-                            } else {
-                                target.execSQL(
-                                    "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled) VALUES(?,?)",
-                                    arrayOf<Any?>(tId, c.getInt(1))
-                                )
+                            val enabled = c.getInt(1)
+                            when {
+                                hasSound && hasVibration -> {
+                                    target.execSQL(
+                                        "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled,sound,vibration_pattern) VALUES(?,?,?,?)",
+                                        arrayOf<Any?>(
+                                            tId, enabled, c.getString(2) ?: "", c.getString(3) ?: ""
+                                        )
+                                    )
+                                }
+                                hasVibration -> {
+                                    target.execSQL(
+                                        "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled,vibration_pattern) VALUES(?,?,?)",
+                                        arrayOf<Any?>(tId, enabled, c.getString(2) ?: "")
+                                    )
+                                }
+                                hasSound -> {
+                                    target.execSQL(
+                                        "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled,sound) VALUES(?,?,?)",
+                                        arrayOf<Any?>(tId, enabled, c.getString(2) ?: "")
+                                    )
+                                }
+                                else -> {
+                                    target.execSQL(
+                                        "INSERT OR IGNORE INTO conversation_notifications(conversation_id,notifications_enabled) VALUES(?,?)",
+                                        arrayOf<Any?>(tId, enabled)
+                                    )
+                                }
                             }
                         }
                     }
@@ -5646,6 +5706,8 @@ class Repository(private val context: Context) {
 private const val CHANNEL_TARGET_SELECT =
     """SELECT c.id, c.address, c.name,
        COALESCE(p.display_destination, c.address), c.group_title,
-       (SELECT count(*) FROM conversation_recipients r WHERE r.conversation_id=c.id)
+       (SELECT count(*) FROM conversation_recipients r WHERE r.conversation_id=c.id),
+       COALESCE(n.vibration_pattern, '')
        FROM conversations c
-       LEFT JOIN participants p ON p.normalized_destination = c.address"""
+       LEFT JOIN participants p ON p.normalized_destination = c.address
+       LEFT JOIN conversation_notifications n ON n.conversation_id = c.id"""

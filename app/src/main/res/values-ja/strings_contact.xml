@@ -6,4 +6,14 @@
     <string name="contact_notification_profile">通知プロファイル</string>
     <string name="contact_one_person">他の1人</string>
     <string name="contact_add_people">人を追加</string>
+
+    <string name="contact_vibration_pattern">振動パターン</string>
+    <string name="contact_vibration_default">システムのデフォルト</string>
+    <string name="contact_vibration_short">短い</string>
+    <string name="contact_vibration_double">ダブルタップ</string>
+    <string name="contact_vibration_long">長いパルス</string>
+    <string name="contact_vibration_heartbeat">心拍</string>
+    <string name="contact_vibration_custom">カスタム</string>
+    <string name="contact_vibration_hint">長さ（ミリ秒）例: 0, 100, 100, 100</string>
+    <string name="contact_vibration_invalid">0〜5000ミリ秒の長さを偶数個並べてください</string>
 </resources>
