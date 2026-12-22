@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -50,6 +51,10 @@ class GmChatParityTest {
             modern.contains("EmptyFolder(")
         )
         assertTrue(
+            "the modern empty branch must show the conversation illustration",
+            modern.contains("R.drawable.ic_empty_conversations")
+        )
+        assertTrue(
             "the modern empty branch must name both places",
             modern.contains("R.string.conversations_empty") &&
                 modern.contains("R.string.conversations_archived_empty")
@@ -65,10 +70,26 @@ class GmChatParityTest {
             legacy.contains("EmptyFolder(")
         )
         assertTrue(
+            "the legacy empty branch must show the conversation illustration",
+            legacy.contains("R.drawable.ic_empty_conversations")
+        )
+        assertTrue(
             "the legacy empty branch must name both places",
             legacy.contains("R.string.conversations_empty") &&
                 legacy.contains("R.string.conversations_archived_empty")
         )
+    }
+
+    @Test
+    fun theEmptyConversationIllustrationIsASingleColourLineDrawing() {
+        val drawable = File(app, "src/main/res/drawable/ic_empty_conversations.xml")
+        assertTrue("the empty conversation drawable is missing", drawable.isFile)
+        val text = drawable.readText()
+        assertTrue("it must be a vector drawable", text.contains("<vector"))
+        assertTrue("the line art needs stroked paths", text.contains("strokeColor=\"#FF000000\""))
+        assertTrue("the person needs a stroked path", text.contains("strokeWidth=\"2.4\""))
+        assertTrue("the eye uses the same single tint colour", text.contains("fillColor=\"#FF000000\""))
+        assertFalse("no second colour belongs in the line art", text.contains("strokeColor=\"#FF0B57D0\""))
     }
 
     @Test
