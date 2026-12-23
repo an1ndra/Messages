@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,8 +30,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,11 +80,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.anindra.messages.R
 import com.anindra.messages.data.ConversationAttachment
+import com.anindra.messages.data.SettingsStore
 import com.anindra.messages.voice.VoiceNotePolicy
 import com.anindra.messages.voice.VoicePlayback
 import com.anindra.messages.voice.VoiceWaveform
@@ -90,6 +96,10 @@ import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.motionTween
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 
 /**
  * Layout of a chat's attachment gallery (#669): a quiet tonal tab selector and
@@ -137,6 +147,61 @@ internal object ContactGallery {
     }
 }
 
+/** One local-day section in the media browser (newest first). */
+internal data class MediaDayGroup(
+    val day: LocalDate,
+    val items: List<ConversationAttachment>
+)
+
+/** Pure date/time helpers for the date-grouped media browser. */
+internal object MediaDateGroups {
+    fun group(
+        attachments: List<ConversationAttachment>,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): List<MediaDayGroup> = attachments
+        .sortedWith(
+            compareByDescending<ConversationAttachment> { it.timestamp }
+                .thenByDescending { it.messageId }
+        )
+        .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
+        .map { (day, items) -> MediaDayGroup(day, items) }
+
+    fun label(
+        day: LocalDate,
+        today: LocalDate,
+        yesterday: LocalDate,
+        todayText: String,
+        yesterdayText: String,
+        olderText: (LocalDate) -> String
+    ): String = when (day) {
+        today -> todayText
+        yesterday -> yesterdayText
+        else -> olderText(day)
+    }
+
+    fun dayStart(day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long =
+        day.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** Older years keep the year in the header so 2024 is unambiguous. */
+    fun sectionStyle(day: LocalDate, today: LocalDate): DateStyle =
+        if (day.year == today.year) DateStyle.DayLong else DateStyle.DayWithYear
+
+    fun timeLabel(
+        ts: Long,
+        is24Hour: Boolean,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault()
+    ): String = timeOnlyFormatter(is24Hour, locale)
+        .format(Instant.ofEpochMilli(ts).atZone(zone))
+
+    fun dateLabel(
+        ts: Long,
+        calendar: com.anindra.messages.data.CalendarSystem,
+        locale: Locale = Locale.getDefault(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): String = formatDate(ts, DateStyle.Day, calendar, locale, zone)
+}
+
 private data class MediaTab(
     val index: Int,
     val labelRes: Int,
@@ -152,9 +217,10 @@ private fun mediaTabs(): List<MediaTab> = listOf(
 
 /**
  * The Media card body: Video / Photos / Audio selector, then the selected
- * tab's content. Images and videos open their viewers through [onOpen]; a voice
- * note plays in place through the shared VoicePlayback.
+ * tab's content grouped by local date. Images and videos open their viewers
+ * through [onOpen]; a voice note plays in place through the shared VoicePlayback.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ContactMediaGrid(
     attachments: List<ConversationAttachment>,
@@ -164,6 +230,15 @@ internal fun ContactMediaGrid(
     onTabSelected: (Int) -> Unit = {}
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val context = LocalContext.current
+    val locale = Locale.getDefault()
+    val zone = remember { ZoneId.systemDefault() }
+    val is24Hour = is24HourFormat(context)
+    val calendar = SettingsStore.calendarSystemOf(context, locale)
+    val today = LocalDate.now(zone)
+    val yesterday = today.minusDays(1)
+    val todayText = stringResource(R.string.time_today)
+    val yesterdayText = stringResource(R.string.time_yesterday)
     var selectedTab by remember(attachments, initialTab) {
         mutableIntStateOf(initialTab ?: ContactGallery.defaultTab(attachments))
     }
@@ -175,64 +250,109 @@ internal fun ContactMediaGrid(
                 onTabSelected(it)
             }
         )
-        Spacer(Modifier.height(12.dp))
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = {
-                val direction = if (
-                    ContactGallery.tabOrder.indexOf(targetState) >
-                    ContactGallery.tabOrder.indexOf(initialState)
-                ) 1 else -1
-                val enter = slideInHorizontally(
-                    animationSpec = motionTween(reduceMotion, Motion.DURATION_MEDIUM1)
-                ) { width -> width / 4 * direction } +
-                    fadeIn(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4))
-                val exit = slideOutHorizontally(
-                    animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)
-                ) { width -> -width / 6 * direction } +
-                    fadeOut(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4))
-                enter togetherWith exit
-            },
-            label = "contactMediaTab"
-        ) { tab ->
-            val visible = remember(attachments, tab) {
-                ContactGallery.forTab(attachments, tab)
-            }
-            Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val direction = if (
+                        ContactGallery.tabOrder.indexOf(targetState) >
+                        ContactGallery.tabOrder.indexOf(initialState)
+                    ) 1 else -1
+                    val enter = slideInHorizontally(
+                        animationSpec = motionTween(reduceMotion, Motion.DURATION_MEDIUM1)
+                    ) { width -> width / 4 * direction } +
+                        fadeIn(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4))
+                    val exit = slideOutHorizontally(
+                        animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)
+                    ) { width -> -width / 6 * direction } +
+                        fadeOut(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4))
+                    enter togetherWith exit
+                },
+                label = "contactMediaTab"
+            ) { tab ->
+                val visible = remember(attachments, tab) {
+                    ContactGallery.forTab(attachments, tab)
+                }
                 if (visible.isEmpty()) {
                     ContactMediaEmpty(tab)
-                    Spacer(Modifier.height(16.dp))
-                } else if (tab == ContactGallery.TAB_SOUND) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        visible.forEach { attachment -> ContactVoiceRow(attachment) }
-                    }
-                    Spacer(Modifier.height(16.dp))
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    val groups = remember(visible, zone) {
+                        MediaDateGroups.group(visible, zone)
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
-                        visible.chunked(ContactGallery.COLUMNS).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                rowItems.forEach { attachment ->
-                                    ContactMediaTile(
-                                        attachment = attachment,
-                                        onOpen = onOpen,
-                                        modifier = Modifier.weight(1f)
+                        groups.forEach { group ->
+                            stickyHeader(key = "date-$tab-${group.day}") {
+                                val label = MediaDateGroups.label(
+                                    group.day, today, yesterday, todayText, yesterdayText
+                                ) { day ->
+                                    formatDate(
+                                        MediaDateGroups.dayStart(day, zone),
+                                        MediaDateGroups.sectionStyle(day, today),
+                                        calendar,
+                                        locale,
+                                        zone
                                     )
                                 }
-                                repeat(ContactGallery.COLUMNS - rowItems.size) {
-                                    Spacer(Modifier.weight(1f))
+                                MediaDateHeader(label)
+                            }
+                            if (tab == ContactGallery.TAB_SOUND) {
+                                itemsIndexed(
+                                    items = group.items,
+                                    key = { _, attachment -> "audio-$tab-${attachment.messageId}" }
+                                ) { index, attachment ->
+                                    Column(Modifier.padding(horizontal = 16.dp)) {
+                                        ContactVoiceRow(attachment)
+                                        if (index < group.items.lastIndex) {
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                    }
+                                }
+                            } else {
+                                val rows = group.items.chunked(ContactGallery.COLUMNS)
+                                itemsIndexed(
+                                    items = rows,
+                                    key = { index, _ -> "row-$tab-${group.day}-$index" }
+                                ) { index, rowItems ->
+                                    Column {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            rowItems.forEach { attachment ->
+                                                val badge = if (attachment.mediaType == "video") {
+                                                    MediaDateGroups.dateLabel(
+                                                        attachment.timestamp, calendar, locale, zone
+                                                    )
+                                                } else {
+                                                    MediaDateGroups.timeLabel(
+                                                        attachment.timestamp, is24Hour, zone, locale
+                                                    )
+                                                }
+                                                ContactMediaTile(
+                                                    attachment = attachment,
+                                                    onOpen = onOpen,
+                                                    badgeText = badge,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                            repeat(ContactGallery.COLUMNS - rowItems.size) {
+                                                Spacer(Modifier.weight(1f))
+                                            }
+                                        }
+                                        if (index < rows.lastIndex) {
+                                            Spacer(Modifier.height(10.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -240,6 +360,25 @@ internal fun ContactMediaGrid(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun MediaDateHeader(label: String) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(cs.background)
+            .padding(top = 16.dp, bottom = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = cs.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
@@ -443,10 +582,29 @@ internal fun ContactMediaEmpty(tab: Int) {
 }
 
 @Composable
+internal fun MediaBadge(text: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(cs.surfaceContainerHighest.copy(alpha = 0.8f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 internal fun ContactMediaTile(
     attachment: ConversationAttachment,
     onOpen: (ConversationAttachment) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badgeText: String? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -456,7 +614,7 @@ internal fun ContactMediaTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed) 0.95f else 1f,
         animationSpec = motionSpring(
             reduceMotion,
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -490,6 +648,16 @@ internal fun ContactMediaTile(
                     VideoThumbnail.frame(context, attachment.mediaUri)
                 }
             }
+            var durationMs by remember(attachment.mediaUri) {
+                mutableLongStateOf(VideoThumbnail.cachedDurationMs(attachment.mediaUri))
+            }
+            LaunchedEffect(attachment.mediaUri, badgeText != null) {
+                if (badgeText != null && durationMs <= 0L) {
+                    durationMs = withContext(Dispatchers.IO) {
+                        VideoThumbnail.durationMs(context, attachment.mediaUri)
+                    }
+                }
+            }
             still?.let { bitmap ->
                 Image(
                     bitmap = bitmap,
@@ -500,7 +668,7 @@ internal fun ContactMediaTile(
             }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(cs.scrim.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center
@@ -509,8 +677,24 @@ internal fun ContactMediaTile(
                     Icons.Rounded.PlayArrow,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(28.dp)
                 )
+            }
+            if (badgeText != null) {
+                MediaBadge(
+                    badgeText,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                )
+                if (durationMs > 0L) {
+                    MediaBadge(
+                        VoiceNotePolicy.label(durationMs),
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                    )
+                }
             }
         } else {
             AsyncImage(
@@ -519,6 +703,14 @@ internal fun ContactMediaTile(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+            if (badgeText != null) {
+                MediaBadge(
+                    badgeText,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                )
+            }
         }
     }
 }

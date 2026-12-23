@@ -24,6 +24,7 @@ class DatePatternsTest {
     /** Real CLDR patterns for the skeletons this app uses. */
     private val cldr = mapOf(
         "MMMd" to mapOf("en" to "MMM d", "fr" to "d MMM", "de" to "d. MMM", "ja" to "M月d日"),
+        "MMMMd" to mapOf("en" to "MMMM d", "fr" to "d MMMM", "de" to "d. MMMM", "ja" to "M月d日"),
         "MMMEd" to mapOf("en" to "EEE, MMM d", "fr" to "EEE d MMM", "ja" to "M月d日(E)"),
         "MMMMEEEEd" to mapOf("en" to "EEEE, MMMM d", "fr" to "EEEE d MMMM"),
         "yMMMMEEEEd" to mapOf("en" to "EEEE, MMMM d, y", "fr" to "EEEE d MMMM y"),
