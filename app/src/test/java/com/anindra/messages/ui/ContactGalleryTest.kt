@@ -6,6 +6,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.Locale
 
 /**
  * #669: per-contact attachment gallery. The query carries only images, videos
@@ -183,4 +187,108 @@ class ContactGalleryTest {
                 }
             }
     }
+
+    @Test
+    fun mediaIsGroupedByLocalDayNewestFirstWithPlainDateLabels() {
+        val zone = ZoneId.of("UTC")
+        val today = LocalDate.of(2024, 12, 18)
+        val yesterday = today.minusDays(1)
+        val older = today.minusDays(3)
+        fun ts(day: LocalDate, hour: Int) =
+            day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        fun item(id: Long, day: LocalDate, hour: Int) =
+            ConversationAttachment(id, "image", "content://$id", ts(day, hour), false)
+
+        val groups = MediaDateGroups.group(
+            listOf(
+                item(4L, older, 9),
+                item(1L, today, 8),
+                item(2L, today, 12),
+                item(3L, yesterday, 18)
+            ),
+            zone
+        )
+        assertEquals(listOf(today, yesterday, older), groups.map { it.day })
+        assertEquals(listOf(2L, 1L), groups[0].items.map { it.messageId })
+        assertEquals(listOf(3L), groups[1].items.map { it.messageId })
+        assertEquals(listOf(4L), groups[2].items.map { it.messageId })
+
+        val label: (LocalDate, LocalDate) -> String = { day, todayDay ->
+            MediaDateGroups.label(
+                day,
+                todayDay,
+                todayDay.minusDays(1),
+                "Today",
+                "Yesterday"
+            ) { "December ${it.dayOfMonth}" }
+        }
+        assertEquals("Today", label(today, today))
+        assertEquals("Yesterday", label(yesterday, today))
+        assertEquals("December 15", label(older, today))
+    }
+
+    @Test
+    fun mediaTimesFollowTheTwelveOrTwentyFourHourSetting() {
+        val zone = ZoneOffset.UTC
+        val ts = LocalDate.of(2024, 12, 18)
+            .atTime(9, 42)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        assertEquals("9:42 AM", MediaDateGroups.timeLabel(ts, false, zone, Locale.US))
+        assertEquals("09:42", MediaDateGroups.timeLabel(ts, true, zone, Locale.US))
+    }
+
+    @Test
+    fun theMediaBrowserUsesDateSectionsStickyHeadersAndBadges() {
+        val grid = read("java/com/anindra/messages/ui/ContactGallery.kt")
+        assertTrue(grid.contains("MediaDayGroup("))
+        assertTrue(grid.contains("MediaDateGroups.group("))
+        assertTrue(grid.contains("LazyColumn("))
+        assertTrue(grid.contains("stickyHeader("))
+        assertTrue(grid.contains("MediaDateHeader("))
+        assertTrue(grid.contains("MaterialTheme.typography.titleSmall"))
+        assertTrue(grid.contains("fontWeight = FontWeight.Bold"))
+        assertTrue("sticky date headers share the top bar background", grid.contains("background(cs.background)"))
+        assertTrue(grid.contains("DateStyle.DayLong"))
+        assertTrue(grid.contains("is24HourFormat(context)"))
+        assertTrue(grid.contains("badgeText: String? = null"))
+        assertTrue(grid.contains("cs.surfaceContainerHighest.copy(alpha = 0.8f)"))
+        assertTrue(grid.contains("RoundedCornerShape(10.dp)"))
+        assertTrue(grid.contains("VoiceNotePolicy.label(durationMs)"))
+        assertFalse("audio rows keep the original title-less MMS layout", grid.contains("attachment.caption"))
+        assertTrue(grid.contains("cs.onSurfaceVariant"))
+        assertTrue(grid.contains("height(56.dp)"))
+        assertTrue(grid.contains("RoundedCornerShape(24.dp)"))
+        val screen = read("java/com/anindra/messages/ui/ContactDetailsScreen.kt")
+        assertTrue(screen.contains("TopAppBar("))
+        assertTrue(screen.contains("contact_media_title"))
+        assertTrue(screen.contains("containerColor = cs.background"))
+        val playback = read("java/com/anindra/messages/voice/VoicePlayback.kt")
+        assertTrue("audio duration falls back to MediaExtractor when retriever is stubbed", playback.contains("extractorDurationMs"))
+        assertTrue(playback.contains("MediaFormat.KEY_DURATION"))
+        val thumbnail = read("java/com/anindra/messages/ui/VideoThumbnail.kt")
+        assertTrue("video duration falls back to MediaExtractor when retriever is stubbed", thumbnail.contains("extractorDurationMs"))
+        assertTrue("video duration falls back to the byte parser when extractors are stubbed", thumbnail.contains("MediaDuration.measureBlocking"))
+    }
+
+
+    @Test
+    fun oldMediaKeepsItsYearInTheSectionLabel() {
+        val today = LocalDate.of(2026, 12, 23)
+        assertEquals(DateStyle.DayLong, MediaDateGroups.sectionStyle(LocalDate.of(2026, 12, 18), today))
+        assertEquals(DateStyle.DayWithYear, MediaDateGroups.sectionStyle(LocalDate.of(2024, 12, 18), today))
+
+        val zone = ZoneId.of("UTC")
+        val old2024 = ConversationAttachment(
+            1L, "image", "content://old", LocalDate.of(2024, 12, 18)
+                .atTime(9, 42).atZone(zone).toInstant().toEpochMilli(), false
+        )
+        val current = ConversationAttachment(2L, "image", "content://new", 0L, false)
+        val groups = MediaDateGroups.group(listOf(old2024, current), zone)
+        assertEquals(listOf(LocalDate.of(2024, 12, 18), LocalDate.of(1970, 1, 1)), groups.map { it.day })
+        assertEquals("9:42 AM", MediaDateGroups.timeLabel(old2024.timestamp, false, zone, Locale.US))
+        assertEquals("09:42", MediaDateGroups.timeLabel(old2024.timestamp, true, zone, Locale.US))
+    }
+
 }
