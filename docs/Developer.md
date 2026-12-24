@@ -371,8 +371,8 @@ Messages/
 ├── scripts/                               # Test automation (git submodule
 │                                          #   git@github.com:an1ndra/Messages-scripts.git;
 │                                          #   git submodule update --init scripts;
-│                                          #   agent rules + task tracking live
-│                                          #   in scripts/AGENTS.md, scripts/TODO.md)
+│                                          #   agent rules in root AGENTS.md;
+│                                          #   task tracking in scripts/TODO.md)
 ├── docs/                                  # Development guides (this file, Development.md)
 └── README.md                             # Project overview
 ```

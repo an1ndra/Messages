@@ -1,9 +1,9 @@
 # Development.md — Development Reference
 
 How the app is built, how navigation works, and how to verify changes.
-For environment setup see [Developer.md](Developer.md). Agent rules and the
-project task tracker live in the **scripts submodule** (`scripts/AGENTS.md`,
-`scripts/TODO.md`); the test scripts in `scripts/` verify everything below.
+For environment setup see [Developer.md](Developer.md). Agent rules live in the
+root `AGENTS.md`; the project task tracker lives in the **scripts submodule**
+(`scripts/TODO.md`), whose test scripts verify everything below.
 
 ---
 
@@ -13,7 +13,8 @@ project task tracker live in the **scripts submodule** (`scripts/AGENTS.md`,
 |---|---|
 | Build | `./gradlew assembleDebug` |
 | Unit tests | `./gradlew testDebugUnitTest` |
-| Install | `~/android/platform-tools/adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk` |
+| Default test run | `apksim app/build/outputs/apk/debug/app-debug.apk --headless --instance <agent-name> --fresh` |
+| Install (pre-tag emulator) | `~/android/platform-tools/adb -s emulator-5558 install -r app/build/outputs/apk/debug/app-debug.apk` |
 | Launch | `scripts/open-app.sh` |
 | Full test sweep | `scripts/run-all-tests.sh` |
 | Back-stack tests | `bash scripts/test-back-stack.sh` |
