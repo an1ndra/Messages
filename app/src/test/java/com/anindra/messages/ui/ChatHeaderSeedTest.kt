@@ -49,7 +49,7 @@ class ChatHeaderSeedTest {
         )
         assertTrue(
             "the list query must fill that cache",
-            Regex("""rememberConversations\(out\)""").containsMatchIn(repository)
+            Regex("""rememberConversations\((?:out|rows)\)""").containsMatchIn(repository)
         )
         assertTrue(
             "the by-id flow must keep the cached copy current",

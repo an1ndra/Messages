@@ -184,7 +184,9 @@ fun ConversationsScreen(
     val reduceMotion = LocalReduceMotion.current
     val conversationsState by remember(vm) {
         vm.conversations.map { it as List<Conversation>? }
-    }.collectAsStateWithLifecycle(initialValue = null)
+    }.collectAsStateWithLifecycle(
+        initialValue = if (vm.hasLoadedOnce || vm.settings.firstImportDone) vm.cachedConversations else null
+    )
     val conversationsEmitted = conversationsState != null
     val conversations = conversationsState.orEmpty()
     val scheduledAll by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())

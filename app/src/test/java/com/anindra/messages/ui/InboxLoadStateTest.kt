@@ -95,8 +95,8 @@ class InboxLoadStateTest {
             "src/main/java/com/anindra/messages/ui/legacy/LegacyConversationsScreen.kt"
         ).forEach { rel ->
             val src = File(app, rel).readText()
-            assertTrue("$rel: conversations flow uses a nullable initial value",
-                src.contains("collectAsStateWithLifecycle(initialValue = null)"))
+            assertTrue("$rel: conversations flow seeds from the warmed cache once the first import is done",
+                src.contains("initialValue = if (vm.hasLoadedOnce || vm.settings.firstImportDone) vm.cachedConversations else null"))
             assertTrue("$rel: missing conversationsEmitted",
                 src.contains("val conversationsEmitted = conversationsState != null"))
             assertTrue("$rel: loaded does not use the shared gate",
