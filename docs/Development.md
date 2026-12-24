@@ -2,8 +2,8 @@
 
 How the app is built, how navigation works, and how to verify changes.
 For environment setup see [Developer.md](Developer.md). Agent rules live in the
-root `AGENTS.md`; the project task tracker lives in the **scripts submodule**
-(`scripts/TODO.md`), whose test scripts verify everything below.
+root `AGENTS.md`; the project task tracker lives in `scripts/TODO.md`,
+whose test scripts verify everything below.
 
 ---
 
@@ -23,11 +23,10 @@ Test scripts source `scripts/env.sh` (tap/type/dump helpers). They verify state
 via **uiautomator dumps**, not screenshots (screenshot+AI review is slow; only
 take screenshots when explicitly asked).
 
-`scripts/` is a **git submodule** (`git@github.com:an1ndra/Messages-scripts.git`).
-Files are only pulled at local setup:
-`git submodule update --init scripts`. If `scripts/` is empty after a fresh
-clone, run that. New/changed scripts must be committed+pushed in the submodule
-first, then the pointer bumped here: `git add scripts && git commit`.
+`scripts/` is a regular directory tracked in this repo (it was a git
+submodule until 2026-12-24; the old `Messages-scripts` repo is archived
+history only). New/changed scripts are committed here directly, in the
+same PR as the app change they test: `git add scripts && git commit`.
 
 ---
 
@@ -129,7 +128,7 @@ Gotchas learned the hard way:
 2. No dead controls — every visible icon must do something real.
 3. No comments unless genuinely non-obvious.
 4. After any change: build → install → run relevant `scripts/test-*.sh` →
-   track completion in `scripts/TODO.md` (scripts submodule).
+   track completion in `scripts/TODO.md`.
 
 ## 6. Regression guardrails
 

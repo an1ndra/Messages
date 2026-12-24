@@ -65,11 +65,11 @@ apksim am --instance app-test instrument -w com.anindra.messages.test/androidx.t
 - WebView only when a Chromium WebView APK is found.
 - Not a full-fidelity replacement for an emulator or physical device. Use apksim for speed and medium fidelity; use the emulator before a release tag and for anything apksim cannot run.
 
-## Test harness (`scripts/` submodule)
+## Test harness (`scripts/`)
 
 - App dev guide: [docs/Development.md](docs/Development.md) / [docs/Developer.md](docs/Developer.md)
-- Test scripts + task tracker: **`scripts/` is a git submodule** (`git@github.com:an1ndra/Messages-scripts.git`) — read `scripts/Development.md`, `scripts/Developer.md`, `scripts/TODO.md`. If `scripts/` is empty:
-  `git submodule update --init scripts`.
+- Test scripts + task tracker: **`scripts/` is a regular directory in this repo** (it was a git submodule until this change; the old `Messages-scripts` repo is archived history only) — read `scripts/Development.md`, `scripts/Developer.md`, `scripts/TODO.md`. No submodule init, pointer bumps, or separate-repo commits: edit and commit `scripts/` files directly, in the same PR as the app change they test.
+- **Never reintroduce a submodule for `scripts/`.** A gitlink stores only a commit SHA, so two branches moving `scripts` to sibling commits always merge-conflict as `UU scripts`. As regular files, git 3-way merges them normally and two branches adding different `test-*.sh` files never conflict.
 
 ```bash
 bash scripts/run-all-tests.sh            # full end-to-end sweep
@@ -118,26 +118,6 @@ until [ "$(~/android/platform-tools/adb -s emulator-5558 shell getprop sys.boot_
 Android 11 is the same recipe with `-avd Pixel_AOSP11_AOSP30 -port 5557` and `adb -s emulator-5557`; stop one with `~/android/platform-tools/adb -s emulator-5558 emu kill`. Keep `-gpu swangle` (`swiftshader_indirect` and `-gpu host` wedge or crash this host). Drop `-no-audio`: it disables the emulator's audio devices, so `MediaRecorder` cannot open the microphone and `scripts/test-voice-message.sh` refuses to run.
 
 `adb emu sms send <number> "<text>"` is the only inbound-SMS seed channel that works on these images (`content insert` into `content://sms` silently no-ops on AOSP 30); without the `LD_PRELOAD` shim it delivers nothing. **Port arithmetic:** the `emulator-NNNN` serial follows the even console port while adb listens on console+1 (odd), so `adb connect 127.0.0.1:<p>` uses adb ports while `adb -s` takes serials.
-
-### Submodule branch tracking
-
-`scripts/` tracks the **same-named branch** of Messages-scripts as the app repo is on (Develop ↔ Develop, main ↔ main), set via `branch = Develop` in `.gitmodules`. After creating/merging branches, point the submodule at the matching branch:
-
-```bash
-git -C scripts fetch origin
-git -C scripts checkout -B <branch> origin/<branch>   # same name as app branch
-git -C scripts submodule update --remote scripts       # or: pull tip of that branch
-git add scripts && git commit -m "chore: bump scripts submodule"
-```
-
-Publish script changes (run from app root or inside `scripts/`):
-
-```bash
-git -C scripts add -A && git -C scripts commit -m "..." && git -C scripts push
-git add scripts && git commit -m "chore: bump scripts submodule"
-```
-
-**Land the script commit on Messages-scripts `Develop` before opening the app PR.** The app records a bare commit SHA, and a gitlink merge only resolves when one side's pointer is an ancestor of the other's. A feature branch that keeps its scripts commit to itself is a pointer with no relation to `Develop`'s, so the next merge of `Develop` stops on `UU scripts` — this hit #421, #423 and #425 in a row. Push the script work first, merge Messages-scripts `Develop` into the branch's checkout, and never let `Develop`'s pointer lag behind a branch's.
 
 ## Compose previews
 
