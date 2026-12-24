@@ -519,7 +519,7 @@ fun ConversationsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ConversationHeader.HEIGHT)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = if (searching || showArchived) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (searching) {

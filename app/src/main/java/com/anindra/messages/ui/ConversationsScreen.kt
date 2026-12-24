@@ -649,7 +649,9 @@ fun ConversationsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ConversationHeader.HEIGHT)
-                    .padding(horizontal = 16.dp),
+                    // The back arrow sits where the settings TopAppBar puts
+                    // it (4dp outer padding), not at the list's 16dp inset.
+                    .padding(horizontal = if (searching || showArchived) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (searching) {
