@@ -54,7 +54,7 @@ internal fun ArchivingSettingsScreen(
                 onChecked = onShowArchivedInMainChange
             )
             SettingsRow(
-                position = RowPosition.LAST,
+                position = RowPosition.MIDDLE,
                 title = stringResource(R.string.settings_archive_lock_title),
                 subtitle = stringResource(R.string.settings_archive_lock_subtitle),
                 checked = locking,
@@ -65,20 +65,20 @@ internal fun ArchivingSettingsScreen(
                                 locking = enable
                                 onArchiveLockChange(enable)
                             }
+
                             AppLockVerdict.NoScreenLock -> Toast.makeText(
                                 context,
                                 context.getString(R.string.lock_setup_needed),
                                 Toast.LENGTH_LONG
                             ).show()
+
                             AppLockVerdict.Rejected -> Unit
                         }
                     }
                 }
             )
-        }
-        SettingsGroup {
             SettingsRow(
-                position = RowPosition.FIRST,
+                position = RowPosition.MIDDLE,
                 title = stringResource(R.string.archive_inbound_choice_inbox),
                 checked = !keepArchivedOnInbound,
                 trailing = { RadioButton(selected = !keepArchivedOnInbound, onClick = null) },
