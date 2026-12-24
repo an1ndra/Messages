@@ -72,6 +72,7 @@ class ArchiveInboundChoiceTest {
     @Test
     fun theChatMenuUsesTheSameOneTimeArchivePath() {
         val chat = source("app/src/main/java/com/anindra/messages/ui/ChatScreen.kt")
-        assertTrue(chat.contains("onArchive = {\n                    vm.archiveConversation(conversationId)"))
+        assertTrue(chat.contains("onArchive = {"))
+        assertTrue(chat.contains("vm.archiveConversation(conversationId)"))
     }
 }

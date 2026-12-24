@@ -1,5 +1,27 @@
 # TODO
 
+## #701 Archive Lock and Archiving page (2026-12-25)
+
+Archiving is now a page (Settings → Archiving ›) instead of a bare switch:
+the existing enable toggle, plus two opt-in switches, both off by default so
+today's behaviour is unchanged until turned on.
+
+- **Show archived chats in main list** widens `ConversationList.filter` (new
+  `showArchivedInMain`); sealed archived chats never match search.
+- **Lock archived chats** reuses the App Lock device-credential proof
+  (`verifyForArchiveUnlock`, CryptoObject-bound): opening Archived prompts,
+  archiving (swipe, sheet, bulk, chat menu) prompts, and leaving Archived
+  re-locks (`ArchiveLockSession`, cleared on screen-off like `LockSession`).
+  Locked rows in the main list render sealed — lock avatar, "Locked chat",
+  ARCHIVED badge, no name/snippet, no swipe/long-press leak.
+- The page also carries the remembered inbound choice (Bring to Inbox /
+  Keep archived) as radio rows over the existing
+  `keepArchivedOnInbound` store flag the one-time dialog already writes.
+- Tests: `ArchiveLockTest` (gate + filter); `scripts/test-archive-lock.sh`
+  passes 9/0 on emulator-5558 (enable → prompt → unlock → re-lock → restore).
+  Design mockup: `screenshots/issue696/archiving-settings-mockup.png`
+  (Photocraft MCP).
+
 ## Date-grouped Media browser and default durations (2026-12-23)
 
 The contact Media browser now groups Video, Photos and Audio by local day

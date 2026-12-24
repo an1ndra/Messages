@@ -65,6 +65,10 @@
     <string name="settings_theme_title">選擇主題</string>
     <string name="settings_archiving_title">封存</string>
     <string name="settings_archiving_subtitle">允許封存對話</string>
+    <string name="settings_show_archived_in_main_title">在主清單中顯示已封存的聊天</string>
+    <string name="settings_show_archived_in_main_subtitle">已封存的聊天也會出現在主清單中</string>
+    <string name="settings_archive_lock_title">鎖定已封存的聊天</string>
+    <string name="settings_archive_lock_subtitle">需要指紋或裝置 PIN</string>
     <string name="settings_pinned_title">置頂對話</string>
     <string name="settings_pinned_subtitle">在上方顯示置頂的對話</string>
     <string name="settings_swipe_actions_title">滑動手勢</string>

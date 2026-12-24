@@ -65,6 +65,10 @@
     <string name="settings_theme_title">اختيار المظهر</string>
     <string name="settings_archiving_title">الأرشفة</string>
     <string name="settings_archiving_subtitle">السماح بأرشفة المحادثات</string>
+    <string name="settings_show_archived_in_main_title">إظهار المحادثات المؤرشفة في القائمة الرئيسية</string>
+    <string name="settings_show_archived_in_main_subtitle">تظهر المحادثات المؤرشفة أيضًا في القائمة الرئيسية</string>
+    <string name="settings_archive_lock_title">قفل المحادثات المؤرشفة</string>
+    <string name="settings_archive_lock_subtitle">يتطلب البصمة أو رمز PIN للجهاز</string>
     <string name="settings_pinned_title">المحادثات المثبّتة</string>
     <string name="settings_pinned_subtitle">عرض المحادثات المثبّتة في الأعلى</string>
     <string name="settings_swipe_actions_title">إجراءات التمرير</string>

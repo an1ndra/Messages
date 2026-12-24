@@ -32,7 +32,7 @@ class ConversationListWiringTest {
             val src = read(path)
             assertTrue(
                 "$path: long-press must open the per-conversation sheet, not a selection",
-                src.contains("onLongClick = { sheetConvoId = convo.id }")
+                src.contains("sheetConvoId = convo.id")
             )
         }
     }

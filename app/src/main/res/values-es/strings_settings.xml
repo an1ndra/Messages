@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Elegir tema</string>
     <string name="settings_archiving_title">Archivado</string>
     <string name="settings_archiving_subtitle">Permitir archivar conversaciones</string>
+    <string name="settings_show_archived_in_main_title">Mostrar chats archivados en la lista principal</string>
+    <string name="settings_show_archived_in_main_subtitle">Los chats archivados también aparecen en la lista principal</string>
+    <string name="settings_archive_lock_title">Bloquear chats archivados</string>
+    <string name="settings_archive_lock_subtitle">Requiere huella o PIN del dispositivo</string>
     <string name="settings_pinned_title">Conversaciones fijas</string>
     <string name="settings_pinned_subtitle">Mostrar conversaciones fijas en la parte superior</string>
     <string name="settings_swipe_actions_title">Acciones al deslizar</string>

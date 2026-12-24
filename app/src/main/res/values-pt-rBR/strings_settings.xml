@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Escolher tema</string>
     <string name="settings_archiving_title">Arquivamento</string>
     <string name="settings_archiving_subtitle">Permitir arquivar conversas</string>
+    <string name="settings_show_archived_in_main_title">Mostrar conversas arquivadas na lista principal</string>
+    <string name="settings_show_archived_in_main_subtitle">Conversas arquivadas também aparecem na lista principal</string>
+    <string name="settings_archive_lock_title">Bloquear conversas arquivadas</string>
+    <string name="settings_archive_lock_subtitle">Exige impressão digital ou PIN do dispositivo</string>
     <string name="settings_pinned_title">Conversas fixadas</string>
     <string name="settings_pinned_subtitle">Mostrar conversas fixadas no topo</string>
     <string name="settings_swipe_actions_title">Ações ao deslizar</string>

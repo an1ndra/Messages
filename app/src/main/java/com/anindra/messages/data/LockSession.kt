@@ -48,3 +48,37 @@ object AppLockGate {
     fun allowsContent(appLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
         !appLockEnabled || sessionUnlocked
 }
+
+/**
+ * One archive unlock, like [LockSession] but separate: proving yourself for
+ * the app lock at launch must not also hand over the archived chats, or the
+ * archive lock would never re-ask. Granted on opening Archived (or a sealed
+ * row), cleared when Archived is left, and process-wide only — never disk.
+ */
+object ArchiveLockSession {
+
+    @Volatile
+    private var unlocked = false
+
+    fun isUnlocked(): Boolean = unlocked
+
+    fun grant() {
+        unlocked = true
+    }
+
+    fun clear() {
+        unlocked = false
+    }
+}
+
+object ArchiveLockGate {
+
+    /** Whether archived content may be shown without asking again. */
+    fun allowsArchived(archiveLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
+        !archiveLockEnabled || sessionUnlocked
+
+    /** A row in the main list is sealed while the lock is on and this
+     *  session has not unlocked: its name and snippet stay hidden. */
+    fun isSealed(archived: Boolean, archiveLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
+        archived && archiveLockEnabled && !sessionUnlocked
+}

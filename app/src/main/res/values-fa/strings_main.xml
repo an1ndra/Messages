@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">ابتدا روی دستگاه خود قفل صفحه (اثر انگشت، چهره یا پین) تنظیم کنید</string>
     <string name="lock_turn_on">تنظیم قفل صفحه</string>
     <string name="lock_turn_on_hint">برای روشن کردن دوباره قفل برنامه، یکی تنظیم کنید.</string>
+    <string name="lock_archive_title">باز کردن قفل گفتگوهای بایگانی‌شده</string>
+    <string name="lock_archive_subtitle">اثرانگشت، چهره یا PIN شما هویتتان را تأیید می‌کند</string>
+    <string name="convo_locked_chat">گفتگوی قفل‌شده</string>
+    <string name="convo_locked_archived_snippet">بایگانی‌شده · برای باز کردن ضربه بزنید</string>
+    <string name="convo_archived_badge">بایگانی‌شده</string>
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">به‌عنوان برنامه پیش‌فرض پیامک تنظیم شود؟</string>
     <string name="default_sms_message">برای ارسال و دریافت پیام، پیام‌ها باید برنامه پیش‌فرض پیامک شما باشد.</string>

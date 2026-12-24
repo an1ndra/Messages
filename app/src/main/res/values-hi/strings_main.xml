@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">पहले अपने डिवाइस पर स्क्रीन लॉक (फिंगरप्रिंट, फेस या PIN) सेटअप करें</string>
     <string name="lock_turn_on">स्क्रीन लॉक सेटअप करें</string>
     <string name="lock_turn_on_hint">एप लॉक को वापस चालू करने के लिए एक सेटअप करें।</string>
+    <string name="lock_archive_title">संग्रहीत चैट अनलॉक करें</string>
+    <string name="lock_archive_subtitle">आपका फ़िंगरप्रिंट, चेहरा या PIN आपकी पुष्टि करता है</string>
+    <string name="convo_locked_chat">लॉक की गई चैट</string>
+    <string name="convo_locked_archived_snippet">संग्रहीत · अनलॉक करने के लिए टैप करें</string>
+    <string name="convo_archived_badge">संग्रहीत</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">डिफ़ॉल्ट SMS एप के रूप में सेट करें?</string>

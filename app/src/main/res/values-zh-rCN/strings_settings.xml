@@ -65,6 +65,10 @@
     <string name="settings_theme_title">选择主题</string>
     <string name="settings_archiving_title">归档</string>
     <string name="settings_archiving_subtitle">允许归档对话</string>
+    <string name="settings_show_archived_in_main_title">在主列表中显示已归档的聊天</string>
+    <string name="settings_show_archived_in_main_subtitle">已归档的聊天也会出现在主列表中</string>
+    <string name="settings_archive_lock_title">锁定已归档的聊天</string>
+    <string name="settings_archive_lock_subtitle">需要指纹或设备 PIN</string>
     <string name="settings_pinned_title">置顶对话</string>
     <string name="settings_pinned_subtitle">在上方显示置顶的对话</string>
     <string name="settings_swipe_actions_title">滑动操作</string>

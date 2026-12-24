@@ -65,6 +65,10 @@
     <string name="settings_theme_title">テーマを選択</string>
     <string name="settings_archiving_title">アーカイブ</string>
     <string name="settings_archiving_subtitle">会話のアーカイブを許可</string>
+    <string name="settings_show_archived_in_main_title">メインリストにアーカイブ済みチャットを表示</string>
+    <string name="settings_show_archived_in_main_subtitle">アーカイブ済みチャットもメインリストに表示されます</string>
+    <string name="settings_archive_lock_title">アーカイブ済みチャットをロック</string>
+    <string name="settings_archive_lock_subtitle">指紋または端末のPINが必要です</string>
     <string name="settings_pinned_title">ピン留めされた会話</string>
     <string name="settings_pinned_subtitle">上部にピン留めされた会話を表示</string>
     <string name="settings_swipe_actions_title">スワイプアクション</string>

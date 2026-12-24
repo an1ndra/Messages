@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Выбрать тему</string>
     <string name="settings_archiving_title">Архивирование</string>
     <string name="settings_archiving_subtitle">Разрешить архивирование переписок</string>
+    <string name="settings_show_archived_in_main_title">Показывать архивные чаты в главном списке</string>
+    <string name="settings_show_archived_in_main_subtitle">Архивные чаты также отображаются в главном списке</string>
+    <string name="settings_archive_lock_title">Блокировать архивные чаты</string>
+    <string name="settings_archive_lock_subtitle">Требуется отпечаток пальца или PIN устройства</string>
     <string name="settings_pinned_title">Закреплённые переписки</string>
     <string name="settings_pinned_subtitle">Показывать закреплённые переписки вверху</string>
     <string name="settings_swipe_actions_title">Жесты свайпа</string>

@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Choose theme</string>
     <string name="settings_archiving_title">Archiving</string>
     <string name="settings_archiving_subtitle">Allow archiving conversations</string>
+    <string name="settings_show_archived_in_main_title">Show archived chats in main list</string>
+    <string name="settings_show_archived_in_main_subtitle">Archived chats also appear in the main list</string>
+    <string name="settings_archive_lock_title">Lock archived chats</string>
+    <string name="settings_archive_lock_subtitle">Require fingerprint or device PIN</string>
     <string name="settings_pinned_title">Pinned conversations</string>
     <string name="settings_pinned_subtitle">Show pinned conversations at top</string>
     <string name="settings_swipe_actions_title">Swipe actions</string>

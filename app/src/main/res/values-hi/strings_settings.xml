@@ -65,6 +65,10 @@
     <string name="settings_theme_title">थीम चुनें</string>
     <string name="settings_archiving_title">आर्काइव</string>
     <string name="settings_archiving_subtitle">संवाद संग्रहीत करने की अनुमति दें</string>
+    <string name="settings_show_archived_in_main_title">मुख्य सूची में संग्रहीत चैट दिखाएं</string>
+    <string name="settings_show_archived_in_main_subtitle">संग्रहीत चैट मुख्य सूची में भी दिखती हैं</string>
+    <string name="settings_archive_lock_title">संग्रहीत चैट लॉक करें</string>
+    <string name="settings_archive_lock_subtitle">फ़िंगरप्रिंट या डिवाइस PIN आवश्यक है</string>
     <string name="settings_pinned_title">पिन किए गए संवाद</string>
     <string name="settings_pinned_subtitle">पinned संवादों को शीर्ष पर दिखाएं</string>
     <string name="settings_swipe_actions_title">स्वाइप क्रियाएँ</string>
