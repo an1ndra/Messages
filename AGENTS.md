@@ -27,6 +27,35 @@ apksim ctl demo quit
 
 `apksim adbd --headless` exposes a real adb endpoint (registers as `emulator-5554`, or `--port N`) so adb-based `scripts/test-*.sh` can run without booting an emulator. Do not run a real emulator on the same serial. Use a unique `--instance` per agent so data, sockets and screenshots do not collide; `--fresh` or `apksim reset <instance>` clears stale data (reset only when the instance is not running). Agent shells have no display, so always pass `--headless`.
 
+### Testing with apksim
+
+Headless smoke test (no `ctl` loop needed; exit `0` = finished, `124` = timed out, `1` = crash, `2` = failed to start, `3` = ANR):
+
+```bash
+apksim app/build/outputs/apk/debug/app-debug.apk --headless --instance smoke --fresh --timeout 15
+```
+
+To assert UI state, launch the instance in the background and drive it over the control socket (`apksim ctl <instance> help` lists all commands; `apksim instances` shows what is running). apksim logs to stderr and prints `DROIDSIM-RUN resumed/idle/exit status=...` milestones; check the process exit code for pass/fail rather than grepping stderr.
+
+To run the existing adb-based regression scripts against apksim (for tests that do not need root, telephony/SMS injection, or Google Messages):
+
+```bash
+apksim adbd --headless &                 # registers as emulator-5554
+ANDROID_SERIAL=emulator-5554 bash scripts/install.sh
+ANDROID_SERIAL=emulator-5554 bash scripts/test-<area>.sh
+```
+
+`scripts/env.sh` defaults `ANDROID_SERIAL` to `emulator-5556` and fails immediately if that serial is absent, so always export `ANDROID_SERIAL` explicitly when using `apksim adbd`.
+
+Instrumented tests (`androidx.test`) run headlessly too; install the app and androidTest APKs in **separate** `install` calls (two base APKs in one call fail):
+
+```bash
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+apksim install --instance app-test app/build/outputs/apk/debug/app-debug.apk
+apksim install --instance app-test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+apksim am --instance app-test instrument -w com.anindra.messages.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ### apksim limits — why the emulator pass still exists
 
 - No Google Play services, camera, real GPS/sensors; permissions are granted up front.
