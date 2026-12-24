@@ -146,6 +146,20 @@ Previews live in **`app/src/debug/java/com/anindra/messages/ui/previews/`** (8 f
 11. **Never hardcode paths/serial.** Always `source "$(dirname "$0")/env.sh"` and use `adb_`, `$PKG`, `$ACT`, `$ANDROID_SERIAL`. Overrides are set by exporting `PKG`, `ADB`, `ANDROID_SERIAL`, `SHOTS_DIR`.
 12. **Keep the PASS/FAIL counter convention** (`pass()/fail()` or `ok()/bad()` with `PASS`/`FAIL` counters) and `exit $((FAIL > 0))`. Tests are self-contained + idempotent: seed their own messages with unique markers (timestamp+PID), assert, then clean up their rows and restore settings to defaults. Build 2–3 retries into UI sequences (the AVD's `uiautomator` can segfault intermittently, and the SAF file picker auto-scroll is flaky).
 13. **RTL reports go to Discussions, not Issues.** Anything about right-to-left layout, fonts or languages is moved, issue → discussion (one-way), into the **RTL & languages** category: https://github.com/an1ndra/Messages/discussions/categories/rtl-languages. Convert it instead of closing it, and keep answering there.
+14. **Update this AGENTS.md before every push — never push stale agent rules.** See "Keep AGENTS.md current" below. A push that changes commands, testing, structure, dependencies, or workflows without updating this file is incomplete, exactly like a change without tests.
+
+## Keep AGENTS.md current (before every push)
+
+This file is the single source of truth for how agents work in this repo, so it must track reality. **Before every push (branch push or PR update), audit the diff you are about to push against this file and update it in the same commit/PR when anything below is stale or missing:**
+
+- **Commands changed** — build/test/install/run commands, Gradle tasks, apksim invocation (`--window`/`--instance`/`ctl`/`input`/`adbd`), emulator launch, adb serials.
+- **The way tests are run changed** — default runner (apksim GUI vs emulator), when the pre-release-tag emulator pass applies, how `scripts/test-*.sh` are invoked (`ANDROID_SERIAL`, `env.sh` helpers), screenshot/assertion policy, or new test locations/conventions.
+- **The way changes are made changed** — workflow the user asked for or corrected during the session (e.g. "use apksim GUI, not `--headless`", "emulator only before a release tag", branch/PR/submodule rules, commit style). Durable user preferences and corrections belong here, phrased as rules, not as a diary of one session.
+- **Structure or dependencies changed** — new modules/directories, moved packages, new libraries, `scripts/` layout, renamed composables/screens that docs or tests anchor on.
+- **New gotcha/trap discovered** — failures that cost real time while doing the change (flaky AVD behaviour, apksim limits, gradle/stale-install traps) go in "Traps that have cost real time", briefly and factually.
+- **Something here is now wrong or obsolete** — delete or rewrite it in the same push. Stale instructions are worse than missing ones: agents follow them verbatim.
+
+Rules for the update itself: keep it short and factual (commands and facts, not narratives); put the detail in the section it belongs to (Essential commands / Testing / Test harness / Hard rules / Traps), not in a changelog; do not duplicate a fact in two places. If the audit finds nothing stale, say so in the final message ("AGENTS.md checked, no update needed") — and only after actually checking the diff.
 
 ## Traps that have cost real time
 
