@@ -13,7 +13,7 @@ root `AGENTS.md`; the project task tracker lives in the **scripts submodule**
 |---|---|
 | Build | `./gradlew assembleDebug` |
 | Unit tests | `./gradlew testDebugUnitTest` |
-| Default test run | `apksim app/build/outputs/apk/debug/app-debug.apk --headless --instance <agent-name> --fresh` |
+| Default test run | `apksim app/build/outputs/apk/debug/app-debug.apk --window --instance <agent-name> --fresh` |
 | Install (pre-tag emulator) | `~/android/platform-tools/adb -s emulator-5558 install -r app/build/outputs/apk/debug/app-debug.apk` |
 | Launch | `scripts/open-app.sh` |
 | Full test sweep | `scripts/run-all-tests.sh` |

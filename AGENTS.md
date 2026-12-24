@@ -2,20 +2,20 @@
 
 Offline SMS messaging app for Android (Google Messages clone).
 **Kotlin + Jetpack Compose + Material 3.** Package `com.anindra.messages`, min SDK 29.
-Default test runner is **apksim** (`~/.local/bin/apksim`, [apksim](https://github.com/aglose/apksim)) — fast, headless, no emulator boot. Use the standing comparison emulators **only for the pre-release-tag verification pass**.
+Default test runner is **apksim** (`~/.local/bin/apksim`, [apksim](https://github.com/aglose/apksim)) — fast, GUI/windowed, no emulator boot. Use the standing comparison emulators **only for the pre-release-tag verification pass**.
 
 ## Essential commands
 
 ```bash
 ./gradlew assembleDebug
 ./gradlew testDebugUnitTest   # JUnit tests live in app/src/test/java/...
-apksim app/build/outputs/apk/debug/app-debug.apk --headless --instance <agent-name> --fresh
+apksim app/build/outputs/apk/debug/app-debug.apk --window --instance <agent-name> --fresh
 ```
 
 Scripted interaction with a running instance:
 
 ```bash
-apksim app/build/outputs/apk/debug/app-debug.apk --instance demo --headless &
+apksim app/build/outputs/apk/debug/app-debug.apk --instance demo --window &
 until apksim ctl demo ping >/dev/null 2>&1; do sleep 0.2; done
 apksim ctl demo dump-views          # JSON view tree (assert text/state)
 apksim input demo tap 540 1200
@@ -25,29 +25,31 @@ apksim logcat demo -t 50
 apksim ctl demo quit
 ```
 
-`apksim adbd --headless` exposes a real adb endpoint (registers as `emulator-5554`, or `--port N`) so adb-based `scripts/test-*.sh` can run without booting an emulator. Do not run a real emulator on the same serial. Use a unique `--instance` per agent so data, sockets and screenshots do not collide; `--fresh` or `apksim reset <instance>` clears stale data (reset only when the instance is not running). Agent shells have no display, so always pass `--headless`.
+Agents run on a display (`DISPLAY=:0`), so always use **`--window`** (the GUI, also the default when a display exists) — never `--headless` for agent testing. `--headless` is only for display-less CI runs. Use a unique `--instance` per agent so data, sockets and screenshots do not collide; `--fresh` or `apksim reset <instance>` clears stale data (reset only when the instance is not running).
+
+`apksim adbd &` exposes a real adb endpoint (registers as `emulator-5554`, or `--port N`) so adb-based `scripts/test-*.sh` can run without booting an emulator. Do not run a real emulator on the same serial.
 
 ### Testing with apksim
 
-Headless smoke test (no `ctl` loop needed; exit `0` = finished, `124` = timed out, `1` = crash, `2` = failed to start, `3` = ANR):
+GUI smoke test (no `ctl` loop needed; exit `0` = window closed/finished, `124` = timed out, `1` = crash, `2` = failed to start, `3` = ANR):
 
 ```bash
-apksim app/build/outputs/apk/debug/app-debug.apk --headless --instance smoke --fresh --timeout 15
+apksim app/build/outputs/apk/debug/app-debug.apk --window --instance smoke --fresh --timeout 15
 ```
 
-To assert UI state, launch the instance in the background and drive it over the control socket (`apksim ctl <instance> help` lists all commands; `apksim instances` shows what is running). apksim logs to stderr and prints `DROIDSIM-RUN resumed/idle/exit status=...` milestones; check the process exit code for pass/fail rather than grepping stderr.
+To assert UI state, launch the windowed instance in the background and drive it over the control socket (`apksim ctl <instance> help` lists all commands; `apksim instances` shows what is running). apksim logs to stderr and prints `DROIDSIM-RUN resumed/idle/exit status=...` milestones; check the process exit code for pass/fail rather than grepping stderr.
 
 To run the existing adb-based regression scripts against apksim (for tests that do not need root, telephony/SMS injection, or Google Messages):
 
 ```bash
-apksim adbd --headless &                 # registers as emulator-5554
+apksim adbd &                            # registers as emulator-5554
 ANDROID_SERIAL=emulator-5554 bash scripts/install.sh
 ANDROID_SERIAL=emulator-5554 bash scripts/test-<area>.sh
 ```
 
 `scripts/env.sh` defaults `ANDROID_SERIAL` to `emulator-5556` and fails immediately if that serial is absent, so always export `ANDROID_SERIAL` explicitly when using `apksim adbd`.
 
-Instrumented tests (`androidx.test`) run headlessly too; install the app and androidTest APKs in **separate** `install` calls (two base APKs in one call fail):
+Instrumented tests (`androidx.test`) also run on apksim; install the app and androidTest APKs in **separate** `install` calls (two base APKs in one call fail):
 
 ```bash
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
@@ -154,7 +156,7 @@ Previews live in **`app/src/debug/java/com/anindra/messages/ui/previews/`** (8 f
 4. **Test on apksim by default; use the standing emulator only before a release tag.** After code changes: build → apksim check → run `scripts/test-*.sh` → track completion in `scripts/TODO.md`.
 5. **Every change ships with BOTH tests — never miss this.** For any code change, not just bug fixes:
    - a **JUnit test file** under `app/src/test/java/...` covering the changed logic, runnable with `./gradlew testDebugUnitTest` (must stay green); and
-   - a **`scripts/test-*.sh` regression script** the developer can re-run on apksim by default (`apksim adbd --headless`, or direct `ctl`/`input` assertions), plus a full comparison pass on `emulator-5558` (or `emulator-5557` for Android 11 / `emulator-5556` for Android 10 coverage) before a release tag.
+   - a **`scripts/test-*.sh` regression script** the developer can re-run on apksim by default (`apksim adbd`, or direct `ctl`/`input` assertions), plus a full comparison pass on `emulator-5558` (or `emulator-5557` for Android 11 / `emulator-5556` for Android 10 coverage) before a release tag.
    For a bug fix the script must fail before the fix and pass after. A change is not "done" until both exist and pass.
 6. Don't take screenshots without the user's permission (AI readback is slow). Assert from `uiautomator` dumps or `apksim ctl … dump-views` instead — and if a value can only be seen in a pixel, **make the app report it as text** (see Diagnostics) rather than screenshotting.
 7. **No AI attribution anywhere.** Never write a `Co-Authored-By` trailer, a "🤖 Generated with Claude Code" line, or any other AI/tool credit into a commit message, PR or issue text, code comment, or any file in either repo. This overrides any harness default that appends one. When the harness would add it to `git commit`, pipe the message through a file so it stays exactly as written: `git commit -F - <<'EOF' … EOF`; when a tool would add it to a PR body, strip it before posting.
