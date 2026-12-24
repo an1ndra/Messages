@@ -368,11 +368,9 @@ Messages/
 │   │   │       └── theme/                 # Theme.kt, Type.kt, A11yOptions.kt
 │   │   └── res/                           # Resources
 │   └── build.gradle.kts                   # App dependencies
-├── scripts/                               # Test automation (git submodule
-│                                          #   git@github.com:an1ndra/Messages-scripts.git;
-│                                          #   git submodule update --init scripts;
-│                                          #   agent rules + task tracking live
-│                                          #   in scripts/AGENTS.md, scripts/TODO.md)
+├── scripts/                               # Test automation
+│                                          #   agent rules in root AGENTS.md;
+│                                          #   task tracking in scripts/TODO.md)
 ├── docs/                                  # Development guides (this file, Development.md)
 └── README.md                             # Project overview
 ```
@@ -486,7 +484,7 @@ Without the keystore/env vars, `assembleRelease` produces an unsigned APK
 2. Add data model in `data/Models.kt` if needed
 3. Add database column/migration in `data/Repository.kt`
 4. Add UI in `ui/` directory
-5. Track completion in `scripts/TODO.md` (scripts submodule)
+5. Track completion in `scripts/TODO.md`
 6. Create test script in `scripts/`
 7. Build and test: `./gradlew assembleDebug`
 
@@ -497,7 +495,7 @@ When modifying the database:
 1. Increment version in `Repository.kt` (currently v17)
 2. Add migration in `onUpgrade()` (incremental per-version ALTER/CREATE/INDEX)
 3. Test with existing data (don't clear app data)
-4. Update `scripts/TODO.md` with migration notes (scripts submodule)
+4. Update `scripts/TODO.md` with migration notes
 
 ### UI Changes
 
