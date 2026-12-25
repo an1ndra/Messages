@@ -22,6 +22,24 @@ today's behaviour is unchanged until turned on.
   Design mockup: `screenshots/issue696/archiving-settings-mockup.png`
   (Photocraft MCP).
 
+## #702 Tappable phone numbers in messages (2026-12-25)
+
+Phone numbers in a bubble are now underlined like links and tappable,
+opening the dialer directly (native link behaviour, no custom
+dialog/toolbar). Bubble text also sits in a SelectionContainer, so
+Android's own selection toolbar (Copy/Share, Call via text
+classification) is the system UI for selected text. Detection is shape-first
+(`PhoneNumberDetector`: optional +, separators, 7–15 digits) then
+validated with libphonenumber for the device region, so fictional
+numbers, dates, amounts, cards and tracking strings never get a Call
+action. OTP ranges claim their digits first and keep tap-to-copy.
+Tracking numbers and other digit-bearing codes (`CodeDetector`) get
+the same underline with tap-to-copy, never a Call action.
+
+- Tests: `PhoneNumberDetectorTest` (shapes + false positives);
+  `scripts/test-phone-number-tap.sh` passes 6/0 on emulator-5556
+  (dialog on tap, OTP unaffected).
+
 ## Date-grouped Media browser and default durations (2026-12-23)
 
 The contact Media browser now groups Video, Photos and Audio by local day
@@ -325,6 +343,30 @@ was still on the block list.
   TranslationParityTest green. `scripts/test-spam-blocked-actions.sh` was red
   on the pre-fix APK (4 failed: preview, body, Restore, Allow sender) and is 6/0 on
   the fixed build; the emulator fixture is seeded directly in the app DB.
+
+## #696 Western mojibake in MMS captions (2026-12-24)
+
+An MMS caption's accented characters and emojis arrived garbled (`ç` as
+`Ã§`). `Mojibake.repair` required a C1 control or a non-Latin letter as
+proof, neither of which a Western Latin-1 misread carries, so it returned
+the body unchanged — there was even a test asserting `Ã©` stays `Ã©`.
+
+- A UTF-8 lead byte (`Â`..`ô`) followed by a continuation byte, strictly
+  decoded, is now proof on its own: clean Western text never contains
+  that pair shape, and clean Western (`Café`, `naïve`) is not valid UTF-8.
+- `repair` iterates to a fixed point (max 3 passes), so a body misread
+  twice — and any emoji sequence, ZWJ/flag/keycap included, whose bytes
+  are misread in either table — comes back clean.
+- A body mixing a real emoji with mojibake is repaired per byte-mappable
+  run: the unmappable character no longer blocks the runs beside it.
+- `MmsSupport.content` also repairs the subject fallback.
+- Tests: `MojibakeTest.readsWesternMojibakeAgain` /
+  `readsDoubleMojibakeAgain` / `repairsTheRunsBesideARealEmoji` /
+  `readsEveryEmojiInUnicodeAgain` — all 3,963 fully-qualified sequences
+  from Unicode emoji-test.txt, singly and in one body, through Latin-1,
+  cp1252 and double misreads.
+- Regression: `scripts/test-mms-western-mojibake.sh` (JUnit verified
+  failing pre-fix; emulator run pending — no emulator attached).
 
 ## #670 Windows-1252 mojibake in MMS captions (2026-12-19)
 

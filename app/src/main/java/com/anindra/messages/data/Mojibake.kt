@@ -31,6 +31,11 @@ import java.nio.charset.StandardCharsets
  * Those cp1252 extras map back to their 0x80..0x9F bytes before the strict
  * UTF-8 read, and their presence is the proof — clean Polish (`ł`, `ą`) is
  * not cp1252-encodable, and clean Western text with `…` or `—` is not UTF-8.
+ *
+ * A Western MMS caption carries the same Latin-1 misread with no C1 control
+ * and no non-Latin letter to prove it — `ç` arrives as `Ã§` (#696) — so a
+ * lead-plus-continuation byte pair, strictly decoded, is proof on its own:
+ * clean Western text never contains that shape.
  */
 object Mojibake {
 
@@ -55,7 +60,20 @@ object Mojibake {
 
     fun repair(text: String): String {
         if (text.isEmpty()) return text
-        if (text.any { it.code > 0xFF }) return repairWindows1252(text)
+        var current = text
+        repeat(3) {
+            val next = repairOnce(current)
+            if (next == current) return current
+            current = next
+        }
+        return current
+    }
+
+    private fun repairOnce(text: String): String {
+        if (text.any { it.code > 0xFF }) {
+            val windows = repairWindows1252(text)
+            return if (windows != text) windows else repairRuns(text)
+        }
         val bytes = text.toByteArray(StandardCharsets.ISO_8859_1)
         val repaired = decodeStrict(bytes, StandardCharsets.UTF_8)
         // Already clean: a body that is pure ASCII, or whose bytes never formed
@@ -66,6 +84,7 @@ object Mojibake {
                 isNonLatinLetter(text) -> text
                 isNonLatinLetter(repaired) -> repaired
                 text.any(::isControl) -> repaired
+                hasUtf8Sequence(text) -> repaired
                 else -> text
             }
         }
@@ -119,6 +138,63 @@ object Mojibake {
         if (repaired == text || repaired.any(::isControl)) return text
         if (isNonLatinLetter(repaired)) return text
         return repaired
+    }
+
+    /** A UTF-8 lead byte (`Â`..`ô`) followed by a continuation byte, read as
+     *  Latin-1 chars. Western accented letters are single bytes, never this
+     *  pair shape, so `Ã§` is `ç` misread (#696) rather than text anyone typed;
+     *  the strict decode above has already proved the pair is valid UTF-8. */
+    private fun hasUtf8Sequence(text: String): Boolean =
+        text.zipWithNext().any { (lead, cont) ->
+            lead.code in 0xC2..0xF4 && cont.code in 0x80..0xBF
+        }
+
+    /** Repair only the byte-mappable runs of a mixed body. One real emoji (or
+     *  any other character above U+00FF that is not a cp1252 replacement)
+     *  makes the whole body unmappable, but it says nothing about the ASCII
+     *  and Latin-1 runs either side of it: each run is judged on its own
+     *  proof, exactly as a body of that run alone would be. */
+    private fun repairRuns(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            if (!isByteMappable(text[i])) {
+                out.append(text[i])
+                i++
+                continue
+            }
+            var j = i
+            while (j < text.length && isByteMappable(text[j])) j++
+            val run = text.subSequence(i, j).toString()
+            out.append(repairRun(run) ?: run)
+            i = j
+        }
+        return out.toString()
+    }
+
+    private fun isByteMappable(c: Char): Boolean = c.code <= 0xFF || c in CP1252_EXTRA
+
+    private fun repairRun(run: String): String? {
+        if (run.length < 2) return null
+        val bytes = ByteArray(run.length)
+        var sawReplacement = false
+        for ((idx, ch) in run.withIndex()) {
+            if (ch.code <= 0xFF) {
+                bytes[idx] = ch.code.toByte()
+            } else {
+                bytes[idx] = CP1252_EXTRA.getValue(ch).toByte()
+                sawReplacement = true
+            }
+        }
+        val repaired = decodeStrict(bytes, StandardCharsets.UTF_8) ?: return null
+        if (repaired == run || repaired.any(::isControl)) return null
+        return when {
+            run.any(::isControl) -> repaired
+            hasUtf8Sequence(run) -> repaired
+            sawReplacement -> repaired
+            isNonLatinLetter(repaired) && !isNonLatinLetter(run) -> repaired
+            else -> null
+        }
     }
 
     private fun isHangulSyllable(c: Char): Boolean = c.code in 0xAC00..0xD7A3

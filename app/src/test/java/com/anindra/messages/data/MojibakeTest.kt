@@ -18,8 +18,23 @@ class MojibakeTest {
     private fun mangled(clean: String): String =
         String(clean.toByteArray(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1)
 
-    private fun mangledWindows1252(clean: String): String =
-        String(clean.toByteArray(StandardCharsets.UTF_8), Charset.forName("windows-1252"))
+    /** The cp1252 read as Android's ICU decoder hands it over: defined bytes
+     *  take their printable replacement, undefined ones (0x81, 0x8D, 0x8F,
+     *  0x90, 0x9D — common inside emoji) keep their C1 code point. Java's
+     *  decoder substitutes U+FFFD for those instead, losing the byte. */
+    private fun mangledWindows1252(clean: String): String {
+        val extra = mapOf(
+            0x80 to '\u20AC', 0x82 to '\u201A', 0x83 to '\u0192', 0x84 to '\u201E',
+            0x85 to '\u2026', 0x86 to '\u2020', 0x87 to '\u2021', 0x88 to '\u02C6',
+            0x89 to '\u2030', 0x8A to '\u0160', 0x8B to '\u2039', 0x8C to '\u0152',
+            0x8E to '\u017D', 0x91 to '\u2018', 0x92 to '\u2019', 0x93 to '\u201C',
+            0x94 to '\u201D', 0x95 to '\u2022', 0x96 to '\u2013', 0x97 to '\u2014',
+            0x98 to '\u02DC', 0x99 to '\u2122', 0x9A to '\u0161', 0x9B to '\u203A',
+            0x9C to '\u0153', 0x9E to '\u017E', 0x9F to '\u0178'
+        )
+        return clean.toByteArray(StandardCharsets.UTF_8)
+            .joinToString("") { extra[it.toInt() and 0xFF]?.toString() ?: (it.toInt() and 0xFF).toChar().toString() }
+    }
 
     @Test
     fun readsAGridOfSquaresAgain() {
@@ -62,12 +77,24 @@ class MojibakeTest {
         assertEquals("Grüße", Mojibake.repair("Grüße"))
     }
 
-    /** No C1 control, no non-Latin letter: the mapping is a guess, and a wrong
-     *  guess rewrites a message the sender typed. */
+    /** Punctuation above Latin-1 with no cp1252 replacement proof is kept. */
     @Test
     fun leavesWesternTextThatHappensToEncodeCleanlyAlone() {
-        assertEquals("Ã©", Mojibake.repair("Ã©"))
         assertEquals("100% — 50", Mojibake.repair("100% — 50"))
+    }
+
+    /** #696: a Western MMS caption read as Latin-1 — `ç` as `Ã§`, an emoji as
+     *  its four bytes — carries no C1 control and no non-Latin letter, yet the
+     *  lead-plus-continuation shape is not clean Western text. */
+    @Test
+    fun readsWesternMojibakeAgain() {
+        val clean = "François a reçu ça 😀 à Noël"
+        val broken = mangled(clean)
+        assertEquals(clean, Mojibake.repair(broken))
+        assertEquals(clean, Mojibake.repair(Mojibake.repair(broken)))
+        assertEquals(clean, Mojibake.repair(clean))
+        assertEquals("ç", Mojibake.repair("Ã§"))
+        assertEquals("Café naïve", Mojibake.repair("Café naïve"))
     }
 
     /** A C1 control followed by bytes that are not UTF-8 is not this fault;
@@ -167,9 +194,53 @@ class MojibakeTest {
         assertEquals(mangled, Mojibake.repair(mangled))
     }
 
+    /** A real emoji beside mangled text no longer blocks the repair: the
+     *  mappable runs either side of it are judged on their own. */
     @Test
-    fun leavesABodyAboveLatin1Alone() {
-        val mixed = mangled(grid) + "🟩"
-        assertEquals(mixed, Mojibake.repair(mixed))
+    fun repairsTheRunsBesideARealEmoji() {
+        val mixed = "😀 " + mangled("François ça")
+        assertEquals("😀 François ça", Mojibake.repair(mixed))
+        assertEquals(grid + "🟩", Mojibake.repair(mangled(grid) + "🟩"))
+    }
+
+    /** #696 continued: every emoji shape is UTF-8 bytes, so each misread —
+     *  Latin-1, cp1252, or twice over — unwinds to the same clean text, and
+     *  the clean text itself is a fixed point. */
+    @Test
+    fun readsEveryEmojiShapeAgain() {
+        val clean = "😀 👍🏽 👨‍👩‍👧 🇫🇷 1️⃣ ❤️ ⭐ 🟩 © ™ €"
+        assertEquals(clean, Mojibake.repair(mangled(clean)))
+        assertEquals(clean, Mojibake.repair(mangledWindows1252(clean)))
+        assertEquals(clean, Mojibake.repair(mangled(mangled(clean))))
+        assertEquals(clean, Mojibake.repair(clean))
+    }
+
+    /** Every fully-qualified emoji in Unicode's emoji-test.txt (single
+     *  codepoints, skin tones, ZWJ sequences, flags, keycaps, subdivisions)
+     *  survives all three misreads, and clean each one is a fixed point. */
+    @Test
+    fun readsEveryEmojiInUnicodeAgain() {
+        val every = javaClass.getResourceAsStream("/emoji-test-qualified.txt")!!.bufferedReader().readLines()
+        assertTrue(every.size > 3000)
+        for (emoji in every) {
+            assertEquals(emoji, Mojibake.repair(mangled(emoji)))
+            assertEquals(emoji, Mojibake.repair(mangledWindows1252(emoji)))
+            assertEquals(emoji, Mojibake.repair(mangled(mangled(emoji))))
+            assertEquals(emoji, Mojibake.repair(emoji))
+        }
+        val all = every.joinToString(" ")
+        assertEquals(all, Mojibake.repair(mangled(all)))
+        assertEquals(all, Mojibake.repair(mangledWindows1252(all)))
+        assertEquals(all, Mojibake.repair(all))
+    }
+
+    /** A body misread twice needs two passes; clean text is a fixed point,
+     *  so iterating cannot drift. */
+    @Test
+    fun readsDoubleMojibakeAgain() {
+        val clean = "François 😀 Noël"
+        val twice = mangled(mangled(clean))
+        assertEquals(clean, Mojibake.repair(twice))
+        assertEquals(clean, Mojibake.repair(clean))
     }
 }

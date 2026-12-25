@@ -439,7 +439,7 @@ object MmsSupport {
             // MMS carries the same Latin-1 read of UTF-8 an SMS can (#652).
             .map(Mojibake::repair)
             .joinToString("\n")
-        val bodyText = text.ifBlank { subject.trim() }
+        val bodyText = text.ifBlank { Mojibake.repair(subject.trim()) }
         val shownIds = (images + audios + videos + contacts).map { it.id }.toSet()
         val omitted = parts.count {
             mime(it.mime) !in setOf("text/plain", "application/smil") &&
