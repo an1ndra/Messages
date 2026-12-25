@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">Richten Sie zuerst einen Bildschirmsperre (Fingerabdruck, Gesicht oder PIN) auf Ihrem Gerät ein</string>
     <string name="lock_turn_on">Bildschirmsperre einrichten</string>
     <string name="lock_turn_on_hint">Richten Sie eine ein, um die App-Sperre wieder zu aktivieren.</string>
+    <string name="lock_archive_title">Archivierte Chats entsperren</string>
+    <string name="lock_archive_subtitle">Dein Fingerabdruck, Gesicht oder deine PIN bestätigen dich</string>
+    <string name="convo_locked_chat">Gesperrter Chat</string>
+    <string name="convo_locked_archived_snippet">Archiviert · zum Entsperren tippen</string>
+    <string name="convo_archived_badge">ARCHIVIERT</string>
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Als Standard-SMS-App festlegen?</string>
     <string name="default_sms_message">Um Nachrichten zu senden und zu empfangen, muss Messages Ihre Standard-SMS-App sein.</string>

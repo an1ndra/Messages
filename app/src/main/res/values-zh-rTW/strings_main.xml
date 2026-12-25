@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">請先在裝置上設定螢幕鎖定（指紋、人臉或密碼）</string>
     <string name="lock_turn_on">設定螢幕鎖定</string>
     <string name="lock_turn_on_hint">設定後即可重新開啟應用程式鎖定。</string>
+    <string name="lock_archive_title">解鎖已封存的聊天</string>
+    <string name="lock_archive_subtitle">您的指紋、臉部或 PIN 將確認您的身分</string>
+    <string name="convo_locked_chat">已鎖定的聊天</string>
+    <string name="convo_locked_archived_snippet">已封存 · 點按以解鎖</string>
+    <string name="convo_archived_badge">已封存</string>
 
     <string name="default_sms_title">設為預設訊息應用程式？</string>
     <string name="default_sms_message">若要傳送和接收訊息，「訊息」需要設為您預設的 SMS 應用程式。</string>

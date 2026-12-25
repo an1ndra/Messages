@@ -88,6 +88,19 @@ fun verifyForAppUnlock(
     )
 }
 
+/** The same proof to open archived chats while Archive Lock is on (#701). */
+fun verifyForArchiveUnlock(
+    context: android.content.Context,
+    onVerdict: (AppLockVerdict) -> Unit
+) {
+    promptForProof(
+        context,
+        title = R.string.lock_archive_title,
+        subtitle = R.string.lock_archive_subtitle,
+        onVerdict = onVerdict
+    )
+}
+
 private fun promptForProof(
     context: android.content.Context,
     title: Int,

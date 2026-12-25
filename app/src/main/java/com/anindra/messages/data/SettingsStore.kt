@@ -54,6 +54,8 @@ class SettingsStore(context: Context) {
         const val KEY_SIM_SUBSCRIPTION_ID = "sim_subscription_id"
         const val KEY_PINNED_ENABLED = "pinned_enabled"
         const val KEY_ARCHIVING_ENABLED = "archiving_enabled"
+        const val KEY_SHOW_ARCHIVED_IN_MAIN = "show_archived_in_main"
+        const val KEY_ARCHIVE_LOCK_ENABLED = "archive_lock_enabled"
         const val KEY_ARCHIVE_INBOUND_CHOICE_ASKED = "archive_inbound_choice_asked"
         const val KEY_KEEP_ARCHIVED_ON_INBOUND = "keep_archived_on_inbound"
         const val KEY_SWIPE_ACTIONS_ENABLED = "swipe_actions_enabled"
@@ -272,6 +274,14 @@ class SettingsStore(context: Context) {
     var archivingEnabled: Boolean
         get() = prefs.getBoolean(KEY_ARCHIVING_ENABLED, true)
         set(v) { prefs.edit().putBoolean(KEY_ARCHIVING_ENABLED, v).apply(); _revision.value++ }
+
+    var showArchivedInMain: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_ARCHIVED_IN_MAIN, false)
+        set(v) { prefs.edit().putBoolean(KEY_SHOW_ARCHIVED_IN_MAIN, v).apply(); _revision.value++ }
+
+    var archiveLockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ARCHIVE_LOCK_ENABLED, false)
+        set(v) { prefs.edit().putBoolean(KEY_ARCHIVE_LOCK_ENABLED, v).apply(); _revision.value++ }
 
     var blockingEnabled: Boolean
         get() = prefs.getBoolean(KEY_BLOCKING_ENABLED, true)

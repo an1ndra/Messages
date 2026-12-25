@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">Сначала настройте блокировку экрана (отпечаток, лицо или PIN) на устройстве</string>
     <string name="lock_turn_on">Настроить блокировку экрана</string>
     <string name="lock_turn_on_hint">Настройте одну из них, чтобы снова включить блокировку приложения.</string>
+    <string name="lock_archive_title">Разблокировать архивные чаты</string>
+    <string name="lock_archive_subtitle">Ваш отпечаток, лицо или PIN подтверждают личность</string>
+    <string name="convo_locked_chat">Заблокированный чат</string>
+    <string name="convo_locked_archived_snippet">В архиве · нажмите, чтобы разблокировать</string>
+    <string name="convo_archived_badge">В АРХИВЕ</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Сделать приложением SMS по умолчанию?</string>

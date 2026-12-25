@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Thème</string>
     <string name="settings_archiving_title">Archivage</string>
     <string name="settings_archiving_subtitle">Autoriser l\'archivage des conversations</string>
+    <string name="settings_show_archived_in_main_title">Afficher les discussions archivées dans la liste principale</string>
+    <string name="settings_show_archived_in_main_subtitle">Les discussions archivées apparaissent aussi dans la liste principale</string>
+    <string name="settings_archive_lock_title">Verrouiller les discussions archivées</string>
+    <string name="settings_archive_lock_subtitle">Empreinte ou code PIN de l\'appareil requis</string>
     <string name="settings_pinned_title">Conversations épinglées</string>
     <string name="settings_pinned_subtitle">Afficher les conversations épinglées en haut</string>
     <string name="settings_swipe_actions_title">Gestes de balayage</string>

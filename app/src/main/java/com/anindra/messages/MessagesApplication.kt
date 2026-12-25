@@ -88,6 +88,7 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
                     if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                         LockSession.clear()
+                        com.anindra.messages.data.ArchiveLockSession.clear()
                         android.util.Log.d("LockSession", "unlocked=false reason=screen_off")
                     }
                 }

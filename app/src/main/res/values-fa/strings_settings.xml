@@ -65,6 +65,10 @@
     <string name="settings_theme_title">انتخاب پوسته</string>
     <string name="settings_archiving_title">بایگانی</string>
     <string name="settings_archiving_subtitle">اجازه بایگانی گفتگوها</string>
+    <string name="settings_show_archived_in_main_title">نمایش گفتگوهای بایگانی‌شده در فهرست اصلی</string>
+    <string name="settings_show_archived_in_main_subtitle">گفتگوهای بایگانی‌شده در فهرست اصلی هم نمایش داده می‌شوند</string>
+    <string name="settings_archive_lock_title">قفل کردن گفتگوهای بایگانی‌شده</string>
+    <string name="settings_archive_lock_subtitle">نیازمند اثرانگشت یا PIN دستگاه</string>
     <string name="settings_pinned_title">گفتگوهای سنجاق‌شده</string>
     <string name="settings_pinned_subtitle">نمایش گفتگوهای سنجاق‌شده در بالا</string>
     <string name="settings_swipe_actions_title">کنش‌های کشیدن</string>

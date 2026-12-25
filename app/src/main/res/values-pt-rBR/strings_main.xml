@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">Primeiro, configure um bloqueio de tela (impressão digital, rosto ou PIN) no seu dispositivo</string>
     <string name="lock_turn_on">Configurar bloqueio de tela</string>
     <string name="lock_turn_on_hint">Configure um para reativar o Bloqueio do app.</string>
+    <string name="lock_archive_title">Desbloquear conversas arquivadas</string>
+    <string name="lock_archive_subtitle">Sua impressão digital, rosto ou PIN confirma que é você</string>
+    <string name="convo_locked_chat">Conversa bloqueada</string>
+    <string name="convo_locked_archived_snippet">Arquivada · toque para desbloquear</string>
+    <string name="convo_archived_badge">ARQUIVADA</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Definir como app SMS padrão?</string>

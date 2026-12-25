@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Wybierz motyw</string>
     <string name="settings_archiving_title">Archiwizacja</string>
     <string name="settings_archiving_subtitle">Zezwól na archiwizowanie rozmów</string>
+    <string name="settings_show_archived_in_main_title">Pokaż zarchiwizowane czaty na liście głównej</string>
+    <string name="settings_show_archived_in_main_subtitle">Zarchiwizowane czaty pojawiają się także na liście głównej</string>
+    <string name="settings_archive_lock_title">Blokuj zarchiwizowane czaty</string>
+    <string name="settings_archive_lock_subtitle">Wymaga odcisku palca lub kodu PIN urządzenia</string>
     <string name="settings_pinned_title">Przypięte rozmowy</string>
     <string name="settings_pinned_subtitle">Pokazuj przypięte rozmowy na górze</string>
     <string name="settings_swipe_actions_title">Akcje przesunięcia</string>

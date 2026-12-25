@@ -28,6 +28,7 @@ import com.anindra.messages.ui.SettingsGroup
 import com.anindra.messages.ui.SettingsRow
 import com.anindra.messages.ui.SkeletonMessageRow
 import com.anindra.messages.ui.SwipeActionPreview
+import com.anindra.messages.ui.ArchivingSettingsScreen
 import com.anindra.messages.ui.SwipeActionsScreen
 import com.anindra.messages.ui.SwipeConversationItem
 import com.anindra.messages.ui.SwipeDirection
@@ -241,3 +242,21 @@ private fun SwipeActionsPreview() {
     }
 }
 
+@PreviewLightDark
+@Preview(name = "Archiving settings", showBackground = true, widthDp = 380)
+@Composable
+private fun ArchivingSettingsPreview() {
+    Stage {
+        ArchivingSettingsScreen(
+            archiving = true,
+            showArchivedInMain = false,
+            archiveLock = false,
+            keepArchivedOnInbound = false,
+            onArchivingChange = {},
+            onShowArchivedInMainChange = {},
+            onArchiveLockChange = {},
+            onKeepArchivedOnInboundChange = {},
+            onBack = {}
+        )
+    }
+}

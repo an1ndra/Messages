@@ -108,6 +108,10 @@ fun InboxSettingsScreen(
     val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var archiving by remember(revision) { mutableStateOf(vm.settings.archivingEnabled) }
+    var showArchivedInMain by remember(revision) { mutableStateOf(vm.settings.showArchivedInMain) }
+    var archiveLock by remember(revision) { mutableStateOf(vm.settings.archiveLockEnabled) }
+    var keepArchivedOnInbound by remember(revision) { mutableStateOf(vm.settings.keepArchivedOnInbound) }
+    var showArchivingPage by remember { mutableStateOf(false) }
     var pinned by remember(revision) { mutableStateOf(vm.settings.pinnedEnabled) }
     var leftAction by remember(revision) { mutableStateOf(vm.settings.swipeLeftAction) }
     var rightAction by remember(revision) { mutableStateOf(vm.settings.swipeRightAction) }
@@ -124,6 +128,27 @@ fun InboxSettingsScreen(
     var calendarDialog by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
     val blockedNumbers by vm.blockedNumbers().collectAsStateWithLifecycle(emptyList())
+
+    if (showArchivingPage) {
+        ArchivingSettingsScreen(
+            archiving = archiving,
+            showArchivedInMain = showArchivedInMain,
+            archiveLock = archiveLock,
+            keepArchivedOnInbound = keepArchivedOnInbound,
+            onArchivingChange = { archiving = it; vm.settings.archivingEnabled = it },
+            onShowArchivedInMainChange = {
+                showArchivedInMain = it
+                vm.settings.showArchivedInMain = it
+            },
+            onArchiveLockChange = { archiveLock = it; vm.settings.archiveLockEnabled = it },
+            onKeepArchivedOnInboundChange = {
+                keepArchivedOnInbound = it
+                vm.saveArchiveInboundChoice(it)
+            },
+            onBack = { showArchivingPage = false }
+        )
+        return
+    }
 
     if (showSwipeActions) {
         SwipeActionsScreen(
@@ -190,8 +215,9 @@ fun InboxSettingsScreen(
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_archiving_title),
-                    checked = archiving,
-                    onChecked = { archiving = it; vm.settings.archivingEnabled = it }
+                    subtitle = stringResource(R.string.settings_archiving_subtitle),
+                    trailing = { ChangeAffordance() },
+                    onClick = { showArchivingPage = true }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,

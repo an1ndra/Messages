@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">请先在设备上设置屏幕锁定（指纹、人脸或密码）</string>
     <string name="lock_turn_on">设置屏幕锁定</string>
     <string name="lock_turn_on_hint">设置后可重新开启应用锁定。</string>
+    <string name="lock_archive_title">解锁已归档的聊天</string>
+    <string name="lock_archive_subtitle">您的指纹、面容或 PIN 将确认您的身份</string>
+    <string name="convo_locked_chat">已锁定的聊天</string>
+    <string name="convo_locked_archived_snippet">已归档 · 点按以解锁</string>
+    <string name="convo_archived_badge">已归档</string>
 
     <string name="default_sms_title">设为默认消息应用？</string>
     <string name="default_sms_message">要发送和接收消息，消息需要设为您的默认 SMS 应用。</string>

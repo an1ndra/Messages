@@ -65,6 +65,10 @@
     <string name="settings_theme_title">Design wählen</string>
     <string name="settings_archiving_title">Archivierung</string>
     <string name="settings_archiving_subtitle">Archivieren von Unterhaltungen ermöglichen</string>
+    <string name="settings_show_archived_in_main_title">Archivierte Chats in der Hauptliste anzeigen</string>
+    <string name="settings_show_archived_in_main_subtitle">Archivierte Chats erscheinen auch in der Hauptliste</string>
+    <string name="settings_archive_lock_title">Archivierte Chats sperren</string>
+    <string name="settings_archive_lock_subtitle">Fingerabdruck oder Geräte-PIN erforderlich</string>
     <string name="settings_pinned_title">Angeheftete Unterhaltungen</string>
     <string name="settings_pinned_subtitle">Angeheftete Unterhaltungen oben anzeigen</string>
     <string name="settings_swipe_actions_title">Wischaktionen</string>

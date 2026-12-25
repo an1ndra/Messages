@@ -1902,9 +1902,29 @@ fun ChatScreen(
                     Toast.makeText(context, context.getString(R.string.chat_sending_via, label), Toast.LENGTH_SHORT).show()
                 },
                 onArchive = {
-                    vm.archiveConversation(conversationId)
-                    Toast.makeText(context, context.getString(R.string.chat_archived), Toast.LENGTH_SHORT).show()
-                    onBack()
+                    fun doArchive() {
+                        vm.archiveConversation(conversationId)
+                        Toast.makeText(context, context.getString(R.string.chat_archived), Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                    if (vm.settings.archiveLockEnabled) {
+                        verifyForArchiveUnlock(context) { verdict ->
+                            when (verdict) {
+                                AppLockVerdict.Verified -> {
+                                    com.anindra.messages.data.ArchiveLockSession.grant()
+                                    doArchive()
+                                }
+                                AppLockVerdict.NoScreenLock -> Toast.makeText(
+                                    context,
+                                    context.getString(R.string.lock_setup_needed),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                AppLockVerdict.Rejected -> Unit
+                            }
+                        }
+                    } else {
+                        doArchive()
+                    }
                 },
                 onDelete = {
                     if (vm.settings.permanentDeleteEnabled) {

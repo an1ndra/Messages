@@ -277,9 +277,12 @@ fun rememberSearchResults(
     resolved: ResolvedSearchQuery,
     unreadAtTop: Boolean,
     hideLinks: Boolean,
-    messageMatchIds: Set<Long>
+    messageMatchIds: Set<Long>,
+    showArchivedInMain: Boolean = false,
+    archivedSealed: Boolean = false
 ): List<Conversation> = remember(
-    conversations, showArchived, resolved, unreadAtTop, hideLinks, messageMatchIds
+    conversations, showArchived, resolved, unreadAtTop, hideLinks, messageMatchIds,
+    showArchivedInMain, archivedSealed
 ) {
     // Ranked after the sort, not before: unread-at-top re-sorts the whole list,
     // so a contact put first beforehand would be moved back down by it.
@@ -288,7 +291,9 @@ fun rememberSearchResults(
             ConversationList.filter(
                 conversations, showArchived, resolved.text, messageMatchIds,
                 { if (hideLinks) hideUrls(it.snippet) else it.snippet },
-                snippetIsAMatch = resolved.messageFilters == null
+                snippetIsAMatch = resolved.messageFilters == null,
+                showArchivedInMain = showArchivedInMain,
+                archivedSealed = archivedSealed
             )
                 .let { list ->
                     resolved.from?.let { from ->

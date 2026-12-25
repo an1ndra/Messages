@@ -65,6 +65,10 @@
     <string name="settings_theme_title">테마 선택</string>
     <string name="settings_archiving_title">보관</string>
     <string name="settings_archiving_subtitle">대화 보관 허용</string>
+    <string name="settings_show_archived_in_main_title">메인 목록에 보관된 채팅 표시</string>
+    <string name="settings_show_archived_in_main_subtitle">보관된 채팅도 메인 목록에 표시됩니다</string>
+    <string name="settings_archive_lock_title">보관된 채팅 잠금</string>
+    <string name="settings_archive_lock_subtitle">지문 또는 기기 PIN 필요</string>
     <string name="settings_pinned_title">고정된 대화</string>
     <string name="settings_pinned_subtitle">상단에 고정된 대화 표시</string>
     <string name="settings_swipe_actions_title">스와이프 작업</string>

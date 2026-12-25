@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">まずデバイスに画面ロック（指紋、顔、PIN）を設定してください</string>
     <string name="lock_turn_on">画面ロックを設定</string>
     <string name="lock_turn_on_hint">アプリロックを再度オンにするには、まず設定してください。</string>
+    <string name="lock_archive_title">アーカイブ済みチャットのロックを解除</string>
+    <string name="lock_archive_subtitle">指紋、顔、PINで本人確認ができます</string>
+    <string name="convo_locked_chat">ロックされたチャット</string>
+    <string name="convo_locked_archived_snippet">アーカイブ済み · タップしてロック解除</string>
+    <string name="convo_archived_badge">アーカイブ済み</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">デフォルトのSMSアプリに設定しますか？</string>

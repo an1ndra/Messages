@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">Configurez d\'abord un verrouillage d\'écran (empreinte digitale, visage ou PIN) sur votre appareil</string>
     <string name="lock_turn_on">Configurer le verrouillage d\'écran</string>
     <string name="lock_turn_on_hint">Configurez-en un pour réactiver le verrouillage de l\'application.</string>
+    <string name="lock_archive_title">Déverrouiller les discussions archivées</string>
+    <string name="lock_archive_subtitle">Votre empreinte, visage ou code PIN confirme votre identité</string>
+    <string name="convo_locked_chat">Discussion verrouillée</string>
+    <string name="convo_locked_archived_snippet">Archivée · touchez pour déverrouiller</string>
+    <string name="convo_archived_badge">ARCHIVÉE</string>
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Définir comme application SMS par défaut ?</string>
     <string name="default_sms_message">Pour envoyer et recevoir des messages, Messages doit être votre application SMS par défaut.</string>

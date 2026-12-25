@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">Primero configura un bloqueo de pantalla (huella, rostro o PIN) en tu dispositivo</string>
     <string name="lock_turn_on">Configurar bloqueo de pantalla</string>
     <string name="lock_turn_on_hint">Configura uno para volver a activar el bloqueo de la app.</string>
+    <string name="lock_archive_title">Desbloquear chats archivados</string>
+    <string name="lock_archive_subtitle">Tu huella, rostro o PIN confirman que eres tú</string>
+    <string name="convo_locked_chat">Chat bloqueado</string>
+    <string name="convo_locked_archived_snippet">Archivado · toca para desbloquear</string>
+    <string name="convo_archived_badge">ARCHIVADO</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">¿Establecer como app SMS predeterminada?</string>

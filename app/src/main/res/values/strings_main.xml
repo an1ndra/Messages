@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">Set up a screen lock (fingerprint, face, or PIN) on your device first</string>
     <string name="lock_turn_on">Set up screen lock</string>
     <string name="lock_turn_on_hint">Set one up to turn App lock back on.</string>
+    <string name="lock_archive_title">Unlock archived chats</string>
+    <string name="lock_archive_subtitle">Your fingerprint, face or PIN confirms this is you</string>
+    <string name="convo_locked_chat">Locked chat</string>
+    <string name="convo_locked_archived_snippet">Archived · tap to unlock</string>
+    <string name="convo_archived_badge">ARCHIVED</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Set as default SMS app?</string>

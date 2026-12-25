@@ -194,29 +194,22 @@ onOpenAccessibility: () -> Unit = {},
                         modifier = Modifier.padding(16.dp)
                     )
                 } else {
-                    searchResults.forEach { option ->
-                        val label = context.getString(option.rowRes)
-                        val screen = context.getString(option.screenRes)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                    SettingsGroup {
+                        searchResults.forEachIndexed { index, option ->
+                            SettingsRow(
+                                position = when (index) {
+                                    0 -> if (searchResults.size == 1) RowPosition.SINGLE else RowPosition.FIRST
+                                    searchResults.lastIndex -> RowPosition.LAST
+                                    else -> RowPosition.MIDDLE
+                                },
+                                title = context.getString(option.rowRes),
+                                subtitle = context.getString(option.screenRes),
+                                onClick = {
                                     onSearchNavigate(option.route, option.rowRes)
                                     searching = false
                                     query = ""
                                 }
-                                .heightIn(min = 64.dp)
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Column {
-                                Text(label, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    screen,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            )
                         }
                     }
                 }

@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">أنشئ أولاً قفل شاشة (بصمة وجه، بصمة إصبع، أو رقم سري) على جهازك</string>
     <string name="lock_turn_on">إعداد قفل الشاشة</string>
     <string name="lock_turn_on_hint">أنشئ قفل شاشة لإعادة تفعيل قفل التطبيق.</string>
+    <string name="lock_archive_title">فتح المحادثات المؤرشفة</string>
+    <string name="lock_archive_subtitle">بصمتك أو وجهك أو رمز PIN يؤكد هويتك</string>
+    <string name="convo_locked_chat">محادثة مقفلة</string>
+    <string name="convo_locked_archived_snippet">مؤرشفة · انقر للفتح</string>
+    <string name="convo_archived_badge">مؤرشفة</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">تعيين كتطبيق رسائل SMS الافتراضي؟</string>
