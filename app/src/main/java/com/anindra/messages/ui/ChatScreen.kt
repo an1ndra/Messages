@@ -411,6 +411,7 @@ internal fun ChatBubble(
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
         searchQuery = if (isLockedAndHidden) null else searchQuery,
         searchHighlightAlpha = searchHighlightAlpha,
+        linksEnabled = !isSelected,
         onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
             { number ->
                 try {
@@ -3356,8 +3357,14 @@ private fun rememberLinkedText(
     searchQuery: String? = null,
     searchHighlightAlpha: Float = 1f,
     onOtpClick: ((String) -> Unit)? = null,
-    onPhoneClick: ((String) -> Unit)? = null
+    onPhoneClick: ((String) -> Unit)? = null,
+    linksEnabled: Boolean = true
 ): AnnotatedString {
+    // A selected bubble inverts its colours; annotated ranges paint
+    // invisible against the selected background, so plain text there.
+    if (!linksEnabled) return remember(body, hide) {
+        AnnotatedString(if (hide) hideUrls(body) else body)
+    }
     val otpContext = LocalContext.current
     val effectiveOtpClick: (String) -> Unit = onOtpClick ?: { code ->
         com.anindra.messages.data.SensitiveClipboard.copySensitive(
@@ -3471,7 +3478,6 @@ private fun styledBody(
                 otpRanges.none { s -> r.first <= s.last && s.first <= r.last }
         }.forEach { r ->
             val range = iso.remap(r)
-            android.util.Log.d("BubblePhone", "range=$range text=${iso.text.substring(range.first, range.last + 1)}")
             out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
             out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
             out.addLink(
@@ -3679,6 +3685,7 @@ fun MessageRow(
         hideLinks && !isLockedAndHidden,
         onLinkClick = { pendingUrl = it },
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
+        linksEnabled = !isSelected,
         onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
             { number ->
                 try {
