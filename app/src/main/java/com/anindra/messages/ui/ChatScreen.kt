@@ -48,6 +48,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -3904,9 +3905,15 @@ internal fun ImagePreview(
     uri: String,
     onDismiss: () -> Unit,
     onSave: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pages: List<String> = emptyList(),
+    pageIndex: Int = -1,
+    onPageChange: ((Int) -> Unit)? = null
 ) {
     BackHandler(onBack = onDismiss)
+    LaunchedEffect(uri) {
+        android.util.Log.d("ImageViewer", "uri=$uri")
+    }
     var scale by remember(uri) { mutableFloatStateOf(ViewerZoom.MIN) }
     var offset by remember(uri) { mutableStateOf(Offset.Zero) }
     var viewport by remember(uri) { mutableStateOf(Size.Zero) }
@@ -3975,6 +3982,28 @@ internal fun ImagePreview(
                             )
                         )
                     }
+                }
+                // Swipe to the next/previous picture while fitted (#669);
+                // while zoomed the same drag pans instead, handled above.
+                .pointerInput(uri, pageIndex, pages) {
+                    if (onPageChange == null || pages.size <= 1) return@pointerInput
+                    val thresholdPx = 120.dp.toPx()
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            if (scale <= ViewerZoom.MIN + 0.01f) {
+                                totalDrag += dragAmount
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = {
+                            ViewerZoom.pageForDrag(totalDrag, thresholdPx, pageIndex, pages.size)
+                                ?.let(onPageChange)
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f }
+                    )
                 }
                 // A single tap still dismisses, but it has to be decided here:
                 // with a double tap registered, the detector holds the tap for

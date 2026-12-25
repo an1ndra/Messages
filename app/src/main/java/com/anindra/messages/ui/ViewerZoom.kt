@@ -44,6 +44,18 @@ internal object ViewerZoom {
      * the point under the fingers is what makes a pinch feel attached to the
      * picture instead of pulling everything towards the middle.
      */
+    /**
+     * The page a finished horizontal drag lands on (#669): drag left past
+     * [thresholdPx] moves to the next picture, drag right to the previous.
+     * Null when the drag was too short or there is no page that way.
+     */
+    fun pageForDrag(totalDragPx: Float, thresholdPx: Float, index: Int, count: Int): Int? = when {
+        count <= 1 || index !in 0 until count -> null
+        totalDragPx <= -thresholdPx -> (index + 1).takeIf { it < count }
+        totalDragPx >= thresholdPx -> (index - 1).takeIf { it >= 0 }
+        else -> null
+    }
+
     fun anchoredPan(
         pan: Float,
         offset: Float,

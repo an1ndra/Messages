@@ -830,8 +830,13 @@ onBack: () -> Unit,
     }
 
     previewAttachment?.let { attachment ->
+        val imagePages = attachments.filter { it.mediaType == "image" }
+        val pageIndex = imagePages.indexOfFirst { it.messageId == attachment.messageId }
         ImagePreview(
             uri = attachment.mediaUri,
+            pages = imagePages.map { it.mediaUri },
+            pageIndex = pageIndex,
+            onPageChange = { index -> imagePages.getOrNull(index)?.let { previewAttachment = it } },
             onSave = { vm.saveMessageImage(attachment.messageId) },
             onDismiss = {
                 previewAttachment = null

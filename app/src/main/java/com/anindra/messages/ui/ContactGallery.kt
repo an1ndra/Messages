@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
@@ -284,7 +286,14 @@ internal fun ContactMediaGrid(
                     val groups = remember(visible, zone) {
                         MediaDateGroups.group(visible, zone)
                     }
+                    // Saveable per tab: closing the viewer and returning to
+                    // the browser must land where the reader was (#669),
+                    // instead of resetting to the newest attachments.
+                    val listState = rememberSaveable(tab, saver = LazyListState.Saver) {
+                        LazyListState()
+                    }
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
