@@ -101,6 +101,8 @@
 
     <!-- Copy & links -->
     <string name="chat_copied">복사됨</string>
+    <string name="chat_phone_number">전화번호</string>
+    <string name="chat_copy_number">번호 복사</string>
     <string name="chat_link_copied">링크가 복사되었습니다</string>
     <string name="chat_copy_link">링크 복사</string>
     <string name="chat_link_caution">주의: 외부 링크</string>

@@ -1,5 +1,23 @@
 # TODO
 
+## #702 Tappable phone numbers in messages (2026-12-25)
+
+Phone numbers in a bubble are now underlined like links and tappable,
+opening the dialer directly (native link behaviour, no custom
+dialog/toolbar). Bubble text also sits in a SelectionContainer, so
+Android's own selection toolbar (Copy/Share, Call via text
+classification) is the system UI for selected text. Detection is shape-first
+(`PhoneNumberDetector`: optional +, separators, 7–15 digits) then
+validated with libphonenumber for the device region, so fictional
+numbers, dates, amounts, cards and tracking strings never get a Call
+action. OTP ranges claim their digits first and keep tap-to-copy.
+Tracking numbers and other digit-bearing codes (`CodeDetector`) get
+the same underline with tap-to-copy, never a Call action.
+
+- Tests: `PhoneNumberDetectorTest` (shapes + false positives);
+  `scripts/test-phone-number-tap.sh` passes 6/0 on emulator-5556
+  (dialog on tap, OTP unaffected).
+
 ## Date-grouped Media browser and default durations (2026-12-23)
 
 The contact Media browser now groups Video, Photos and Audio by local day

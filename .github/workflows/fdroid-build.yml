@@ -1,0 +1,64 @@
+name: F-Droid Build
+
+# The build F-Droid makes from source, on every pull request: release
+# variant, unsigned in CI (the release workflow's signing check and the
+# F-Droid build server apply their keys afterwards). Catches
+# release-only breakage (minify, resources, signing config) that the
+# PR Build workflow's debug APK cannot see, before it reaches a
+# release tag. Complements pr-build.yml; unit tests stay there.
+
+on:
+  pull_request:
+    branches: [main, Develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fdroid-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fdroid-build:
+    name: F-Droid release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: github.event.pull_request.draft == false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate Gradle wrapper & set up Gradle
+        uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
+        with:
+          validate-wrappers: true
+
+      # Same retry shape as pr-build.yml: a cold-cache Maven 404 must not
+      # be the reason a good pull request goes red.
+      - name: Build release APK (unsigned, as F-Droid builds it)
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon assembleRelease; then
+              exit 0
+            fi
+            echo "::warning::Gradle attempt ${attempt} failed; retrying"
+            rm -rf "${HOME}/.gradle/caches/modules-2"
+            sleep $((attempt * 10))
+          done
+          echo "::error::Gradle failed after 3 attempts"
+          exit 1
+
+      - name: Upload release APK
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fdroid-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore

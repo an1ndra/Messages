@@ -98,6 +98,8 @@
     <string name="chat_locked">Gesperrt</string>
     <!-- Copy & links -->
     <string name="chat_copied">Kopiert</string>
+    <string name="chat_phone_number">Telefonnummer</string>
+    <string name="chat_copy_number">Nummer kopieren</string>
     <string name="chat_link_copied">Link kopiert</string>
     <string name="chat_copy_link">Link kopieren</string>
     <string name="chat_link_caution">Achtung: externer Link</string>
