@@ -101,6 +101,8 @@
 
     <!-- Copy & links -->
     <string name="chat_copied">Copied</string>
+    <string name="chat_phone_number">Phone number</string>
+    <string name="chat_copy_number">Copy number</string>
     <string name="chat_link_copied">Link copied</string>
     <string name="chat_copy_link">Copy link</string>
     <string name="chat_link_caution">Caution: external link</string>

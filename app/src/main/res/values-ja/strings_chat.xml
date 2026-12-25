@@ -101,6 +101,8 @@
 
     <!-- Copy & links -->
     <string name="chat_copied">コピーしました</string>
+    <string name="chat_phone_number">電話番号</string>
+    <string name="chat_copy_number">番号をコピー</string>
     <string name="chat_link_copied">リンクをコピーしました</string>
     <string name="chat_copy_link">リンクをコピー</string>
     <string name="chat_link_caution">注意: 外部リンク</string>

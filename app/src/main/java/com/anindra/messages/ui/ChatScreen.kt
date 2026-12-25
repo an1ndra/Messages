@@ -382,6 +382,7 @@ internal fun ChatBubble(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     // The bubble is aligned by logical Start/End, so "mine" sits on the physical
@@ -409,7 +410,18 @@ internal fun ChatBubble(
         onLinkClick = { pendingUrl = it },
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
         searchQuery = if (isLockedAndHidden) null else searchQuery,
-        searchHighlightAlpha = searchHighlightAlpha
+        searchHighlightAlpha = searchHighlightAlpha,
+        linksEnabled = !isSelected,
+        onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            null
+        }
     )
     // Content, not a direction computed here: each line is laid out in the
     // direction its own first strong character gives, which is what Google
@@ -470,7 +482,6 @@ internal fun ChatBubble(
             openUrl(context, url)
         }
     }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -531,16 +542,18 @@ internal fun ChatBubble(
                                         onLongClick = { onLongPress() }
                                     )
                             ) {
-                                Text(
-                                    text = bodyText,
-                                    style = bodyStyle,
-                                    modifier = Modifier
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                        .semantics {
-                                            if (isSearchFocus) contentDescription =
-                                                A11y.describe(bodyText.text, searchResultLabel)
-                                        }
-                                )
+                                SelectionContainer {
+                                    Text(
+                                        text = bodyText,
+                                        style = bodyStyle,
+                                        modifier = Modifier
+                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            .semantics {
+                                                if (isSearchFocus) contentDescription =
+                                                    A11y.describe(bodyText.text, searchResultLabel)
+                                            }
+                                    )
+                                }
                             }
                         }
                     }
@@ -571,16 +584,18 @@ internal fun ChatBubble(
                             onLongClick = { onLongPress() }
                         )
                     ) {
-                        Text(
-                            text = bodyText,
-                            style = bodyStyle,
-                            modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .semantics {
-                                    if (isSearchFocus) contentDescription =
-                                        A11y.describe(bodyText.text, searchResultLabel)
-                                }
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = bodyText,
+                                style = bodyStyle,
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    .semantics {
+                                        if (isSearchFocus) contentDescription =
+                                            A11y.describe(bodyText.text, searchResultLabel)
+                                    }
+                            )
+                        }
                     }
                 }
                 if (msg.starred) {
@@ -3341,8 +3356,15 @@ private fun rememberLinkedText(
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     searchQuery: String? = null,
     searchHighlightAlpha: Float = 1f,
-    onOtpClick: ((String) -> Unit)? = null
+    onOtpClick: ((String) -> Unit)? = null,
+    onPhoneClick: ((String) -> Unit)? = null,
+    linksEnabled: Boolean = true
 ): AnnotatedString {
+    // A selected bubble inverts its colours; annotated ranges paint
+    // invisible against the selected background, so plain text there.
+    if (!linksEnabled) return remember(body, hide) {
+        AnnotatedString(if (hide) hideUrls(body) else body)
+    }
     val otpContext = LocalContext.current
     val effectiveOtpClick: (String) -> Unit = onOtpClick ?: { code ->
         com.anindra.messages.data.SensitiveClipboard.copySensitive(
@@ -3361,9 +3383,17 @@ private fun rememberLinkedText(
     // coroutine lands — every link bubble flashes its URL when the option is
     // turned on. Hiding removes content, so resolve it before the first paint;
     // hideUrls memoizes, so this is a cache hit on recomposition.
+    val phoneRegion = remember { java.util.Locale.getDefault().country }
+    fun phonesIn(text: String): List<IntRange> =
+        if (onPhoneClick == null) emptyList() else PhoneNumberDetector.findRanges(text) { candidate ->
+            runCatching {
+                android.telephony.PhoneNumberUtils.formatNumberToE164(candidate, phoneRegion)
+            }.getOrNull() != null
+        }
     val base = if (hide) {
-        remember(body) {
-            styledBody(hideUrls(body), linkColor, emptyMap(), null, null)
+        remember(body, phoneRegion) {
+            val redacted = hideUrls(body)
+            styledBody(redacted, linkColor, emptyMap(), null, null, phonesIn(redacted), onPhoneClick)
         }
     } else {
         produceState(AnnotatedString(body), body, highlight, textColor, linkColor) {
@@ -3376,7 +3406,7 @@ private fun rememberLinkedText(
                             (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
                         }
                 } else emptyMap()
-                styledBody(body, linkColor, urls, onLinkClick, effectiveOtpClick)
+                styledBody(body, linkColor, urls, onLinkClick, effectiveOtpClick, phonesIn(body), onPhoneClick)
             }
         }.value
     }
@@ -3399,7 +3429,9 @@ private fun styledBody(
     linkColor: Color,
     urls: Map<IntRange, String>,
     onLinkClick: ((String) -> Unit)?,
-    onOtpClick: ((String) -> Unit)? = null
+    onOtpClick: ((String) -> Unit)? = null,
+    phones: List<IntRange> = emptyList(),
+    onPhoneClick: ((String) -> Unit)? = null
 ): AnnotatedString {
     val iso = BidiText.isolateNumberRuns(body, urls.keys.toList())
     android.util.Log.d(
@@ -3421,9 +3453,9 @@ private fun styledBody(
         out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
         out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
     }
-    OtpDetector.findRanges(body)
+    val otpRanges = OtpDetector.findRanges(body)
         .filter { r -> urls.keys.none { s -> r.first >= s.first && r.last <= s.last } }
-        .forEach { r ->
+    otpRanges.forEach { r ->
             val range = iso.remap(r)
             out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
             out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
@@ -3439,6 +3471,49 @@ private fun styledBody(
                 )
             }
         }
+    android.util.Log.d("BubblePhone", "ranges=${phones.size}")
+    if (onPhoneClick != null) {
+        phones.filter { r ->
+            urls.keys.none { s -> r.first >= s.first && r.last <= s.last } &&
+                otpRanges.none { s -> r.first <= s.last && s.first <= r.last }
+        }.forEach { r ->
+            val range = iso.remap(r)
+            out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
+            out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+            out.addLink(
+                LinkAnnotation.Clickable(
+                    tag = "phone",
+                    linkInteractionListener = {
+                        android.util.Log.d("BubblePhone", "clicked=${body.substring(r)}")
+                        onPhoneClick(body.substring(r))
+                    }
+                ),
+                range.first, range.last + 1
+            )
+        }
+    }
+    if (onPhoneClick != null && onOtpClick != null) {
+        CodeDetector.findRanges(body)
+            .filter { r ->
+                urls.keys.none { s -> r.first >= s.first && r.last <= s.last } &&
+                    otpRanges.none { s -> r.first <= s.last && s.first <= r.last } &&
+                    phones.none { s -> r.first <= s.last && s.first <= r.last }
+            }
+            .forEach { r ->
+                val range = iso.remap(r)
+                out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
+                out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+                out.addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "code",
+                        linkInteractionListener = {
+                            onOtpClick(body.substring(r).filter { it.isLetterOrDigit() })
+                        }
+                    ),
+                    range.first, range.last + 1
+                )
+            }
+    }
     return out.toAnnotatedString()
 }
 
@@ -3601,6 +3676,7 @@ fun MessageRow(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     val bodyText = rememberLinkedText(
@@ -3608,7 +3684,18 @@ fun MessageRow(
         highlightLinks && !isLockedAndHidden,
         hideLinks && !isLockedAndHidden,
         onLinkClick = { pendingUrl = it },
-        textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface
+        textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
+        linksEnabled = !isSelected,
+        onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            null
+        }
     )
 
     // cache derived text/sim so an unlock doesn't recompute row allocations
@@ -3648,7 +3735,6 @@ fun MessageRow(
             openUrl(context, url)
         }
     }
-
     Column(
         horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth()
@@ -3673,13 +3759,15 @@ fun MessageRow(
                                     onLongClick = { onLongPress() }
                                 )
                         ) {
-                            Text(
-                                text = bodyText,
-                                style = MaterialTheme.typography.bodyLarge.merge(
-                                    TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                                ),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+                            SelectionContainer {
+                                Text(
+                                    text = bodyText,
+                                    style = MaterialTheme.typography.bodyLarge.merge(
+                                        TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -3712,13 +3800,15 @@ fun MessageRow(
                         onLongClick = { onLongPress() }
                     )
                 ) {
-                    Text(
-                        text = bodyText,
-                        style = MaterialTheme.typography.bodyLarge.merge(
-                            TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                        ),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = bodyText,
+                            style = MaterialTheme.typography.bodyLarge.merge(
+                                TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                            ),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }
