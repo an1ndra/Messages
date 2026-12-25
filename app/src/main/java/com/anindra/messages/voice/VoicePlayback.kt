@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
@@ -213,7 +215,7 @@ object VoicePlayback {
         durations[uri]?.let { return it }
         val measured = withContext(Dispatchers.IO) {
             val retriever = MediaMetadataRetriever()
-            try {
+            val fromRetriever = try {
                 retriever.setDataSource(context.applicationContext, Uri.parse(uri))
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull()?.toInt()
@@ -223,9 +225,43 @@ object VoicePlayback {
             } finally {
                 runCatching { retriever.release() }
             }
+            val measured = if (fromRetriever != null && fromRetriever > 0) {
+                fromRetriever
+            } else {
+                extractorDurationMs(context, uri)
+            }
+            if (measured != null && measured > 0) {
+                measured
+            } else {
+                MediaDuration.measureBlocking(context.applicationContext, uri)
+            }
         } ?: return 0
         durations[uri] = measured
         return measured
+    }
+
+    /** Some devices (and the headless test runner) stub MediaMetadataRetriever
+     *  while MediaExtractor still reports the track's container duration. */
+    private fun extractorDurationMs(context: Context, uri: String): Int? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(context.applicationContext, Uri.parse(uri), null)
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true &&
+                    format.containsKey(MediaFormat.KEY_DURATION)
+                ) {
+                    val us = format.getLong(MediaFormat.KEY_DURATION)
+                    if (us > 0L) return (us / 1000L).toInt()
+                }
+            }
+            null
+        } catch (t: Throwable) {
+            Log.w(TAG, "could not extract the length of $uri: ${t.message}")
+            null
+        } finally {
+            runCatching { extractor.release() }
+        }
     }
 
     private fun startTicker(mediaPlayer: MediaPlayer) {

@@ -74,6 +74,15 @@ android {
     }
 }
 
+// StoreScreenshotTest and FeatureGraphicTest assert on files under fastlane/,
+// which Gradle does not otherwise know are test inputs: editing
+// the artwork left the test task UP-TO-DATE and reported a stale pass.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("fastlane/metadata/android"))
+        .withPropertyName("fastlaneMetadata")
+        .optional()
+}
+
 dependencies {
     implementation(project(":mms"))
     implementation(libs.androidx.core.ktx)

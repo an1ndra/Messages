@@ -3,6 +3,7 @@ package com.anindra.messages.ui.previews
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,8 @@ import com.anindra.messages.ui.ContactMediaEmpty
 import com.anindra.messages.ui.ContactMediaGrid
 import com.anindra.messages.ui.ContactMediaTabs
 import com.anindra.messages.ui.ContactMediaTile
+import com.anindra.messages.ui.MediaBadge
+import com.anindra.messages.ui.MediaDateHeader
 import com.anindra.messages.ui.ContactVoiceRow
 import com.anindra.messages.ui.ContactGallery
 import com.anindra.messages.ui.ContactImagesCard
@@ -303,16 +306,19 @@ private fun EmptyStatesPreview() {
 @Composable
 private fun ContactMediaGalleryPreview() {
     Stage {
-        ContactMediaGrid(
-            attachments = listOf(
-                ConversationAttachment(1, "image", "content://preview/1", SAMPLE_TS, false),
-                ConversationAttachment(2, "image", "content://preview/2", SAMPLE_TS_OLD, true),
-                ConversationAttachment(3, "image", "content://preview/3", SAMPLE_TS_OLD, false),
-                ConversationAttachment(4, "video", "content://preview/4", SAMPLE_TS_OLD, false),
-                ConversationAttachment(5, "audio", "content://preview/5", SAMPLE_TS_OLD, false)
-            ),
-            onOpen = {}
-        )
+        Box(Modifier.fillMaxWidth().height(360.dp)) {
+            ContactMediaGrid(
+                attachments = listOf(
+                    ConversationAttachment(1, "image", "content://preview/1", SAMPLE_TS, false),
+                    ConversationAttachment(2, "image", "content://preview/2", SAMPLE_TS_OLD, true),
+                    ConversationAttachment(3, "image", "content://preview/3", SAMPLE_TS_OLD, false),
+                    ConversationAttachment(4, "video", "content://preview/4", SAMPLE_TS_OLD, false),
+                    ConversationAttachment(5, "audio", "content://preview/5", SAMPLE_TS_OLD, false)
+                ),
+                onOpen = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -355,6 +361,25 @@ private fun ContactMediaPartsPreview() {
         ContactVoiceRow(
             ConversationAttachment(12, "audio", "content://preview/12", SAMPLE_TS_OLD, false)
         )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Media date section header and badges", showBackground = true, widthDp = 380)
+@Composable
+private fun MediaDateSectionPreview() {
+    Stage {
+        Column {
+            MediaDateHeader("Today")
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MediaBadge("9:42 AM")
+                MediaBadge("Dec 18")
+                MediaBadge("0:42")
+            }
+        }
     }
 }
 

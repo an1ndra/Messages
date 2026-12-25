@@ -747,10 +747,10 @@ onBack: () -> Unit,
             val cs = MaterialTheme.colorScheme
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = cs.surfaceContainer
+                color = cs.background
             ) {
                 Scaffold(
-                    containerColor = cs.surfaceContainer,
+                    containerColor = cs.background,
                     topBar = {
                         TopAppBar(
                             title = { Text(stringResource(R.string.contact_media_title)) },
@@ -763,19 +763,16 @@ onBack: () -> Unit,
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = cs.surfaceContainer
+                                containerColor = cs.background
                             )
                         )
                     }
                 ) { inner ->
-                    val browserScroll = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .padding(inner)
                             .fillMaxSize()
-                            .verticalScroll(browserScroll)
                     ) {
-                        Spacer(Modifier.height(8.dp))
                         ContactMediaGrid(
                             attachments = attachments,
                             onOpen = { attachment ->
@@ -791,11 +788,10 @@ onBack: () -> Unit,
                                     "image" -> previewAttachment = attachment
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxSize(),
                             initialTab = mediaBrowserTab,
                             onTabSelected = { mediaBrowserTab = it }
                         )
-                        Spacer(Modifier.height(24.dp))
                     }
                 }
             }
