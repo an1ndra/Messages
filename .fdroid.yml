@@ -1,0 +1,18 @@
+Categories:
+  - Phone & SMS
+License: GPL-3.0-only
+AuthorName: Anindra
+SourceCode: https://github.com/an1ndra/Messages
+IssueTracker: https://github.com/an1ndra/Messages/issues
+Changelog: https://github.com/an1ndra/Messages/releases
+
+RepoType: git
+Repo: https://github.com/an1ndra/Messages.git
+
+Builds:
+  - versionName: 1.0.38
+    versionCode: 41
+    commit: master
+    subdir: app
+    gradle:
+      - yes

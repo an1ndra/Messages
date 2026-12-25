@@ -1,11 +1,13 @@
 name: F-Droid Build (manual)
 
-# The build F-Droid makes from source, run manually like Develop Build:
-# release variant, unsigned in CI (the release workflow's signing check
-# and the F-Droid build server apply their keys afterwards). Catches
-# release-only breakage (minify, resources, signing config) that the
-# PR Build workflow's debug APK cannot see, before it reaches a
-# release tag. Complements pr-build.yml; unit tests stay there.
+# A real F-Droid build of the selected branch, run manually like Develop
+# Build: fdroidserver builds the app from source using the in-source
+# .fdroid.yml metadata (the method documented at
+# https://f-droid.org/docs/Building_Applications/), producing the same
+# unsigned APK F-Droid's build server produces. Catches release-only
+# breakage (minify, resources, signing config) that the PR Build
+# workflow's debug APK cannot see. Complements pr-build.yml; unit
+# tests stay there.
 
 on:
   workflow_dispatch:
@@ -21,7 +23,7 @@ jobs:
   fdroid-build:
     name: F-Droid release build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,25 +39,40 @@ jobs:
         with:
           validate-wrappers: true
 
-      # Same retry shape as pr-build.yml: a cold-cache Maven 404 must not
-      # be the reason a good pull request goes red.
-      - name: Build release APK (unsigned, as F-Droid builds it)
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        with:
+          packages: 'platform-tools'
+
+      - name: Install fdroidserver and gradlew-fdroid
         run: |
-          for attempt in 1 2 3; do
-            if ./gradlew --no-daemon assembleRelease; then
-              exit 0
-            fi
-            echo "::warning::Gradle attempt ${attempt} failed; retrying"
-            rm -rf "${HOME}/.gradle/caches/modules-2"
-            sleep $((attempt * 10))
-          done
-          echo "::error::Gradle failed after 3 attempts"
-          exit 1
+          python3 -m pip install --user fdroidserver
+          git clone --depth 1 https://gitlab.com/fdroid/gradlew-fdroid.git "$RUNNER_TEMP/gradlew-fdroid"
+          SITE="$(python3 -c 'import fdroidserver, os; print(os.path.dirname(fdroidserver.__file__))')"
+          cp "$RUNNER_TEMP/gradlew-fdroid/gradlew-fdroid" "$SITE/gradlew-fdroid"
+          chmod +x "$SITE/gradlew-fdroid"
+
+      - name: Point the metadata at this commit and pre-clone the source
+        run: |
+          sed -i "s/commit: master/commit: ${{ github.sha }}/" .fdroid.yml
+          cat > config.yml <<EOF
+          sdk_path: "$ANDROID_HOME"
+          java_paths:
+            21: "$JAVA_HOME"
+          EOF
+          # fdroidserver expects the srclib clone to already exist when
+          # building in-source; clone it at the dispatched commit.
+          git clone --filter=blob:none https://github.com/an1ndra/Messages.git build/com.anindra.messages
+          git -C build/com.anindra.messages checkout -q "${{ github.sha }}"
+
+      # --test directs output to tmp/ instead of a repository's unsigned/.
+      - name: Run fdroid build
+        run: ~/.local/bin/fdroid build --test
 
       - name: Upload release APK
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fdroid-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: tmp/*.apk
           if-no-files-found: ignore
