@@ -1,22 +1,20 @@
-name: F-Droid Build
+name: F-Droid Build (manual)
 
-# The build F-Droid makes from source, on every pull request: release
-# variant, unsigned in CI (the release workflow's signing check and the
-# F-Droid build server apply their keys afterwards). Catches
+# The build F-Droid makes from source, run manually like Develop Build:
+# release variant, unsigned in CI (the release workflow's signing check
+# and the F-Droid build server apply their keys afterwards). Catches
 # release-only breakage (minify, resources, signing config) that the
 # PR Build workflow's debug APK cannot see, before it reaches a
 # release tag. Complements pr-build.yml; unit tests stay there.
 
 on:
-  pull_request:
-    branches: [main, Develop]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: fdroid-build-${{ github.event.pull_request.number }}
+  group: fdroid-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,7 +22,6 @@ jobs:
     name: F-Droid release build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    if: github.event.pull_request.draft == false
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
