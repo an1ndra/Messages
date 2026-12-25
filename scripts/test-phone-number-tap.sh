@@ -72,14 +72,15 @@ for FRAC in 0.35 0.45 0.55 0.65; do
         [ -n "$C" ] || continue
         set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
         dump_retry
-        if grep -Fq "Phone number" "$TMP/ui.xml"; then FOUND=1; break 2; fi
+        if grep -Fq "Call" "$TMP/ui.xml" && grep -Fq "Share" "$TMP/ui.xml"; then FOUND=1; break 2; fi
         adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
     done
 done
-[ "$FOUND" = 1 ] && ok "phone dialog appears on tap" || bad "phone dialog appears on tap"
+[ "$FOUND" = 1 ] && ok "phone toolbar appears on tap" || bad "phone toolbar appears on tap"
 if [ "$FOUND" = 1 ]; then
-    grep -Fq "Call" "$TMP/ui.xml" && ok "dialog offers Call" || bad "dialog offers Call"
-    grep -Fq "Copy number" "$TMP/ui.xml" && ok "dialog offers Copy number" || bad "dialog offers Copy number"
+    grep -Fq "Call" "$TMP/ui.xml" && ok "toolbar offers Call" || bad "toolbar offers Call"
+    grep -Fq "Copy" "$TMP/ui.xml" && ok "toolbar offers Copy" || bad "toolbar offers Copy"
+    grep -Fq "Share" "$TMP/ui.xml" && ok "toolbar offers Share" || bad "toolbar offers Share"
     adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
 fi
 
@@ -98,22 +99,22 @@ done
 [ "$FOUND" = 1 ] && ok "OTP tap does not open the phone dialog" \
                  || bad "OTP tap does not open the phone dialog"
 
-info "Tapping the tracking number copies it instead of showing the phone dialog"
+adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
+
+info "Tapping the tracking number shows Copy/Share, not the call toolbar"
 FOUND=0
-for FRAC in 0.15 0.25 0.35 0.45; do
-    for YFRAC in 0.85; do
-        adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 2>&1; sleep 3
-        dump_retry
-        C=$(tap_at "$BODY" "$FRAC" "$YFRAC")
-        [ -n "$C" ] || continue
-        set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
-        dump_retry
-        if grep -Fq "Phone number" "$TMP/ui.xml"; then FOUND=2; break 2; fi
-        FOUND=1
-    done
+for _ in 1 2 3; do
+    adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 2>&1; sleep 3
+    dump_retry
+    C=$(tap_at "$BODY" 0.20 0.70)
+    [ -n "$C" ] || continue
+    set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
+    dump_retry
+    if grep -Fq "Copy" "$TMP/ui.xml" && ! grep -Fq "Call" "$TMP/ui.xml"; then FOUND=1; break; fi
+    adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
 done
-[ "$FOUND" = 1 ] && ok "tracking tap does not open the phone dialog" \
-                 || bad "tracking tap does not open the phone dialog"
+[ "$FOUND" = 1 ] && ok "tracking tap shows Copy/Share without Call" \
+                 || bad "tracking tap shows Copy/Share without Call"
 
 echo ""
 echo "=== RESULTS: $PASS passed, $FAIL failed ==="

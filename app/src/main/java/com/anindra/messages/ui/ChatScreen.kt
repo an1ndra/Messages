@@ -383,6 +383,7 @@ internal fun ChatBubble(
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
     var pendingPhone by remember { mutableStateOf<String?>(null) }
+    var pendingCode by remember { mutableStateOf<String?>(null) }
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     // The bubble is aligned by logical Start/End, so "mine" sits on the physical
@@ -415,7 +416,8 @@ internal fun ChatBubble(
             { pendingPhone = it }
         } else {
             null
-        }
+        },
+        onOtpClick = if (isLockedAndHidden) null else ({ pendingCode = it })
     )
     // Content, not a direction computed here: each line is laid out in the
     // direction its own first strong character gives, which is what Google
@@ -477,8 +479,9 @@ internal fun ChatBubble(
         }
     }
     pendingPhone?.let { number ->
-        PhoneNumberDialog(
-            number = number,
+        LinkActionToolbar(
+            value = number,
+            isPhone = true,
             onDismiss = { pendingPhone = null },
             onCall = {
                 pendingPhone = null
@@ -495,7 +498,26 @@ internal fun ChatBubble(
                     number
                 )
                 Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            }
+            },
+            onShare = { pendingPhone = null; shareViaIntent(context, number) },
+            onAddToContacts = { pendingPhone = null; addToContactsViaIntent(context, number) }
+        )
+    }
+    pendingCode?.let { code ->
+        LinkActionToolbar(
+            value = code,
+            isPhone = false,
+            onDismiss = { pendingCode = null },
+            onCopy = {
+                pendingCode = null
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context,
+                    context.getString(R.string.chat_link_label),
+                    code
+                )
+                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
+            },
+            onShare = { pendingCode = null; shareViaIntent(context, code) }
         )
     }
 
@@ -3568,39 +3590,94 @@ internal fun LinkWarningDialog(url: String, onDismiss: () -> Unit, onOpen: () ->
     )
 }
 
+/**
+ * The floating selection toolbar Google Messages shows for a tapped
+ * number or code (#702): Call (phone numbers only), Copy, Share, and a
+ * overflow menu with Add to contacts for numbers. Anchored above the
+ * bubble it was tapped in.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PhoneNumberDialog(
-    number: String,
+internal fun LinkActionToolbar(
+    value: String,
+    isPhone: Boolean,
     onDismiss: () -> Unit,
-    onCall: () -> Unit,
-    onCopy: () -> Unit
+    onCall: (() -> Unit)? = null,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onAddToContacts: (() -> Unit)? = null
 ) {
-    AlertDialog(
+    var menuOpen by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val toolbarOffset = with(density) {
+        androidx.compose.ui.unit.IntOffset(16.dp.roundToPx(), (-60).dp.roundToPx())
+    }
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.TopStart,
+        offset = toolbarOffset,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.chat_phone_number)) },
-        text = {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    number,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onCall) { Text(stringResource(R.string.action_call)) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onCopy) { Text(stringResource(R.string.chat_copy_number)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_cancel)) }
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 6.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPhone && onCall != null) {
+                    TextButton(onClick = onCall) {
+                        Icon(
+                            Icons.Rounded.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_call))
+                    }
+                }
+                TextButton(onClick = onCopy) { Text(stringResource(R.string.icon_copy)) }
+                TextButton(onClick = onShare) { Text(stringResource(R.string.chat_share)) }
+                if (onAddToContacts != null) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = null)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.chat_add_to_contacts)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onAddToContacts()
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
-    )
+    }
+}
+
+private fun shareViaIntent(context: android.content.Context, text: String) {
+    try {
+        context.startActivity(
+            Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                null
+            )
+        )
+    } catch (_: Exception) {
+    }
+}
+
+private fun addToContactsViaIntent(context: android.content.Context, number: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number)
+        )
+    } catch (_: Exception) {
+    }
 }
 
 @Composable
@@ -3720,6 +3797,7 @@ fun MessageRow(
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
     var pendingPhone by remember { mutableStateOf<String?>(null) }
+    var pendingCode by remember { mutableStateOf<String?>(null) }
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     val bodyText = rememberLinkedText(
@@ -3732,7 +3810,8 @@ fun MessageRow(
             { pendingPhone = it }
         } else {
             null
-        }
+        },
+        onOtpClick = if (isLockedAndHidden) null else ({ pendingCode = it })
     )
 
     // cache derived text/sim so an unlock doesn't recompute row allocations
@@ -3773,8 +3852,9 @@ fun MessageRow(
         }
     }
     pendingPhone?.let { number ->
-        PhoneNumberDialog(
-            number = number,
+        LinkActionToolbar(
+            value = number,
+            isPhone = true,
             onDismiss = { pendingPhone = null },
             onCall = {
                 pendingPhone = null
@@ -3791,7 +3871,26 @@ fun MessageRow(
                     number
                 )
                 Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            }
+            },
+            onShare = { pendingPhone = null; shareViaIntent(context, number) },
+            onAddToContacts = { pendingPhone = null; addToContactsViaIntent(context, number) }
+        )
+    }
+    pendingCode?.let { code ->
+        LinkActionToolbar(
+            value = code,
+            isPhone = false,
+            onDismiss = { pendingCode = null },
+            onCopy = {
+                pendingCode = null
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context,
+                    context.getString(R.string.chat_link_label),
+                    code
+                )
+                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
+            },
+            onShare = { pendingCode = null; shareViaIntent(context, code) }
         )
     }
 
