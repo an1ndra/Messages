@@ -1,5 +1,23 @@
 # TODO
 
+## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
+
+Following up alekksander's report on the per-contact gallery: opening a
+picture offered no swipe to the next/previous one, and returning from
+the viewer reset the browser to the newest pictures.
+
+- The gallery list state is now saveable per tab
+  (`rememberSaveable` + `LazyListState.Saver` in `ContactMediaGrid`), so
+  viewer round-trips land back where the reader was scrolling.
+- `ImagePreview` pages sideways while fitted (drag past 120dp):
+  `ViewerZoom.pageForDrag` decides next/previous; while zoomed the same
+  drag still pans. The contact-details call site passes the image
+  attachments so Save follows the picture on screen.
+- Tests: `ViewerZoomTest` paging cases;
+  `scripts/test-669-gallery-swipe.sh` passes 6/0 on emulator-5556
+  (scroll to oldest, viewer opens, swipes stay in the viewer, position
+  restored on back).
+
 ## #701 Archive Lock and Archiving page (2026-12-25)
 
 Archiving is now a page (Settings → Archiving ›) instead of a bare switch:
