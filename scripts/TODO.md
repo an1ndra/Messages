@@ -322,6 +322,30 @@ was still on the block list.
   on the pre-fix APK (4 failed: preview, body, Restore, Allow sender) and is 6/0 on
   the fixed build; the emulator fixture is seeded directly in the app DB.
 
+## #696 Western mojibake in MMS captions (2026-12-24)
+
+An MMS caption's accented characters and emojis arrived garbled (`ç` as
+`Ã§`). `Mojibake.repair` required a C1 control or a non-Latin letter as
+proof, neither of which a Western Latin-1 misread carries, so it returned
+the body unchanged — there was even a test asserting `Ã©` stays `Ã©`.
+
+- A UTF-8 lead byte (`Â`..`ô`) followed by a continuation byte, strictly
+  decoded, is now proof on its own: clean Western text never contains
+  that pair shape, and clean Western (`Café`, `naïve`) is not valid UTF-8.
+- `repair` iterates to a fixed point (max 3 passes), so a body misread
+  twice — and any emoji sequence, ZWJ/flag/keycap included, whose bytes
+  are misread in either table — comes back clean.
+- A body mixing a real emoji with mojibake is repaired per byte-mappable
+  run: the unmappable character no longer blocks the runs beside it.
+- `MmsSupport.content` also repairs the subject fallback.
+- Tests: `MojibakeTest.readsWesternMojibakeAgain` /
+  `readsDoubleMojibakeAgain` / `repairsTheRunsBesideARealEmoji` /
+  `readsEveryEmojiInUnicodeAgain` — all 3,963 fully-qualified sequences
+  from Unicode emoji-test.txt, singly and in one body, through Latin-1,
+  cp1252 and double misreads.
+- Regression: `scripts/test-mms-western-mojibake.sh` (JUnit verified
+  failing pre-fix; emulator run pending — no emulator attached).
+
 ## #670 Windows-1252 mojibake in MMS captions (2026-12-19)
 
 A Polish MMS caption arrived as UTF-8 bytes read through Windows-1252: `ł`
