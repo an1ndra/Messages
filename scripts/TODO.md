@@ -8,6 +8,8 @@ opening Call (dialer) / Copy number. Detection is shape-first
 validated with libphonenumber for the device region, so fictional
 numbers, dates, amounts, cards and tracking strings never get a Call
 action. OTP ranges claim their digits first and keep tap-to-copy.
+Tracking numbers and other digit-bearing codes (`CodeDetector`) get
+the same underline with tap-to-copy, never a Call action.
 
 - Tests: `PhoneNumberDetectorTest` (shapes + false positives);
   `scripts/test-phone-number-tap.sh` passes 6/0 on emulator-5556

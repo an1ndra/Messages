@@ -11,7 +11,8 @@ bad() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
 ADDR="+15559876002"
 NUMBER="+1 212 555 0147"
 OTP="482916"
-BODY="Please call $NUMBER or use code $OTP to confirm"
+TRACK="1Z999AA10123456784"
+BODY="Please call $NUMBER or use code $OTP to confirm. Tracking $TRACK"
 TS=$(date +%s)000
 
 sql() { adb_ shell "run-as $PKG sqlite3 databases/messages.db \"$1\"" | tr -d '\r'; }
@@ -96,6 +97,23 @@ for _ in 1 2 3; do
 done
 [ "$FOUND" = 1 ] && ok "OTP tap does not open the phone dialog" \
                  || bad "OTP tap does not open the phone dialog"
+
+info "Tapping the tracking number copies it instead of showing the phone dialog"
+FOUND=0
+for FRAC in 0.15 0.25 0.35 0.45; do
+    for YFRAC in 0.85; do
+        adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 2>&1; sleep 3
+        dump_retry
+        C=$(tap_at "$BODY" "$FRAC" "$YFRAC")
+        [ -n "$C" ] || continue
+        set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
+        dump_retry
+        if grep -Fq "Phone number" "$TMP/ui.xml"; then FOUND=2; break 2; fi
+        FOUND=1
+    done
+done
+[ "$FOUND" = 1 ] && ok "tracking tap does not open the phone dialog" \
+                 || bad "tracking tap does not open the phone dialog"
 
 echo ""
 echo "=== RESULTS: $PASS passed, $FAIL failed ==="

@@ -3500,6 +3500,28 @@ private fun styledBody(
             )
         }
     }
+    if (onPhoneClick != null && onOtpClick != null) {
+        CodeDetector.findRanges(body)
+            .filter { r ->
+                urls.keys.none { s -> r.first >= s.first && r.last <= s.last } &&
+                    otpRanges.none { s -> r.first <= s.last && s.first <= r.last } &&
+                    phones.none { s -> r.first <= s.last && s.first <= r.last }
+            }
+            .forEach { r ->
+                val range = iso.remap(r)
+                out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
+                out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+                out.addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "code",
+                        linkInteractionListener = {
+                            onOtpClick(body.substring(r).filter { it.isLetterOrDigit() })
+                        }
+                    ),
+                    range.first, range.last + 1
+                )
+            }
+    }
     return out.toAnnotatedString()
 }
 
