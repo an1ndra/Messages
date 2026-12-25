@@ -98,6 +98,8 @@
     <string name="chat_locked">已鎖定</string>
 
     <string name="chat_copied">已複製</string>
+    <string name="chat_phone_number">電話號碼</string>
+    <string name="chat_copy_number">複製號碼</string>
     <string name="chat_link_copied">連結已複製</string>
     <string name="chat_copy_link">複製連結</string>
     <string name="chat_link_caution">警告：外部連結</string>
