@@ -382,8 +382,7 @@ internal fun ChatBubble(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
-    var pendingPhone by remember { mutableStateOf<String?>(null) }
-    var pendingCode by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     // The bubble is aligned by logical Start/End, so "mine" sits on the physical
@@ -413,11 +412,15 @@ internal fun ChatBubble(
         searchQuery = if (isLockedAndHidden) null else searchQuery,
         searchHighlightAlpha = searchHighlightAlpha,
         onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
-            { pendingPhone = it }
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
         } else {
             null
-        },
-        onOtpClick = if (isLockedAndHidden) null else ({ pendingCode = it })
+        }
     )
     // Content, not a direction computed here: each line is laid out in the
     // direction its own first strong character gives, which is what Google
@@ -478,49 +481,6 @@ internal fun ChatBubble(
             openUrl(context, url)
         }
     }
-    pendingPhone?.let { number ->
-        LinkActionToolbar(
-            value = number,
-            isPhone = true,
-            onDismiss = { pendingPhone = null },
-            onCall = {
-                pendingPhone = null
-                try {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-                } catch (_: Exception) {
-                }
-            },
-            onCopy = {
-                pendingPhone = null
-                com.anindra.messages.data.SensitiveClipboard.copySensitive(
-                    context,
-                    context.getString(R.string.chat_link_label),
-                    number
-                )
-                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            },
-            onShare = { pendingPhone = null; shareViaIntent(context, number) },
-            onAddToContacts = { pendingPhone = null; addToContactsViaIntent(context, number) }
-        )
-    }
-    pendingCode?.let { code ->
-        LinkActionToolbar(
-            value = code,
-            isPhone = false,
-            onDismiss = { pendingCode = null },
-            onCopy = {
-                pendingCode = null
-                com.anindra.messages.data.SensitiveClipboard.copySensitive(
-                    context,
-                    context.getString(R.string.chat_link_label),
-                    code
-                )
-                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            },
-            onShare = { pendingCode = null; shareViaIntent(context, code) }
-        )
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -581,16 +541,18 @@ internal fun ChatBubble(
                                         onLongClick = { onLongPress() }
                                     )
                             ) {
-                                Text(
-                                    text = bodyText,
-                                    style = bodyStyle,
-                                    modifier = Modifier
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                        .semantics {
-                                            if (isSearchFocus) contentDescription =
-                                                A11y.describe(bodyText.text, searchResultLabel)
-                                        }
-                                )
+                                SelectionContainer {
+                                    Text(
+                                        text = bodyText,
+                                        style = bodyStyle,
+                                        modifier = Modifier
+                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            .semantics {
+                                                if (isSearchFocus) contentDescription =
+                                                    A11y.describe(bodyText.text, searchResultLabel)
+                                            }
+                                    )
+                                }
                             }
                         }
                     }
@@ -621,16 +583,18 @@ internal fun ChatBubble(
                             onLongClick = { onLongPress() }
                         )
                     ) {
-                        Text(
-                            text = bodyText,
-                            style = bodyStyle,
-                            modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .semantics {
-                                    if (isSearchFocus) contentDescription =
-                                        A11y.describe(bodyText.text, searchResultLabel)
-                                }
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = bodyText,
+                                style = bodyStyle,
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    .semantics {
+                                        if (isSearchFocus) contentDescription =
+                                            A11y.describe(bodyText.text, searchResultLabel)
+                                    }
+                            )
+                        }
                     }
                 }
                 if (msg.starred) {
@@ -3590,96 +3554,6 @@ internal fun LinkWarningDialog(url: String, onDismiss: () -> Unit, onOpen: () ->
     )
 }
 
-/**
- * The floating selection toolbar Google Messages shows for a tapped
- * number or code (#702): Call (phone numbers only), Copy, Share, and a
- * overflow menu with Add to contacts for numbers. Anchored above the
- * bubble it was tapped in.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun LinkActionToolbar(
-    value: String,
-    isPhone: Boolean,
-    onDismiss: () -> Unit,
-    onCall: (() -> Unit)? = null,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onAddToContacts: (() -> Unit)? = null
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val density = LocalDensity.current
-    val toolbarOffset = with(density) {
-        androidx.compose.ui.unit.IntOffset(16.dp.roundToPx(), (-60).dp.roundToPx())
-    }
-    androidx.compose.ui.window.Popup(
-        alignment = Alignment.TopStart,
-        offset = toolbarOffset,
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = true)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 6.dp
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isPhone && onCall != null) {
-                    TextButton(onClick = onCall) {
-                        Icon(
-                            Icons.Rounded.Call,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_call))
-                    }
-                }
-                TextButton(onClick = onCopy) { Text(stringResource(R.string.icon_copy)) }
-                TextButton(onClick = onShare) { Text(stringResource(R.string.chat_share)) }
-                if (onAddToContacts != null) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = null)
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.chat_add_to_contacts)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onAddToContacts()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun shareViaIntent(context: android.content.Context, text: String) {
-    try {
-        context.startActivity(
-            Intent.createChooser(
-                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
-                null
-            )
-        )
-    } catch (_: Exception) {
-    }
-}
-
-private fun addToContactsViaIntent(context: android.content.Context, number: String) {
-    try {
-        context.startActivity(
-            Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-                .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number)
-        )
-    } catch (_: Exception) {
-    }
-}
-
 @Composable
 internal fun MessageDetailsDialog(
     message: Message,
@@ -3796,8 +3670,7 @@ fun MessageRow(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
-    var pendingPhone by remember { mutableStateOf<String?>(null) }
-    var pendingCode by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     val bodyText = rememberLinkedText(
@@ -3807,11 +3680,15 @@ fun MessageRow(
         onLinkClick = { pendingUrl = it },
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
         onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
-            { pendingPhone = it }
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
         } else {
             null
-        },
-        onOtpClick = if (isLockedAndHidden) null else ({ pendingCode = it })
+        }
     )
 
     // cache derived text/sim so an unlock doesn't recompute row allocations
@@ -3851,49 +3728,6 @@ fun MessageRow(
             openUrl(context, url)
         }
     }
-    pendingPhone?.let { number ->
-        LinkActionToolbar(
-            value = number,
-            isPhone = true,
-            onDismiss = { pendingPhone = null },
-            onCall = {
-                pendingPhone = null
-                try {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-                } catch (_: Exception) {
-                }
-            },
-            onCopy = {
-                pendingPhone = null
-                com.anindra.messages.data.SensitiveClipboard.copySensitive(
-                    context,
-                    context.getString(R.string.chat_link_label),
-                    number
-                )
-                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            },
-            onShare = { pendingPhone = null; shareViaIntent(context, number) },
-            onAddToContacts = { pendingPhone = null; addToContactsViaIntent(context, number) }
-        )
-    }
-    pendingCode?.let { code ->
-        LinkActionToolbar(
-            value = code,
-            isPhone = false,
-            onDismiss = { pendingCode = null },
-            onCopy = {
-                pendingCode = null
-                com.anindra.messages.data.SensitiveClipboard.copySensitive(
-                    context,
-                    context.getString(R.string.chat_link_label),
-                    code
-                )
-                Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
-            },
-            onShare = { pendingCode = null; shareViaIntent(context, code) }
-        )
-    }
-
     Column(
         horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth()
@@ -3918,13 +3752,15 @@ fun MessageRow(
                                     onLongClick = { onLongPress() }
                                 )
                         ) {
-                            Text(
-                                text = bodyText,
-                                style = MaterialTheme.typography.bodyLarge.merge(
-                                    TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                                ),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+                            SelectionContainer {
+                                Text(
+                                    text = bodyText,
+                                    style = MaterialTheme.typography.bodyLarge.merge(
+                                        TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -3957,13 +3793,15 @@ fun MessageRow(
                         onLongClick = { onLongPress() }
                     )
                 ) {
-                    Text(
-                        text = bodyText,
-                        style = MaterialTheme.typography.bodyLarge.merge(
-                            TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                        ),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = bodyText,
+                            style = MaterialTheme.typography.bodyLarge.merge(
+                                TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                            ),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }

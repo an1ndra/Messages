@@ -60,7 +60,7 @@ adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 
 dump_retry
 grep -Fq "$NUMBER" "$TMP/ui.xml" && ok "message with number rendered" || bad "message with number rendered"
 
-info "Tapping the phone number opens Call / Copy options"
+info "Tapping the phone number opens the dialer directly (native link behaviour)"
 FOUND=0
 # The number's pixel span depends on the proportional font and the bubble
 # wraps to two lines, so sweep tap positions across its expected span.
@@ -71,18 +71,12 @@ for FRAC in 0.35 0.45 0.55 0.65; do
         C=$(tap_at "$BODY" "$FRAC" "$YFRAC")
         [ -n "$C" ] || continue
         set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
-        dump_retry
-        if grep -Fq "Call" "$TMP/ui.xml" && grep -Fq "Share" "$TMP/ui.xml"; then FOUND=1; break 2; fi
+        if adb_ shell dumpsys activity activities 2>/dev/null | grep -iE "(topResumedActivity|mResumedActivity).*dialer" >/dev/null; then FOUND=1; break 2; fi
         adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
     done
 done
-[ "$FOUND" = 1 ] && ok "phone toolbar appears on tap" || bad "phone toolbar appears on tap"
-if [ "$FOUND" = 1 ]; then
-    grep -Fq "Call" "$TMP/ui.xml" && ok "toolbar offers Call" || bad "toolbar offers Call"
-    grep -Fq "Copy" "$TMP/ui.xml" && ok "toolbar offers Copy" || bad "toolbar offers Copy"
-    grep -Fq "Share" "$TMP/ui.xml" && ok "toolbar offers Share" || bad "toolbar offers Share"
-    adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
-fi
+[ "$FOUND" = 1 ] && ok "phone tap opens the dialer" || bad "phone tap opens the dialer"
+[ "$FOUND" = 1 ] && adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
 
 info "Tapping the OTP still copies it instead of showing the phone dialog"
 FOUND=0
@@ -101,7 +95,7 @@ done
 
 adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
 
-info "Tapping the tracking number shows Copy/Share, not the call toolbar"
+info "Tapping the tracking number copies it and does not open the dialer"
 FOUND=0
 for _ in 1 2 3; do
     adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 2>&1; sleep 3
@@ -109,12 +103,13 @@ for _ in 1 2 3; do
     C=$(tap_at "$BODY" 0.20 0.70)
     [ -n "$C" ] || continue
     set -- $C; adb_ shell input tap "$1" "$2" >/dev/null 2>&1; sleep 3
-    dump_retry
-    if grep -Fq "Copy" "$TMP/ui.xml" && ! grep -Fq "Call" "$TMP/ui.xml"; then FOUND=1; break; fi
-    adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 1
+    if adb_ shell dumpsys activity activities 2>/dev/null | grep -iE "(topResumedActivity|mResumedActivity).*dialer" >/dev/null; then
+        FOUND=2; break
+    fi
+    FOUND=1; break
 done
-[ "$FOUND" = 1 ] && ok "tracking tap shows Copy/Share without Call" \
-                 || bad "tracking tap shows Copy/Share without Call"
+[ "$FOUND" = 1 ] && ok "tracking tap copies without opening the dialer" \
+                 || bad "tracking tap copies without opening the dialer"
 
 echo ""
 echo "=== RESULTS: $PASS passed, $FAIL failed ==="

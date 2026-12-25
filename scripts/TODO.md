@@ -3,7 +3,10 @@
 ## #702 Tappable phone numbers in messages (2026-12-25)
 
 Phone numbers in a bubble are now underlined like links and tappable,
-opening Call (dialer) / Copy number. Detection is shape-first
+opening the dialer directly (native link behaviour, no custom
+dialog/toolbar). Bubble text also sits in a SelectionContainer, so
+Android's own selection toolbar (Copy/Share, Call via text
+classification) is the system UI for selected text. Detection is shape-first
 (`PhoneNumberDetector`: optional +, separators, 7–15 digits) then
 validated with libphonenumber for the device region, so fictional
 numbers, dates, amounts, cards and tracking strings never get a Call

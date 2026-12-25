@@ -28,7 +28,6 @@ import com.anindra.messages.ui.SettingsGroup
 import com.anindra.messages.ui.SettingsRow
 import com.anindra.messages.ui.SkeletonMessageRow
 import com.anindra.messages.ui.SwipeActionPreview
-import com.anindra.messages.ui.LinkActionToolbar
 import com.anindra.messages.ui.SwipeActionsScreen
 import com.anindra.messages.ui.SwipeConversationItem
 import com.anindra.messages.ui.SwipeDirection
@@ -242,19 +241,3 @@ private fun SwipeActionsPreview() {
     }
 }
 
-@PreviewLightDark
-@Preview(name = "Phone number toolbar", showBackground = true, widthDp = 380)
-@Composable
-private fun PhoneNumberDialogPreview() {
-    Stage {
-        LinkActionToolbar(
-            value = "+1 555 987 6002",
-            isPhone = true,
-            onDismiss = {},
-            onCall = {},
-            onCopy = {},
-            onShare = {},
-            onAddToContacts = {}
-        )
-    }
-}
