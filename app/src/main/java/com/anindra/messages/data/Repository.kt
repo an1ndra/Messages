@@ -174,13 +174,29 @@ class Repository(private val context: Context) {
      */
     private val knownConversations = java.util.concurrent.ConcurrentHashMap<Long, Conversation>()
 
+    @Volatile
+    private var conversationSnapshot: List<Conversation> = emptyList()
+
     fun cachedConversation(id: Long): Conversation? = knownConversations[id]
+
+    /** Last read of the inbox, used to paint saved chats on the first frame after a cold start. */
+    fun cachedConversations(): List<Conversation> = conversationSnapshot
 
     private fun rememberConversations(rows: List<Conversation>) {
         rows.forEach { knownConversations[it.id] = it }
+        conversationSnapshot = rows
     }
 
-    fun conversations(): Flow<List<Conversation>> = observe {
+    /** Reads the inbox once before the first Activity composes, so a relaunch never flashes the skeleton. */
+    fun warmConversationCache() {
+        try {
+            rememberConversations(readConversations())
+        } catch (e: Exception) {
+            android.util.Log.w("RepoSync", "warmConversationCache failed: ${e.message}", e)
+        }
+    }
+
+    private fun readConversations(): List<Conversation> {
         val out = mutableListOf<Conversation>()
         db.readableDatabase.rawQuery(
             """SELECT c.id,c.address,c.name,c.snippet,c.timestamp,c.unread_count,c.last_is_me,
@@ -217,8 +233,13 @@ class Repository(private val context: Context) {
                 )
             }
         }
-        rememberConversations(out)
-        out
+        return out
+    }
+
+    fun conversations(): Flow<List<Conversation>> = observe {
+        val rows = readConversations()
+        rememberConversations(rows)
+        rows
     }
 
     fun conversationByIdFlow(id: Long): Flow<Conversation?> = observe {

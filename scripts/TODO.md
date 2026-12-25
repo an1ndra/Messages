@@ -192,6 +192,21 @@ the GM reference, Media browser opens, locked media excluded, MMS-off hides the
 section. Screens: `screenshots/issue669/gm-card-applied.png` and
 `gm-media-browser.png`.
 
+## Skeleton shown on every cold relaunch (2026-12-24)
+
+Closing the app from Recents and reopening it showed the skeleton every time,
+even though the first import was long done. The conversation flow starts with
+a null initial value on each cold start, so `loaded` stayed false until Room's
+first query answered.
+
+- `Repository.warmConversationCache()` reads the inbox in `Application.onCreate`,
+  before the first Activity composes; both lists seed their flow from that
+  snapshot once `firstImportDone` (which stays null — skeleton — during the
+  genuine first-time import).
+- Tests: `InboxSkeletonTest.aColdRelaunchSeedsTheListFromTheWarmedCache` and
+  `scripts/test-relaunch-no-skeleton.sh`. Unit suite green; apksim fresh launch
+  verified. The script still needs its pre-tag `emulator-5558` pass.
+
 ## Empty-inbox illustration flashed for a moment on every launch (2026-12-22)
 
 After #664 added the empty-list prompt, a launch with saved conversations

@@ -282,6 +282,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val conversations: Flow<List<Conversation>> = repo.conversations()
 
+    /** Saved chats read before the first composition, so a cold relaunch shows the list immediately. */
+    val cachedConversations: List<Conversation> get() = repo.cachedConversations()
+
     /**
      * The inbox tabs are a gesture, not furniture: the chip row is hidden until
      * the user pulls the list down, and the state lives here rather than in the

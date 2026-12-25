@@ -45,6 +45,22 @@ class InboxSkeletonTest {
     }
 
     @Test
+    fun aColdRelaunchSeedsTheListFromTheWarmedCache() {
+        assertTrue(
+            "Application warms the cache before the first Activity composes",
+            src("java/com/anindra/messages/MessagesApplication.kt").contains("repository.warmConversationCache()")
+        )
+        assertTrue(
+            "Repository keeps the last read to seed the first frame",
+            src("java/com/anindra/messages/data/Repository.kt").contains("fun cachedConversations()")
+        )
+        assertTrue(
+            "ViewModel exposes the seeded list",
+            src("java/com/anindra/messages/MainActivity.kt").contains("val cachedConversations")
+        )
+    }
+
+    @Test
     fun aPopulatedInboxIsNeverHeldBehindTheSkeleton() {
         val screen = src("java/com/anindra/messages/ui/ConversationsScreen.kt")
         assertTrue(
