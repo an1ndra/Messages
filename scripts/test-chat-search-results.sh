@@ -205,6 +205,17 @@ wait_view() {
     return 1
 }
 
+wait_search_screen() {
+    local i
+    for i in $(seq 1 15); do
+        if view_has "Search conversation" || view_has "Search in chat"; then
+            return 0
+        fi
+        sleep 0.2
+    done
+    return 1
+}
+
 visible_fillers() {
     dump_views || return 1
     python3 - "$VIEW_DUMP" <<'PY'
@@ -287,7 +298,7 @@ done
 if ! tap_view "More options"; then bad "overflow menu button not found"; exit 1; fi
 if ! wait_view "Search"; then bad "Search item not found in the overflow menu"; exit 1; fi
 if ! tap_view "Search"; then bad "could not tap Search in the overflow menu"; exit 1; fi
-if ! wait_view "Search in chat"; then bad "in-chat search overlay did not open"; exit 1; fi
+if ! wait_search_screen; then bad "in-chat search overlay did not open"; exit 1; fi
 sleep 0.3
 apksim input "$INSTANCE" text "$KW" >/dev/null 2>&1
 if ! wait_view "$MSG_HIT"; then bad "older hit missing from in-chat search results"; exit 1; fi
@@ -296,7 +307,7 @@ ok "in-chat search listed the older hit"
 info "2. tap the older hit: stay on it, show the result bar and highlight it"
 if ! tap_view "$MSG_HIT"; then bad "could not tap the search result"; exit 1; fi
 sleep 1.2
-if view_has "Search in chat"; then bad "search overlay still open after tapping a result"; else ok "search overlay closed"; fi
+if view_has "Search conversation" || view_has "Search in chat"; then bad "search overlay still open after tapping a result"; else ok "search overlay closed"; fi
 if view_has "1/2 results found"; then
     ok "result bar shows 1/2 results found"
 else
@@ -357,11 +368,45 @@ info "4. link search results use the GM-style link card"
 if ! tap_view "More options"; then bad "overflow menu button not found"; exit 1; fi
 if ! wait_view "Search"; then bad "Search item not found in the overflow menu"; exit 1; fi
 if ! tap_view "Search"; then bad "could not open search again"; exit 1; fi
-if ! wait_view "Search in chat"; then bad "in-chat search overlay did not reopen"; exit 1; fi
+if ! wait_search_screen; then bad "in-chat search overlay did not reopen"; exit 1; fi
 sleep 0.3
 apksim input "$INSTANCE" text "KOTAKD" >/dev/null 2>&1
 if wait_view "$LINK_URL"; then ok "link card shows the URL title"; else bad "link card URL title missing"; fi
 if view_has_exact "$LINK_DOMAIN"; then ok "link card shows the domain on its own line"; else bad "link card domain line missing"; fi
+
+info "5. searching filler shows GM-style results page and jumps into search mode"
+apksim ctl "$INSTANCE" quit >/dev/null 2>&1 || true
+sleep 0.5
+if ! launch --es open_conversation_address "$NUM"; then bad "could not reopen the chat for filler search"; exit 1; fi
+sleep 1.2
+if ! view_has "$TAIL"; then bad "chat did not reopen on the newest message"; exit 1; fi
+for i in 1 2 3 4 5 6; do
+    if view_has "Set as default SMS app?"; then
+        tap_view "Not now" >/dev/null 2>&1 || true
+        sleep 0.4
+        break
+    fi
+    sleep 0.3
+done
+if ! tap_view "More options"; then bad "overflow menu button not found for filler search"; exit 1; fi
+if ! wait_view "Search"; then bad "Search item not found for filler search"; exit 1; fi
+if ! tap_view "Search"; then bad "could not open search for filler"; exit 1; fi
+if ! wait_search_screen; then bad "search conversation screen did not open"; exit 1; fi
+sleep 0.3
+apksim input "$INSTANCE" text "filler" >/dev/null 2>&1
+if wait_view "filler-1"; then ok "searching filler lists GM-style result cards"; else bad "filler results missing"; fi
+if view_has "Starred"; then
+    bad "category chips are still shown while searching"
+else
+    ok "category chips are hidden while searching"
+fi
+if tap_view "filler-1"; then
+    sleep 1.2
+    if view_has "1/56 results found"; then ok "tapping filler-1 shows 1/56 results found"; else bad "filler-1 result counter wrong or missing"; fi
+    if view_text_has_desc "filler-1" "Search result"; then ok "filler results are highlighted in chat"; else bad "filler result is not highlighted"; fi
+else
+    bad "could not tap filler-1 result"
+fi
 
 echo ""
 info "Results: $PASS passed, $FAIL failed"

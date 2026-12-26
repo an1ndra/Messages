@@ -154,7 +154,7 @@
     <string name="status_not_sent">No enviado</string>
     <string name="chat_search_result">Resultado de búsqueda</string>
     <string name="chat_search">Buscar</string>
-    <string name="chat_search_hint">Buscar en el chat</string>
+    <string name="chat_search_hint">Buscar en la conversación</string>
     <string name="chat_search_previous">Coincidencia anterior</string>
     <string name="chat_search_next">Coincidencia siguiente</string>
     <string name="chat_search_counter">%1$d/%2$d resultados encontrados</string>

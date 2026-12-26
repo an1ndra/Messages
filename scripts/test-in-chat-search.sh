@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # In-chat search (Search icon or overflow -> Search): opens the same
 # Google Messages-style overlay as the 1:1 contact details search — rounded
-# "Search in chat" pill, category grid, and message results scoped to the open
+# "Search conversation" pill, category grid, and message results scoped to the open
 # conversation. Tapping a result returns to the chat at that message.
 source "$(dirname "$0")/env.sh"
 
@@ -48,7 +48,7 @@ if ! tap_text "Search" >/dev/null 2>&1; then
 fi
 sleep 2
 dump_ui >/dev/null 2>&1
-if ui_has "Search in chat"; then ok "GM-search pill opened"; else bad "search screen missing"; fi
+if ui_has "Search conversation"; then ok "GM-search pill opened"; else bad "search screen missing"; fi
 if ui_has "Starred" && ui_has "Images" && ui_has "Videos" && ui_has "Sound" && ui_has "Places" && ui_has "Links"; then
     ok "category grid is shown in chat search"
 else
@@ -66,7 +66,7 @@ info "Tapping a result returns to the chat"
 tap_text "second $KW hit" >/dev/null 2>&1 || true
 sleep 2
 dump_ui >/dev/null 2>&1
-if ui_has "Search in chat"; then
+if ui_has "Search conversation"; then
     bad "search overlay still open after tapping a result"
 else
     ok "search overlay closed"

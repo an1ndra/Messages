@@ -181,8 +181,12 @@ class ConversationSearchTest {
         assertTrue(chat.contains("SpanStyle(background = searchBackground, color = searchOnBackground)"))
         val search = read("java/com/anindra/messages/ui/ConversationSearchScreen.kt")
         assertTrue(search.contains("onOpenMessage(message, trimmed)"))
+        assertTrue("result cards use the GM outline", search.contains("border = BorderStroke(1.dp, cs.outlineVariant)"))
+        assertTrue("search field matches the GM pill height", search.contains("RoundedCornerShape(28.dp)"))
+        assertTrue("category chips hide while typing a query", search.contains("if (trimmed.isEmpty())"))
         val counter = read("res/values/strings_chat.xml")
         assertTrue(counter.contains("%1\$d/%2\$d results found"))
+        assertTrue("search hint matches the GM screen", counter.contains("Search conversation"))
     }
 
     @Test

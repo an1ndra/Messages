@@ -15,9 +15,12 @@ counter. The old `ChatSearchBar` from before #669 was left unused.
 - Matching bubbles are marked as search results for accessibility and tests.
 - Link search results use GM-style cards (URL title, domain, sender · time,
   circular link icon) while text/media cards keep the existing layout.
+- Search page matches the GM screenshot: 28dp pill with "Search conversation"
+  hint (all 13 locales updated), 24dp outlined result cards with snippet and
+  `sender · time`, and category chips hide once a query is typed.
 - Tests: `ConversationSearchTest` link-preview + wiring cases;
-  `scripts/test-chat-search-results.sh` fails 8 checks on the pre-fix build and
-  passes 18/0 on apksim after the fix.
+  `scripts/test-chat-search-results.sh` fails 11 checks on the pre-fix build
+  and passes 22/0 on apksim after the fix (including a "filler" search).
 
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 

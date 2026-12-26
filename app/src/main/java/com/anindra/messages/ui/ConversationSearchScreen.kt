@@ -209,12 +209,12 @@ internal fun ConversationSearchScreen(
                 .imePadding()
         ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = cs.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .height(48.dp)
+                    .height(56.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -268,41 +268,43 @@ internal fun ConversationSearchScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ConversationSearchCategory.entries.forEach { item ->
-                    val isSelected = category == item
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { category = if (isSelected) null else item },
-                        label = {
-                            Text(
-                                text = stringResource(item.labelRes),
-                                maxLines = 1
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                item.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) cs.onSecondaryContainer else cs.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = cs.surfaceContainerLowest,
-                            labelColor = cs.onSurface,
-                            selectedContainerColor = cs.secondaryContainer,
-                            selectedLabelColor = cs.onSecondaryContainer
-                        ),
-                        border = if (isSelected) null else BorderStroke(1.dp, cs.outlineVariant)
-                    )
+            if (trimmed.isEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ConversationSearchCategory.entries.forEach { item ->
+                        val isSelected = category == item
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { category = if (isSelected) null else item },
+                            label = {
+                                Text(
+                                    text = stringResource(item.labelRes),
+                                    maxLines = 1
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    item.icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) cs.onSecondaryContainer else cs.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = cs.surfaceContainerLowest,
+                                labelColor = cs.onSurface,
+                                selectedContainerColor = cs.secondaryContainer,
+                                selectedLabelColor = cs.onSecondaryContainer
+                            ),
+                            border = if (isSelected) null else BorderStroke(1.dp, cs.outlineVariant)
+                        )
+                    }
                 }
             }
 
@@ -349,7 +351,7 @@ internal fun ConversationSearchScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 results.forEach { message ->
                                     val place = ConversationSearch.placeLabel(message.body)
@@ -370,6 +372,7 @@ internal fun ConversationSearchScreen(
                                         onClick = { onOpenMessage(message, trimmed) },
                                         shape = RoundedCornerShape(24.dp),
                                         color = cs.surfaceContainerLowest,
+                                        border = BorderStroke(1.dp, cs.outlineVariant),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         if (link != null) {
@@ -431,38 +434,28 @@ internal fun ConversationSearchScreen(
                                             }
                                         } else {
                                             Column(
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                                             ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(
-                                                        text = if (message.isMe) {
-                                                            stringResource(R.string.notif_you)
-                                                        } else {
-                                                            contactName
-                                                        },
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = cs.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(
-                                                        text = formatListTime(message.timestamp, ctx = context),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = cs.onSurfaceVariant
-                                                    )
-                                                }
-                                                Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = highlightBody(
                                                         body, trimmed,
                                                         cs.primaryContainer, cs.onPrimaryContainer
                                                     ),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = cs.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = cs.onSurface,
                                                     maxLines = 4,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(Modifier.height(12.dp))
+                                                Text(
+                                                    text = (if (message.isMe) {
+                                                        stringResource(R.string.notif_you)
+                                                    } else contactName) +
+                                                        " \u00b7 " +
+                                                        formatListTime(message.timestamp, ctx = context),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = cs.onSurfaceVariant,
+                                                    maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
