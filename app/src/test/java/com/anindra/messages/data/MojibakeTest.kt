@@ -123,6 +123,17 @@ class MojibakeTest {
         assertEquals("„Żółć” — 5 €", Mojibake.repair("„Żółć” — 5 €"))
     }
 
+    /** Clean cp1252 punctuation beside an accented letter can happen to spell
+     *  valid UTF-8 for a CJK character — `é` (0xE9) followed by `…` (0x85) and
+     *  `”` (0x94) is 0xE9 0x85 0x94, U+9154 — so provider write-back must not
+     *  rewrite this clean Western body into `caf酔`. */
+    @Test
+    fun leavesCleanCp1252TextThatLooksLikeUtf8Alone() {
+        assertEquals("café…”", Mojibake.repair("café…”"))
+        assertEquals("Café … “quoted” — 5 €", Mojibake.repair("Café … “quoted” — 5 €"))
+        assertEquals("café…”", Mojibake.repair(Mojibake.repair("café…”")))
+    }
+
     private fun mangledKorean(clean: String): String =
         String(clean.toByteArray(Charset.forName("EUC-KR")), StandardCharsets.ISO_8859_1)
 

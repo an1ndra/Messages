@@ -190,6 +190,10 @@ object Mojibake {
         if (repaired == run || repaired.any(::isControl)) return null
         return when {
             run.any(::isControl) -> repaired
+            // Printable cp1252 punctuation followed by an accented letter can
+            // spell valid UTF-8 for a CJK character (`café…”` → `caf酔`).
+            // Clean Western text must not be rewritten by that accident.
+            sawReplacement && isNonLatinLetter(repaired) -> null
             hasUtf8Sequence(run) -> repaired
             sawReplacement -> repaired
             isNonLatinLetter(repaired) && !isNonLatinLetter(run) -> repaired
