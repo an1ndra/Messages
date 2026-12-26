@@ -95,22 +95,24 @@ class Lane8TelephonyTest {
 
     @Test
     fun everyPartAndKindGetsAUniqueRequestCodeAndDataUri() {
+        val dest = "+15551230000"
         val codes = mutableSetOf<Int>()
         val uris = mutableSetOf<String>()
         for (part in 0..5) {
             for (delivered in listOf(false, true)) {
-                codes.add(MultipartAggregation.requestCode(42L, part, delivered))
-                uris.add(MultipartAggregation.partDataUri(42L, part, delivered))
+                codes.add(MultipartAggregation.requestCode(42L, dest, part, delivered))
+                uris.add(MultipartAggregation.partDataUri(42L, dest, part, delivered))
             }
         }
         assertEquals(12, codes.size)
         assertEquals(12, uris.size)
         assertTrue(
-            MultipartAggregation.requestCode(42L, 0, false) !=
-                MultipartAggregation.requestCode(43L, 0, false)
+            MultipartAggregation.requestCode(42L, dest, 0, false) !=
+                MultipartAggregation.requestCode(43L, dest, 0, false)
         )
-        // A group text reuses one message id per recipient; the persisted
-        // counters must not collide across destinations.
+        // A group text reuses one message id per recipient; both the persisted
+        // counters and the PendingIntent identity must differ across
+        // destinations, because PendingIntent equality ignores extras.
         assertTrue(
             SmsPendingSends.keyFor(42L, "+15551230000") !=
                 SmsPendingSends.keyFor(42L, "+15551230001")
@@ -118,6 +120,14 @@ class Lane8TelephonyTest {
         assertEquals(
             SmsPendingSends.keyFor(42L, "+15551230000"),
             SmsPendingSends.keyFor(42L, "+15551230000")
+        )
+        assertTrue(
+            MultipartAggregation.requestCode(42L, "+15551230000", 0, false) !=
+                MultipartAggregation.requestCode(42L, "+15551230001", 0, false)
+        )
+        assertTrue(
+            MultipartAggregation.partDataUri(42L, "+15551230000", 0, false) !=
+                MultipartAggregation.partDataUri(42L, "+15551230001", 0, false)
         )
     }
 
@@ -248,6 +258,8 @@ class Lane8TelephonyTest {
         assertTrue(sms.contains("SmsStatusReceiver.EXTRA_PART_INDEX"))
         assertTrue(sms.contains("SmsPendingSends.remember(context, pendingKey, parts.size"))
         assertTrue(sms.contains("SmsPendingSends.keyFor(messageId, dest)"))
+        assertTrue(sms.contains("partDataUri(messageId, dest, partIndex, delivered)"))
+        assertTrue(sms.contains("requestCode(messageId, dest, partIndex, delivered)"))
         assertFalse("the single shared sent PendingIntent is gone", sms.contains("ArrayList(listOf(sent))"))
     }
 

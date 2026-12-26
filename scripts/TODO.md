@@ -8225,3 +8225,21 @@ only, and EUC-KR bytes fail strict UTF-8, so they were returned untouched.
   fixed build 6 passed / 0 failed on emulator-5556. `test-mms-import.sh`
   still passes 5/0. Full unit suite: 1994 tests, only the pre-existing
   `BlockedFolderLabelTest` pair fails.
+
+## Group SMS delivery results collide on one PendingIntent (2026-12-26)
+
+A group-text SMS fallback sends one stored row to each recipient under the same
+message id. The persisted pending state was keyed by (messageId, destination),
+but the PendingIntent identity used only messageId, part and delivered — extras
+are ignored by `filterEquals`, so every recipient after the first got the first
+recipient's PendingIntent. Its callback then recorded against the wrong key, and
+a failure for a later recipient could be lost while the row showed sent.
+
+- `MultipartAggregation.requestCode` and `partDataUri` now include the
+  destination, so each recipient's sent/delivered PendingIntents are distinct.
+  The URI percent-encodes the address with Java's `URLEncoder` (keeping the pure
+  logic testable on the JVM).
+- Tests: `GroupSmsPendingIntentTest` pins distinct identity across recipients
+  and uniqueness across parts/kinds; `Lane8TelephonyTest` checks the sender
+  passes the destination into both identity components.
+  `scripts/test-group-sms-pending-intent.sh` runs those guarded tests.
