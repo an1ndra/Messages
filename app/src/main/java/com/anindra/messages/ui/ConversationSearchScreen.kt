@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -64,6 +66,7 @@ import com.anindra.messages.data.ConversationAttachment
 import com.anindra.messages.data.Message
 import com.anindra.messages.data.MessageSearch
 import com.anindra.messages.hideUrls
+import com.anindra.messages.ui.theme.LocalLargeTouchTargets
 import java.net.URLDecoder
 
 /**
@@ -347,13 +350,22 @@ internal fun ConversationSearchScreen(
                         }
                         results.isEmpty() -> SearchEmptyState()
                         else -> {
-                            Column(
+                            val rowMinHeight = SettingsLayout.rowMinHeight(
+                                hasSubtitle = true,
+                                largeTouchTargets = LocalLargeTouchTargets.current
+                            )
+                            SettingsGroup(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    .padding(horizontal = SettingsLayout.SCREEN_PADDING, vertical = 8.dp)
                             ) {
-                                results.forEach { message ->
+                                results.forEachIndexed { index, message ->
+                                    val position = when {
+                                        results.size == 1 -> RowPosition.SINGLE
+                                        index == 0 -> RowPosition.FIRST
+                                        index == results.lastIndex -> RowPosition.LAST
+                                        else -> RowPosition.MIDDLE
+                                    }
                                     val place = ConversationSearch.placeLabel(message.body)
                                     val body = when {
                                         message.locked -> "\u2022\u2022\u2022\u2022"
@@ -368,16 +380,14 @@ internal fun ConversationSearchScreen(
                                     val link = if (!message.locked && !hideLinks && place == null &&
                                         message.body.isNotBlank()
                                     ) ConversationSearch.linkPreview(body) else null
-                                    Surface(
-                                        onClick = { onOpenMessage(message, trimmed) },
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = cs.surfaceContainerLowest,
-                                        border = BorderStroke(1.dp, cs.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
+                                    GroupedRowCard(position) {
                                         if (link != null) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = rowMinHeight)
+                                                    .clickable { onOpenMessage(message, trimmed) }
+                                                    .padding(SettingsLayout.ROW_CONTENT_PADDING),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(Modifier.weight(1f)) {
@@ -386,7 +396,7 @@ internal fun ConversationSearchScreen(
                                                             link.url, trimmed,
                                                             cs.primaryContainer, cs.onPrimaryContainer
                                                         ),
-                                                        style = MaterialTheme.typography.titleMedium,
+                                                        style = MaterialTheme.typography.bodyLarge,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = cs.onSurface,
                                                         maxLines = 1,
@@ -395,7 +405,7 @@ internal fun ConversationSearchScreen(
                                                     Spacer(Modifier.height(2.dp))
                                                     Text(
                                                         text = link.domain,
-                                                        style = MaterialTheme.typography.bodySmall,
+                                                        style = MaterialTheme.typography.bodyMedium,
                                                         color = cs.onSurfaceVariant,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -434,7 +444,11 @@ internal fun ConversationSearchScreen(
                                             }
                                         } else {
                                             Column(
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = rowMinHeight)
+                                                    .clickable { onOpenMessage(message, trimmed) }
+                                                    .padding(SettingsLayout.ROW_CONTENT_PADDING)
                                             ) {
                                                 Text(
                                                     text = highlightBody(
@@ -446,14 +460,14 @@ internal fun ConversationSearchScreen(
                                                     maxLines = 4,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                Spacer(Modifier.height(12.dp))
+                                                Spacer(Modifier.height(2.dp))
                                                 Text(
                                                     text = (if (message.isMe) {
                                                         stringResource(R.string.notif_you)
                                                     } else contactName) +
                                                         " \u00b7 " +
                                                         formatListTime(message.timestamp, ctx = context),
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    style = MaterialTheme.typography.bodyMedium,
                                                     color = cs.onSurfaceVariant,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
