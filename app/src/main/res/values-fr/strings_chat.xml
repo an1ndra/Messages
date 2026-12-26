@@ -152,7 +152,7 @@
     <string name="chat_search_hint">Rechercher dans la conversation</string>
     <string name="chat_search_previous">Correspondance précédente</string>
     <string name="chat_search_next">Correspondance suivante</string>
-    <string name="chat_search_counter">%1$d sur %2$d</string>
+    <string name="chat_search_counter">%1$d/%2$d résultats trouvés</string>
     <string name="chat_scroll_to_latest">Défiler jusqu\'au dernier message</string>
     <string name="access_zoom_reset">Zoom %1$d%%, appuyez pour réinitialiser</string>
     <string name="chat_star">Ajouter aux favoris</string>

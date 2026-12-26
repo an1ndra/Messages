@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -119,6 +120,20 @@ internal object ConversationSearch {
     /** Pure link redaction for the Hide links setting, safe off-device too. */
     fun stripLinks(body: String): String = urlPattern.replace(body, "").trim()
 
+    /** The first link in a message, split into its URL and host for result cards. */
+    data class LinkPreview(val url: String, val domain: String)
+
+    fun linkPreview(body: String): LinkPreview? {
+        val match = urlPattern.find(body)?.value ?: return null
+        val url = match.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'')
+        if (url.isBlank()) return null
+        val domain = url.substringAfter("://", url)
+            .substringBefore('/')
+            .substringBefore('?')
+            .removePrefix("www.")
+        return LinkPreview(url, domain)
+    }
+
     fun results(
         messages: List<Message>,
         query: String,
@@ -163,7 +178,7 @@ internal fun ConversationSearchScreen(
     contactName: String,
     hideLinks: Boolean,
     onOpenAttachment: (ConversationAttachment) -> Unit,
-    onOpenMessage: (Message) -> Unit,
+    onOpenMessage: (Message, String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -337,55 +352,120 @@ internal fun ConversationSearchScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 results.forEach { message ->
+                                    val place = ConversationSearch.placeLabel(message.body)
+                                    val body = when {
+                                        message.locked -> "\u2022\u2022\u2022\u2022"
+                                        place != null -> place
+                                        message.body.isNotBlank() ->
+                                            if (hideLinks) hideUrls(message.body) else message.body
+                                        message.mediaType == "image" -> stringResource(R.string.access_photo)
+                                        message.mediaType == "video" -> stringResource(R.string.access_video)
+                                        message.mediaType == "audio" -> stringResource(R.string.access_voice)
+                                        else -> message.body
+                                    }
+                                    val link = if (!message.locked && !hideLinks && place == null &&
+                                        message.body.isNotBlank()
+                                    ) ConversationSearch.linkPreview(body) else null
                                     Surface(
-                                        onClick = { onOpenMessage(message) },
-                                        shape = RoundedCornerShape(20.dp),
+                                        onClick = { onOpenMessage(message, trimmed) },
+                                        shape = RoundedCornerShape(24.dp),
                                         color = cs.surfaceContainerLowest,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (link != null) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = highlightBody(
+                                                            link.url, trimmed,
+                                                            cs.primaryContainer, cs.onPrimaryContainer
+                                                        ),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cs.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Spacer(Modifier.height(2.dp))
+                                                    Text(
+                                                        text = link.domain,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = cs.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Spacer(Modifier.height(12.dp))
+                                                    Text(
+                                                        text = (if (message.isMe) {
+                                                            stringResource(R.string.notif_you)
+                                                        } else contactName) +
+                                                            " \u00b7 " +
+                                                            formatListTime(message.timestamp, ctx = context),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = cs.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(12.dp))
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = cs.surfaceContainerHigh,
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Rounded.Link,
+                                                            contentDescription = null,
+                                                            tint = cs.onSurfaceVariant,
+                                                            modifier = Modifier.size(24.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        text = if (message.isMe) {
+                                                            stringResource(R.string.notif_you)
+                                                        } else {
+                                                            contactName
+                                                        },
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cs.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = formatListTime(message.timestamp, ctx = context),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = cs.onSurfaceVariant
+                                                    )
+                                                }
+                                                Spacer(Modifier.height(4.dp))
                                                 Text(
-                                                    text = if (message.isMe) {
-                                                        stringResource(R.string.notif_you)
-                                                    } else {
-                                                        contactName
-                                                    },
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = cs.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    text = formatListTime(message.timestamp, ctx = context),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = cs.onSurfaceVariant
+                                                    text = highlightBody(
+                                                        body, trimmed,
+                                                        cs.primaryContainer, cs.onPrimaryContainer
+                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = cs.onSurfaceVariant,
+                                                    maxLines = 4,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
-                                            Spacer(Modifier.height(4.dp))
-                                            val place = ConversationSearch.placeLabel(message.body)
-                                            val body = when {
-                                                message.locked -> "\u2022\u2022\u2022\u2022"
-                                                place != null -> place
-                                                message.body.isNotBlank() ->
-                                                    if (hideLinks) hideUrls(message.body) else message.body
-                                                message.mediaType == "image" -> stringResource(R.string.access_photo)
-                                                message.mediaType == "video" -> stringResource(R.string.access_video)
-                                                message.mediaType == "audio" -> stringResource(R.string.access_voice)
-                                                else -> message.body
-                                            }
-                                            Text(
-                                                text = highlightBody(body, trimmed, cs.primaryContainer, cs.onPrimaryContainer),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = cs.onSurfaceVariant,
-                                                maxLines = 4,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
                                         }
                                     }
                                 }

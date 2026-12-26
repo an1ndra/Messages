@@ -1,5 +1,24 @@
 # TODO
 
+## #726 follow-up: in-chat search result bar and highlighting (2026-12-27)
+
+Tapping an in-chat search result closed the overlay and jumped to the message
+without showing the query, highlighting matches, or keeping a GM-style result
+counter. The old `ChatSearchBar` from before #669 was left unused.
+
+- Tapping a result now hands its query back to the chat (`inChatQuery`), so the
+  chat stays in search mode and every bubble match is highlighted persistently
+  (`MessageSearch.ranges` on all bubbles, `tertiaryContainer` spans).
+- Added `ChatSearchResultsBar` under the chat top bar with `N/M results found`
+  and previous/next arrows (`navigateSearchMatch`) that move focus and scroll.
+  Counter wording updated in all 13 locales.
+- Matching bubbles are marked as search results for accessibility and tests.
+- Link search results use GM-style cards (URL title, domain, sender · time,
+  circular link icon) while text/media cards keep the existing layout.
+- Tests: `ConversationSearchTest` link-preview + wiring cases;
+  `scripts/test-chat-search-results.sh` fails 8 checks on the pre-fix build and
+  passes 18/0 on apksim after the fix.
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a

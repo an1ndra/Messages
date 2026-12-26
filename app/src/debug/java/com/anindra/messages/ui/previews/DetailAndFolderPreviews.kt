@@ -402,7 +402,7 @@ private fun ConversationSearchPreview() {
                 contactName = "Priya Raman",
                 hideLinks = false,
                 onOpenAttachment = {},
-                onOpenMessage = {},
+                onOpenMessage = { _, _ -> },
                 onDismiss = {}
             )
         }

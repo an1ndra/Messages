@@ -820,7 +820,7 @@ onBack: () -> Unit,
                         else -> previewAttachment = attachment
                     }
                 },
-                onOpenMessage = {
+                onOpenMessage = { _, _ ->
                     showSearch = false
                     onBack()
                 },
