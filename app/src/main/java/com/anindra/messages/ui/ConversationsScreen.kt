@@ -776,6 +776,23 @@ fun ConversationsScreen(
                 )
             }
 
+            val railToday = stringResource(R.string.time_today)
+            val railYesterday = stringResource(R.string.time_yesterday)
+            val railLabel: (Int) -> String = { idx ->
+                val ts = if (searching && searchScope == SearchScope.Starred) {
+                    starredHits.getOrNull(idx)?.timestamp
+                } else {
+                    scoped.getOrNull(idx)?.timestamp
+                }
+                if (ts == null) "" else railDateLabel(
+                    ts,
+                    nowTick,
+                    railToday,
+                    railYesterday,
+                    com.anindra.messages.data.SettingsStore.calendarSystemOf(context)
+                )
+            }
+
             // Swapped, not cross-faded: this surface holds the whole list, and
             // fading it draws every row twice at partial alpha — which reads as
             // the list blinking when the skeleton is replaced or a chat is
@@ -859,15 +876,23 @@ fun ConversationsScreen(
                             )
                         }
                     } else {
-                        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                            items(starredHits, key = { "star_${it.messageId}" }) { hit ->
-                                StarredHitRow(
-                                    hit = hit,
-                                    now = nowTick,
-                                    onClick = { openConversationFromSearch(hit.conversationId, hit.body) }
-                                )
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                                items(starredHits, key = { "star_${it.messageId}" }) { hit ->
+                                    StarredHitRow(
+                                        hit = hit,
+                                        now = nowTick,
+                                        onClick = { openConversationFromSearch(hit.conversationId, hit.body) }
+                                    )
+                                }
+                                item(key = "spacer") { Spacer(Modifier.height(96.dp)) }
                             }
-                            item(key = "spacer") { Spacer(Modifier.height(96.dp)) }
+                            FastScrollRail(
+                                listState = listState,
+                                labelForIndex = railLabel,
+                                reduceMotion = reduceMotion,
+                                modifier = Modifier.align(Alignment.CenterEnd)
+                            )
                         }
                     }
                 } else CompositionLocalProvider(
@@ -917,7 +942,8 @@ fun ConversationsScreen(
                             )
                         }
                     } else
-                    LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         itemsIndexed(scoped, key = { _, convo -> convo.id }) { index, convo ->
                             SwipeableConversationItem(
                                 context,
@@ -970,6 +996,13 @@ fun ConversationsScreen(
                             )
                         }
                         item(key = "spacer") { Spacer(Modifier.height(96.dp)) }
+                    }
+                    FastScrollRail(
+                        listState = listState,
+                        labelForIndex = railLabel,
+                        reduceMotion = reduceMotion,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
                     }
                 }
             }

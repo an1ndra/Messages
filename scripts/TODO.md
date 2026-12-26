@@ -1,5 +1,28 @@
 # TODO
 
+## Animated fast-scroll rail for inbox and chat (2026-12-27)
+
+Added a fast-scroll rail on the trailing edge of the conversation list and chat
+message list: nothing is drawn while idle and there is no track line, so it
+overlays the list without taking layout space. Normal scrolling shows only a
+slim neutral-gray rectangular bar (outline role, 4dp wide, 40dp tall, radius
+2dp, inset 4dp). Only while the user presses or drags the rail does it widen
+1.5x to 6dp and show a compact date-only gray bubble
+(surfaceVariant/onSurfaceVariant roles, Today/Yesterday or full weekday +
+date, 14sp labelLarge, 10dp/6dp padding, radius 10dp, 10dp gap) for the
+top-most row. The bar hides 1s after the list settles.
+
+- `FastScrollRail` + `FastScrollRailSpec`: scrollable-only visibility, 100ms
+  scale/fade, 1s hold after scroll/drag, proportional thumb travel, and
+  tap/drag scrubbing anywhere on the edge strip.
+- The rail's content description reports the label and row position
+  (`"<date>, N of M"`) so UI scripts can assert scroll state from dumps.
+- `ChatScreen` releases bottom follow on `onScrubStart`, so dragging the rail
+  into history does not snap the thread back to the newest message.
+- Tests: `FastScrollRailTest` (geometry, pressed-only 1.5x width, compact
+  bubble, date-only formatting, wiring) and `scripts/test-fast-scroll-rail.sh`
+  (12 checks on apksim and 12/0 on the Android 12 emulator with `MODE=adb`).
+
 ## German blocked-folder title reverted by Crowdin sync (2026-12-27)
 
 The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s

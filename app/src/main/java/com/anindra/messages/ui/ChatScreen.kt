@@ -2439,6 +2439,24 @@ fun ChatScreen(
                 }
             }
             }
+            val railToday = stringResource(R.string.time_today)
+            val railYesterday = stringResource(R.string.time_yesterday)
+            FastScrollRail(
+                listState = listState,
+                labelForIndex = { idx ->
+                    val msg = chatRows.getOrNull(idx)?.firstMessage()
+                    if (msg == null) "" else railDateLabel(
+                        msg.timestamp,
+                        System.currentTimeMillis(),
+                        railToday,
+                        railYesterday,
+                        SettingsStore.calendarSystemOf(context)
+                    )
+                },
+                reduceMotion = reduceMotion,
+                modifier = Modifier.align(Alignment.CenterEnd),
+                onScrubStart = { userDraggedList = true }
+            )
             // The pinch has no other feedback, so a pill says where the zoom is
             // and gives one tap back to 100% (a second pinch to undo is the
             // "takes too much work" part).
