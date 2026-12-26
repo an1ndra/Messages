@@ -4560,11 +4560,15 @@ class Repository(private val context: Context) {
 
                 data class SysSms(val sysId: Long, val body: String, val date: Long, val type: Int, val subId: Int)
                 val byAddress = LinkedHashMap<String, MutableList<SysSms>>()
+                val providerSmsRepairs = mutableListOf<Pair<Long, String>>()
                 var read = 0
                 cursor.use { c ->
                     while (c.moveToNext()) {
                         val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                         val body = c.getString(2) ?: continue
+                        val sysId = c.getLong(0)
+                        val repaired = Mojibake.repair(body)
+                        if (repaired != body) providerSmsRepairs += sysId to repaired
                         val date = c.getLong(3)
                         val type = c.getInt(4)
                         val subId = c.getInt(5)
@@ -4572,7 +4576,7 @@ class Repository(private val context: Context) {
                             type == android.provider.Telephony.Sms.MESSAGE_TYPE_OUTBOX
                         ) continue
                         byAddress.getOrPut(addr) { mutableListOf() }.add(
-                            SysSms(c.getLong(0), body, date, type, subId)
+                            SysSms(sysId, body, date, type, subId)
                         )
                         read++
                         if (initial && total > 0) {
@@ -4580,6 +4584,10 @@ class Repository(private val context: Context) {
                         }
                     }
                 }
+                // The repair used to stop at this app's database, leaving the
+                // provider broken for other apps and backups (#696). Write the
+                // readable text back so every reader sees the same body.
+                if (repairProviderSmsBodies(providerSmsRepairs)) changed = true
 
                 val incomingSysIds = byAddress.values.flatMapTo(mutableSetOf()) { list -> list.map { it.sysId } }
                 val existing = mutableSetOf<Long>()
@@ -4705,6 +4713,10 @@ class Repository(private val context: Context) {
                 }
 
                 if (importProviderMms().isNotEmpty()) changed = true
+                // The provider still holds the broken caption this app only
+                // repaired locally; rewrite it once so other apps and backups
+                // read clean text too (#696).
+                if (repairProviderMmsMojibakeBlocking()) changed = true
                 // MMS imported before #448 were filed by sender; re-file a
                 // group's messages into the group once, on the first sync after
                 // the upgrade.
@@ -4952,6 +4964,144 @@ class Repository(private val context: Context) {
         return touched.isNotEmpty()
     }
 
+    /** Rewrites the system provider's SMS rows whose UTF-8 bytes were stored as
+     *  Latin-1, so apps and backup tools reading `content://sms` see the same
+     *  clean text this app shows (#696). Best-effort: a non-default handler
+     *  cannot write there and keeps displaying the locally repaired body. */
+    private fun repairProviderSmsBodies(repairs: List<Pair<Long, String>>): Boolean {
+        if (repairs.isEmpty()) return false
+        val resolver = context.contentResolver
+        var changed = false
+        for ((sysId, fixed) in repairs) {
+            runCatching {
+                val updated = resolver.update(
+                    android.content.ContentUris.withAppendedId(
+                        android.provider.Telephony.Sms.CONTENT_URI, sysId
+                    ),
+                    ContentValues().apply { put(android.provider.Telephony.Sms.BODY, fixed) },
+                    null, null
+                )
+                if (updated > 0) changed = true
+            }.onFailure {
+                Log.w(TRACE, "could not repair provider SMS $sysId: ${it.message}")
+            }
+        }
+        if (changed) MmsTrace.i(TRACE, "provider mojibake repair: ${repairs.size} SMS bod(ies) rewritten")
+        return changed
+    }
+
+    /** One-shot pass over every MMS the provider holds, because complete rows
+     *  are skipped by the import and would otherwise keep their broken caption
+     *  forever. */
+    private fun repairProviderMmsMojibakeBlocking(): Boolean {
+        if (settings.providerMojibakeRepairDone) return false
+        val changed = repairProviderMmsCaptions(null)
+        settings.providerMojibakeRepairDone = true
+        if (changed) MmsTrace.i(TRACE, "provider mojibake repair: MMS captions rewritten")
+        return changed
+    }
+
+    /**
+     * Rewrites mojibake in the provider's MMS text parts and subjects, either
+     * for [onlyIds] or for every MMS when null. A caption can live in the
+     * `text` column or in the part's data file; both are read the way the
+     * importer reads them and written back as UTF-8. Best-effort, like the SMS
+     * write-back.
+     */
+    private fun repairProviderMmsCaptions(onlyIds: Set<Long>?): Boolean {
+        val resolver = context.contentResolver
+        var changed = false
+        runCatching {
+            resolver.query(
+                android.net.Uri.parse("content://mms/part"),
+                arrayOf("_id", "mid", "ct", "text", "_data", "chset"),
+                null, null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val mime = c.getString(2).orEmpty()
+                    if (MmsSupport.mime(mime) != "text/plain") continue
+                    val partId = c.getLong(0)
+                    val mid = c.getLong(1)
+                    if (partId <= 0 || (onlyIds != null && mid !in onlyIds)) continue
+                    val dataBacked = !c.isNull(4)
+                    val chset = if (c.isNull(5)) 106 else c.getInt(5)
+                    val raw = if (!dataBacked) {
+                        c.getString(3).orEmpty()
+                    } else {
+                        val bytes = runCatching {
+                            resolver.openInputStream(
+                                android.net.Uri.parse("content://mms/part/$partId")
+                            )?.use { it.readBytes() }
+                        }.getOrNull() ?: continue
+                        MmsSupport.decodeText(bytes, chset)
+                    }
+                    if (raw.isEmpty()) continue
+                    val fixed = Mojibake.repair(raw)
+                    if (fixed == raw) continue
+                    val uri = android.net.Uri.parse("content://mms/part/$partId")
+                    var written = false
+                    if (dataBacked) {
+                        runCatching {
+                            resolver.openOutputStream(uri, "wt")?.use { out ->
+                                out.write(fixed.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+                                written = true
+                            }
+                        }.onFailure {
+                            Log.w(TRACE, "could not rewrite provider MMS part $partId data: ${it.message}")
+                        }
+                    }
+                    runCatching {
+                        val updated = resolver.update(
+                            uri,
+                            ContentValues().apply {
+                                put("text", fixed)
+                                put("chset", 106)
+                            },
+                            null, null
+                        )
+                        if (updated > 0) written = true
+                    }.onFailure {
+                        Log.w(TRACE, "could not rewrite provider MMS part $partId: ${it.message}")
+                    }
+                    if (written) changed = true
+                }
+            }
+        }.onFailure {
+            Log.w(TRACE, "provider MMS text scan failed: ${it.message}")
+        }
+        runCatching {
+            resolver.query(
+                android.provider.Telephony.Mms.CONTENT_URI,
+                arrayOf("_id", "subject"),
+                "subject IS NOT NULL", null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    if (id <= 0 || (onlyIds != null && id !in onlyIds)) continue
+                    val raw = c.getString(1) ?: continue
+                    if (raw.isEmpty()) continue
+                    val fixed = Mojibake.repair(raw)
+                    if (fixed == raw) continue
+                    runCatching {
+                        val updated = resolver.update(
+                            android.content.ContentUris.withAppendedId(
+                                android.provider.Telephony.Mms.CONTENT_URI, id
+                            ),
+                            ContentValues().apply { put("subject", fixed) },
+                            null, null
+                        )
+                        if (updated > 0) changed = true
+                    }.onFailure {
+                        Log.w(TRACE, "could not rewrite provider MMS $id subject: ${it.message}")
+                    }
+                }
+            }
+        }.onFailure {
+            Log.w(TRACE, "provider MMS subject scan failed: ${it.message}")
+        }
+        return changed
+    }
+
     /**
      * Reads again every stored body that arrived as UTF-8 read through
      * Latin-1 (#652).
@@ -5057,6 +5207,7 @@ class Repository(private val context: Context) {
         var offered = 0
         var linked = 0
         val refreshed = mutableSetOf<Long>()
+        val providerTouched = mutableSetOf<Long>()
         val reader = MmsProviderReader(context.contentResolver)
         // A provider MMS whose parts are all stored is skipped without reading
         // its addresses or opening a transaction. One part is enough to tell,
@@ -5080,6 +5231,7 @@ class Repository(private val context: Context) {
         )
         try {
             reader.read(skip) { message ->
+                providerTouched += message.id
                 runOnIo {
                     offered++
                     val database = db.writableDatabase
@@ -5245,6 +5397,9 @@ class Repository(private val context: Context) {
             }
         } catch (e: Exception) {
             MmsTrace.w(TRACE, "MMS import stopped after $offered row(s); retry on next sync", e)
+        }
+        if (providerTouched.isNotEmpty() && repairProviderMmsCaptions(providerTouched)) {
+            MmsTrace.i(TRACE, "provider MMS captions repaired for ${providerTouched.size} row(s)")
         }
         refreshed.forEach { refreshConversationSnippetFor(it) }
         MmsTrace.i(TRACE, MmsSupport.importSummary(offered, imported.size, linked))

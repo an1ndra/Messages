@@ -135,7 +135,7 @@ class SmsReceiver : BroadcastReceiver() {
                 try {
                     val values = android.content.ContentValues().apply {
                         put(Telephony.Sms.ADDRESS, address)
-                        put(Telephony.Sms.BODY, body)
+                        put(Telephony.Sms.BODY, MessageBody.inbound(body))
                         put(Telephony.Sms.DATE, group.first().third)
                         put(Telephony.Sms.READ, 0)
                         put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
