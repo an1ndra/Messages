@@ -167,6 +167,8 @@ Break the fix, rebuild, **reinstall the APK** (or launch with `--fresh` / a new 
 
 **The AVD is touchy.** `uiautomator` segfaults intermittently, and on a 1080x2400 screen the **last row in a settings list sits under the bottom inset**, so a tap on its label's centre lands between rows. Locate the enclosing `clickable="true"` node's bounds instead of the text node's. `android layout` (`layout_json`/`tap_layout`) avoids `uiautomator` entirely; prefer it for new scripts.
 
+**SQLite renames rewrite child foreign keys.** On SQLite 3.26+ `ALTER TABLE RENAME` updates every child `REFERENCES` clause to the new table name even with `legacy_alter_table=ON` or foreign keys off, so a "rename old, copy, drop old" rebuild cascades the drop through the children when FK enforcement is on. Drop the old parent in place while foreign keys are off instead. `PRAGMA foreign_keys` is a no-op inside `SQLiteOpenHelper.onUpgrade`'s transaction, so toggle it in `onConfigure`/`onOpen` around the upgrade.
+
 ## Diagnostics as an assertion surface
 
 `Diagnostics → Advanced settings` reports device state as plain text, which makes it assertable from a `uiautomator` dump with no screenshot. It now includes `Resolved page colour: #RRGGBB` — the colour the current theme mode actually resolves to. Prefer extending this sheet over any screenshot comparison: a duplicated resolution path in the report is exactly the bug above, so it reads the same functions the theme renders through.
