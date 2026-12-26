@@ -40,7 +40,20 @@ class ScrollFollowGuardTest {
         assertTrue(
             "follow window must be keyed on newestId, else a picture arriving " +
                 "after the window expired grows with nothing following it",
-            followEffect().contains("LaunchedEffect(conversationId, newestId, focusedSearchId)")
+            followEffect().contains("LaunchedEffect(conversationId, newestId, focusedSearchId, jumpedSearchId)")
+        )
+    }
+
+    @Test
+    fun scrollFollowStaysOffWhilePinnedToASearchJump() {
+        assertTrue(
+            "the follow effect must not run while an in-chat search hit is pinned",
+            followEffect().contains("jumpedSearchId != null")
+        )
+        assertTrue(
+            "the follow decision must consult the pinned search hit",
+            followEffect().contains("ChatScrollFollow.shouldFollowBottom(") &&
+                followEffect().contains("jumpedSearchId = jumpedSearchId")
         )
     }
 
@@ -51,7 +64,7 @@ class ScrollFollowGuardTest {
 
     @Test
     fun scrollFollowStillRespectsUserDrag() {
-        assertTrue(followEffect().contains("!userDraggedList"))
+        assertTrue(followEffect().contains("userDragged = userDraggedList"))
     }
 
     @Test

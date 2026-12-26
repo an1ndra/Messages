@@ -1,5 +1,19 @@
 # TODO
 
+## #726 Chat search result jump stays on the hit (2026-12-27)
+
+Tapping an older result from in-chat search scrolled to that message, then the
+bottom-follow effect saw the list away from the newest row and snapped back on
+a freshly opened chat.
+
+- `ChatScreen` remembers the jumped hit (`jumpedSearchId`) after `jumpMessageId`
+  is consumed; the bottom-follow, newest-row and retry effects stay idle while
+  it is pinned, and a drag or jump-to-latest clears it.
+- `ChatScrollFollow.shouldFollowBottom` holds the follow decision;
+  `ChatScrollFollowTest` and `ScrollFollowGuardTest` cover the pin plus the
+  wiring. `scripts/test-chat-search-jump.sh` fails 4 checks on the pre-fix
+  build and passes 8/0 on apksim after the fix.
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a
