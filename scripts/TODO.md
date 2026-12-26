@@ -1,5 +1,26 @@
 # TODO
 
+## Animated fast-scroll rail for inbox and chat (2026-12-27)
+
+Added a Fossify Messages–style fast scroller on the trailing edge of the
+conversation list and chat message list: nothing is drawn while idle and there
+is no track line, so it overlays the list without taking layout space. While
+scrolling or dragging, a primary pill (8dp, widening to 1.5x = 12dp, 40dp
+tall, rounded 24dp, inset 4dp) slides along the edge with a date-time bubble
+(primary background, onPrimary 16sp text, 16dp/12dp padding, 20dp gap) for the
+top-most row; both fade out 1s after the list settles.
+
+- `FastScrollRail` + `FastScrollRailSpec` mirror Fossify's `RecyclerViewFastScroller`:
+  scrollable-only visibility, 100ms scale/fade, 1s hold after scroll/drag,
+  proportional thumb travel, and tap/drag scrubbing anywhere on the edge strip.
+- The rail's content description reports the label and row position
+  (`"<date-time>, N of M"`) so UI scripts can assert scroll state from dumps.
+- `ChatScreen` releases bottom follow on `onScrubStart`, so dragging the rail
+  into history does not snap the thread back to the newest message.
+- Tests: `FastScrollRailTest` (geometry, 1.5x active width, Fossify sizing,
+  wiring) and `scripts/test-fast-scroll-rail.sh` (12 checks on apksim and
+  12/0 on the Android 12 emulator with `MODE=adb`).
+
 ## German blocked-folder title reverted by Crowdin sync (2026-12-27)
 
 The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s
