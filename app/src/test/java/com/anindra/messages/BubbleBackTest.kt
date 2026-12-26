@@ -83,13 +83,13 @@ class BubbleBackTest {
             assertTrue(
                 "$file swallows Back while it sits behind the chat",
                 screen.contains(
-                    "BackHandler(enabled = backHandled && !selectionActive && !searching && !showArchived)"
+                    "BackHandler(enabled = backHandled && !selectionActive && !searching && !archivedOpen)"
                 )
             )
             assertFalse(
                 "$file still has an ungated default Back handler",
                 screen.contains(
-                    "BackHandler(enabled = !selectionActive && !searching && !showArchived)"
+                    "BackHandler(enabled = !selectionActive && !searching && !archivedOpen)"
                 )
             )
         }

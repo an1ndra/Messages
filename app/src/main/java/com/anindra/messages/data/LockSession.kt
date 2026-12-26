@@ -1,5 +1,9 @@
 package com.anindra.messages.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /**
  * How long one successful app-lock check lasts (#354 follow-up).
  *
@@ -57,17 +61,17 @@ object AppLockGate {
  */
 object ArchiveLockSession {
 
-    @Volatile
-    private var unlocked = false
+    private val _unlocked = MutableStateFlow(false)
+    val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
 
-    fun isUnlocked(): Boolean = unlocked
+    fun isUnlocked(): Boolean = _unlocked.value
 
     fun grant() {
-        unlocked = true
+        _unlocked.value = true
     }
 
     fun clear() {
-        unlocked = false
+        _unlocked.value = false
     }
 }
 

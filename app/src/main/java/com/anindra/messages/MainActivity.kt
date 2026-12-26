@@ -563,8 +563,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun starredMessages(
         query: String,
         hideLinks: Boolean,
-        filters: MessageSearchFilters? = null
-    ) = repo.starredMessages(query, hideLinks, filters)
+        filters: MessageSearchFilters? = null,
+        includeArchived: Boolean = true
+    ) = repo.starredMessages(query, hideLinks, filters, includeArchived)
 
     fun deleteMessage(messageId: Long) =
         scope.launch { repo.deleteMessageSuspend(messageId) }

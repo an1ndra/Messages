@@ -1,5 +1,18 @@
 # TODO
 
+## #724 Archive Lock bypasses (2026-12-27)
+
+- `ArchiveLockSession` is now an observable `StateFlow`; both conversation lists
+  collect it live, close Archived when the session re-arms, and prune sealed
+  rows from selection. Sealed archived rows are excluded from row toggle,
+  Select all, bulk archive and bulk delete.
+- Starred search passes `includeArchived = allowsArchived(...)` into the
+  repository query and gates a stale hit's tap through `promptArchiveUnlock`.
+- No schema/migration or stored-message changes: archived, starred and message
+  rows are untouched; backups are unaffected.
+- Tests: `ArchiveLockTest`, `ConversationSelectionTest`;
+  `scripts/test-archive-lock-bypass.sh` (11/0 on emulator-5558; 6/5 before fix).
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a

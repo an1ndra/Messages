@@ -193,10 +193,11 @@ fun ConversationsScreen(
     var unreadSeeded by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var showArchived by remember { mutableStateOf(false) }
-    var archiveUnlocked by remember { mutableStateOf(com.anindra.messages.data.ArchiveLockSession.isUnlocked()) }
+    val archiveUnlocked by com.anindra.messages.data.ArchiveLockSession.unlocked.collectAsStateWithLifecycle()
     val archiveLockEnabled = vm.settings.archiveLockEnabled
     val archiveSealedNow = archiveLockEnabled && !archiveUnlocked
+    var showArchivedState by remember { mutableStateOf(false) }
+    val archivedOpen = showArchivedState && !archiveSealedNow
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -205,7 +206,6 @@ fun ConversationsScreen(
             when (verdict) {
                 com.anindra.messages.ui.AppLockVerdict.Verified -> {
                     com.anindra.messages.data.ArchiveLockSession.grant()
-                    archiveUnlocked = true
                     onOk()
                 }
                 com.anindra.messages.ui.AppLockVerdict.NoScreenLock -> Toast.makeText(
@@ -218,9 +218,8 @@ fun ConversationsScreen(
         }
     }
     fun leaveArchived() {
-        showArchived = false
+        showArchivedState = false
         com.anindra.messages.data.ArchiveLockSession.clear()
-        archiveUnlocked = false
     }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -339,10 +338,10 @@ fun ConversationsScreen(
         searching = false
         query = ""
     }
-    BackHandler(enabled = backHandled && !selectionActive && !searching && showArchived) {
+    BackHandler(enabled = backHandled && !selectionActive && !searching && archivedOpen) {
         leaveArchived()
     }
-    BackHandler(enabled = backHandled && !selectionActive && !searching && !showArchived) {
+    BackHandler(enabled = backHandled && !selectionActive && !searching && !archivedOpen) {
         val now = System.currentTimeMillis()
         if (now - lastBackExitAt < 2000) {
             (context as? Activity)?.finish()
@@ -412,14 +411,20 @@ fun ConversationsScreen(
     val messageMatchIds = com.anindra.messages.ui.rememberMessageMatchIds(vm, resolved)
 
     val displayed = com.anindra.messages.ui.rememberSearchResults(
-        conversations, showArchived, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds,
+        conversations, archivedOpen, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds,
         showArchivedInMain = vm.settings.showArchivedInMain,
         archivedSealed = archiveSealedNow
     )
+    val sealedIds = displayed
+        .filter { com.anindra.messages.data.ArchiveLockGate.isSealed(it.archived, archiveLockEnabled, archiveUnlocked) }
+        .map { it.id }
+        .toSet()
+    val selectableIds = com.anindra.messages.ui.ConversationSelection
+        .selectableIds(displayed.map { it.id }, sealedIds)
 
     // Reveal a new unread only while the user is still at the top.
     LaunchedEffect(displayed) {
-        if (showArchived || query.isNotBlank()) {
+        if (archivedOpen || query.isNotBlank()) {
             surfacedUnread = displayed.associate { it.id to it.unreadCount }
             unreadSeeded = true
             return@LaunchedEffect
@@ -437,6 +442,7 @@ fun ConversationsScreen(
     }
 
     fun toggleSelection(convo: Conversation) {
+        if (com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) return
         selectedIds = com.anindra.messages.ui.ConversationSelection.toggle(selectedIds, convo.id)
     }
 
@@ -444,7 +450,7 @@ fun ConversationsScreen(
      *  it may only offer an Undo when it really went to Trash (#610). */
     fun trashSelection() {
         val ids = com.anindra.messages.ui.ConversationSelection
-            .trashTargets(selectedIds, displayed.map { it.id })
+            .trashTargets(selectedIds, selectableIds)
         if (ids.isEmpty()) return
         selectedIds = emptySet()
         ids.forEach { vm.deleteConversation(it) }
@@ -468,7 +474,7 @@ fun ConversationsScreen(
 
     fun archiveSelection() {
         val ids = com.anindra.messages.ui.ConversationSelection
-            .trashTargets(selectedIds, displayed.map { it.id })
+            .trashTargets(selectedIds, selectableIds)
         if (ids.isEmpty()) return
         fun doArchive() {
             selectedIds = emptySet()
@@ -485,12 +491,15 @@ fun ConversationsScreen(
         if (archiveLockEnabled) promptArchiveUnlock { doArchive() } else doArchive()
     }
 
-    // A search or a delete can remove rows from under the selection; the bar
-    // must only ever count rows that exist on screen.
-    LaunchedEffect(displayed) {
-        if (selectionActive) {
+    // A search, a lock re-arm or a delete can remove rows from under the
+    // selection; the bar must only ever count selectable rows on screen.
+    LaunchedEffect(displayed, archiveLockEnabled, archiveUnlocked) {
+        if (archiveSealedNow) {
+            showArchivedState = false
+            selectedIds = emptySet()
+        } else if (selectionActive) {
             selectedIds = com.anindra.messages.ui.ConversationSelection
-                .prune(selectedIds, displayed.map { it.id })
+                .prune(selectedIds, selectableIds)
         }
     }
 
@@ -498,7 +507,7 @@ fun ConversationsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (!showArchived) {
+            if (!archivedOpen) {
                 StartChatFab(expanded = fabExpanded, onClick = onNewChat)
             }
         }
@@ -514,7 +523,7 @@ fun ConversationsScreen(
                     onArchive = { archiveSelection() },
                     onSelectAll = {
                         selectedIds = com.anindra.messages.ui.ConversationSelection
-                            .selectAll(displayed.map { it.id })
+                            .selectAll(selectableIds)
                     }
                 )
             } else {
@@ -522,7 +531,7 @@ fun ConversationsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ConversationHeader.HEIGHT)
-                    .padding(horizontal = if (searching || showArchived) 4.dp else 16.dp),
+                    .padding(horizontal = if (searching || archivedOpen) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (searching) {
@@ -545,7 +554,7 @@ fun ConversationsScreen(
                         modifier = Modifier.weight(1f).offset(x = (-12).dp).focusRequester(focusRequester)
                     )
                 } else {
-                    if (showArchived) {
+                    if (archivedOpen) {
                         IconButton(onClick = { leaveArchived() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.icon_back_to_inbox))
                         }
@@ -563,9 +572,9 @@ fun ConversationsScreen(
                         if (showArchiving) {
                             IconButton(onClick = {
                                 if (com.anindra.messages.data.ArchiveLockGate.allowsArchived(archiveLockEnabled, archiveUnlocked)) {
-                                    showArchived = true
+                                    showArchivedState = true
                                 } else {
-                                    promptArchiveUnlock { showArchived = true }
+                                    promptArchiveUnlock { showArchivedState = true }
                                 }
                             }) {
                                 Icon(Icons.Rounded.Archive, stringResource(R.string.conversations_archived))
@@ -663,8 +672,8 @@ fun ConversationsScreen(
                     LocalScheduledPreview provides scheduledPreview
                 ) {
                     if (!searching && displayed.isEmpty()) {
-                        LaunchedEffect(showArchived) {
-                            android.util.Log.d("InboxEmpty", "shown archived=$showArchived")
+                        LaunchedEffect(archivedOpen) {
+                            android.util.Log.d("InboxEmpty", "shown archived=$archivedOpen")
                         }
                         Box(
                             modifier = Modifier
@@ -673,7 +682,7 @@ fun ConversationsScreen(
                         ) {
                             com.anindra.messages.ui.EmptyFolder(
                                 text = stringResource(
-                                    if (showArchived) R.string.conversations_archived_empty
+                                    if (archivedOpen) R.string.conversations_archived_empty
                                     else R.string.conversations_empty
                                 ),
                                 illustration = androidx.compose.ui.res.painterResource(
@@ -698,19 +707,21 @@ fun ConversationsScreen(
                                     )
                                 ),
                                 settings = rowSettings,
-                                swipeEnabled = rowSettings.swipeEnabled && !showArchived && !selectionActive &&
+                                swipeEnabled = rowSettings.swipeEnabled && !archivedOpen && !selectionActive &&
                                     !com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
                                 convo = convo,
                                 workProfile = workNums.contains(phoneKey(convo.address)),
-                                showArchived = showArchived,
+                                showArchived = archivedOpen,
                                 sealed = com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
                                 selected = convo.id in selectedIds,
                                 selectionMode = selectionActive,
                                 onClick = {
-                                    if (selectionActive) {
+                                    if (com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) {
+                                        if (!selectionActive) {
+                                            promptArchiveUnlock { openConversationFromSearch(convo.id, "") }
+                                        }
+                                    } else if (selectionActive) {
                                         toggleSelection(convo)
-                                    } else if (com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) {
-                                        promptArchiveUnlock { openConversationFromSearch(convo.id, "") }
                                     } else {
                                         openConversationFromSearch(
                                             convo.id,
@@ -759,7 +770,7 @@ fun ConversationsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
-                if (showArchived) {
+                if (archivedOpen) {
                     SheetActionRow(Icons.Rounded.Archive, stringResource(R.string.sheet_unarchive), MaterialTheme.colorScheme.primary) {
                         sheetConvoId = -1L; vm.unarchiveConversation(sheetConvo.id)
                     }
