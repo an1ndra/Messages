@@ -410,6 +410,41 @@ class MmsSupportTest {
         )
     }
 
+    /** The :mms charset table must decode every MIBenum the same way
+     *  [MmsSupport.decodeText] does, or the provider store writes corrupted
+     *  text before the reader ever sees it (#666 follow-up). */
+    @Test
+    fun charsetTableAgreesWithDecodeText() {
+        val samples = listOf(
+            Triple(0, "héllo", "UTF-8"),
+            Triple(4, "café", "ISO-8859-1"),
+            Triple(17, "あいう", "Shift_JIS"),
+            Triple(18, "こんにちは", "EUC-JP"),
+            Triple(37, "안녕하세요", "ISO-2022-KR"),
+            Triple(38, "안녕하세요", "EUC-KR"),
+            Triple(39, "こんにちは", "ISO-2022-JP"),
+            Triple(40, "こんにちは", "ISO-2022-JP-2"),
+            Triple(106, "héllo", "UTF-8"),
+            Triple(113, "你好世界", "GBK"),
+            Triple(114, "你好世界", "GB18030"),
+            Triple(2025, "你好世界", "GB2312"),
+            Triple(2026, "您好世界", "Big5"),
+            Triple(2101, "您好世界", "Big5-HKSCS"),
+            Triple(1000, "안녕하세요", "UTF-16BE"),
+            Triple(1013, "안녕하세요", "UTF-16BE"),
+            Triple(1014, "안녕하세요", "UTF-16LE"),
+            Triple(1015, "안녕하세요", "UTF-16"),
+        )
+        for ((code, text, encoding) in samples) {
+            val bytes = text.toByteArray(java.nio.charset.Charset.forName(encoding))
+            assertEquals(
+                "MIBenum $code",
+                MmsSupport.decodeText(bytes, code),
+                String(bytes, com.anindra.messages.mms.pdu.CharacterSets.charsetFor(code)),
+            )
+        }
+    }
+
     /** The rest of the WAP well-known table AOSP decodes: a declared charset
      *  must never throw, or the whole MMS is skipped on the file path. */
     @Test

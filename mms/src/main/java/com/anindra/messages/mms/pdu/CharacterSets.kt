@@ -19,9 +19,20 @@ object CharacterSets {
     const val ISO_8859_8 = 0x0B
     const val ISO_8859_9 = 0x0C
     const val SHIFT_JIS = 0x11
+    const val EUC_JP = 0x12
+    const val ISO_2022_KR = 0x25
+    const val EUC_KR = 0x26
+    const val ISO_2022_JP = 0x27
+    const val ISO_2022_JP_2 = 0x28
     const val UTF_8 = 0x6A
+    const val GBK = 0x71
+    const val GB18030 = 0x72
+    const val GB2312 = 0x7E9
     const val BIG5 = 0x07EA
+    const val BIG5_HKSCS = 0x835
     const val UCS2 = 0x03E8
+    const val UTF_16BE = 0x03F5
+    const val UTF_16LE = 0x03F6
     const val UTF_16 = 0x03F7
 
     const val DEFAULT_CHARSET = UTF_8
@@ -38,9 +49,20 @@ object CharacterSets {
     const val NAME_ISO_8859_8 = "iso-8859-8"
     const val NAME_ISO_8859_9 = "iso-8859-9"
     const val NAME_SHIFT_JIS = "shift_JIS"
+    const val NAME_EUC_JP = "euc-jp"
+    const val NAME_ISO_2022_KR = "iso-2022-kr"
+    const val NAME_EUC_KR = "euc-kr"
+    const val NAME_ISO_2022_JP = "iso-2022-jp"
+    const val NAME_ISO_2022_JP_2 = "iso-2022-jp-2"
     const val NAME_UTF_8 = "utf-8"
+    const val NAME_GBK = "gbk"
+    const val NAME_GB18030 = "gb18030"
+    const val NAME_GB2312 = "gb2312"
     const val NAME_BIG5 = "big5"
-    const val NAME_UCS2 = "iso-10646-ucs-2"
+    const val NAME_BIG5_HKSCS = "big5-hkscs"
+    const val NAME_UCS2 = "utf-16be"
+    const val NAME_UTF_16BE = "utf-16be"
+    const val NAME_UTF_16LE = "utf-16le"
     const val NAME_UTF_16 = "utf-16"
 
     const val DEFAULT_CHARSET_NAME = NAME_UTF_8
@@ -58,9 +80,20 @@ object CharacterSets {
         ISO_8859_8 to NAME_ISO_8859_8,
         ISO_8859_9 to NAME_ISO_8859_9,
         SHIFT_JIS to NAME_SHIFT_JIS,
+        EUC_JP to NAME_EUC_JP,
+        ISO_2022_KR to NAME_ISO_2022_KR,
+        EUC_KR to NAME_EUC_KR,
+        ISO_2022_JP to NAME_ISO_2022_JP,
+        ISO_2022_JP_2 to NAME_ISO_2022_JP_2,
         UTF_8 to NAME_UTF_8,
+        GBK to NAME_GBK,
+        GB18030 to NAME_GB18030,
+        GB2312 to NAME_GB2312,
         BIG5 to NAME_BIG5,
+        BIG5_HKSCS to NAME_BIG5_HKSCS,
         UCS2 to NAME_UCS2,
+        UTF_16BE to NAME_UTF_16BE,
+        UTF_16LE to NAME_UTF_16LE,
         UTF_16 to NAME_UTF_16,
     )
 
@@ -73,11 +106,21 @@ object CharacterSets {
         NAME_TO_MIBENUM[mimeName.trim().lowercase()] ?: DEFAULT_CHARSET
 
     /**
+     * Resolves a known MIBenum to its Charset, or null for a value this table
+     * does not carry. `ANY_CHARSET` means the sender did not declare one, so it
+     * resolves to UTF-8.
+     */
+    fun charsetOrNull(mibEnum: Int): java.nio.charset.Charset? {
+        if (mibEnum == ANY_CHARSET) return java.nio.charset.StandardCharsets.UTF_8
+        val name = MIBENUM_TO_NAME[mibEnum] ?: return null
+        return runCatching { java.nio.charset.Charset.forName(name) }.getOrNull()
+    }
+
+    /**
      * Resolves the Charset for a MIBenum, falling back to UTF-8 for a value this
      * table does not carry. A carrier declaring a charset we lack must not stop
      * the message from being read.
      */
     fun charsetFor(mibEnum: Int): java.nio.charset.Charset =
-        runCatching { java.nio.charset.Charset.forName(mimeName(mibEnum)) }
-            .getOrDefault(java.nio.charset.StandardCharsets.UTF_8)
+        charsetOrNull(mibEnum) ?: java.nio.charset.StandardCharsets.UTF_8
 }
