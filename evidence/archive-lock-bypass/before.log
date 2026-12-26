@@ -1,0 +1,25 @@
+
+=== Seed one archived (with a starred message) and one normal chat ===
+  [PASS] seeded archived=424313 normal=424314
+
+=== A device credential is available for the archive prompt ===
+  [PASS] set a temporary screen lock
+
+=== Turn on Show archived in main and Archive Lock from settings ===
+  [PASS] Show archived chats in main list enabled
+  [PASS] Archive Lock enabled after PIN
+
+=== Path 1: screen off while Archived is open re-arms the lock ===
+  [PASS] Archived opened after PIN
+  [FAIL] screen off left the sealed archived chat readable
+
+=== Path 3: Starred search hides hits from a sealed archived chat ===
+  [FAIL] Starred scope exposed a message from the sealed archived chat
+
+=== Path 2: sealed archived rows cannot be selected or bulk-deleted ===
+  [PASS] long-press selection started with the normal row
+  [FAIL] the sealed row joined the selection
+  [FAIL] Select all included the sealed archived row
+  [FAIL] bulk delete removed the sealed archived chat (deleted_at=1798316984883)
+
+=== RESULTS: 6 passed, 5 failed ===
