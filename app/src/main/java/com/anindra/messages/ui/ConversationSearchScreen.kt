@@ -380,7 +380,7 @@ internal fun ConversationSearchScreen(
                                     val link = if (!message.locked && !hideLinks && place == null &&
                                         message.body.isNotBlank()
                                     ) ConversationSearch.linkPreview(body) else null
-                                    GroupedRowCard(position) {
+                                    GroupedRowCard(position, containerColor = cs.background) {
                                         if (link != null) {
                                             Row(
                                                 modifier = Modifier

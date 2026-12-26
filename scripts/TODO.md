@@ -18,8 +18,9 @@ counter. The old `ChatSearchBar` from before #669 was left unused.
 - Search page matches the GM screenshot: 28dp pill with "Search conversation"
   hint (all 13 locales updated), result rows reuse the settings list UI
   (`SettingsGroup` + `GroupedRowCard` with `RowPosition`, 2dp row gaps,
-  12dp outer / 4dp inner corners, `SettingsLayout` padding and row height),
-  and category chips hide once a query is typed.
+  12dp outer / 4dp inner corners, `background` row colour for contrast,
+  `SettingsLayout` padding and row height), and category chips hide once a
+  query is typed.
 - Tests: `ConversationSearchTest` link-preview + wiring cases;
   `scripts/test-chat-search-results.sh` fails 11 checks on the pre-fix build
   and passes 22/0 on apksim after the fix (including a "filler" search).

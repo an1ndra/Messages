@@ -995,6 +995,7 @@ fun SettingsScreen(
 fun GroupedRowCard(
     position: RowPosition,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     content: @Composable () -> Unit
 ) {
     val corners = rowCorners(position)
@@ -1005,9 +1006,7 @@ fun GroupedRowCard(
             bottomEnd = corners.bottomEnd,
             bottomStart = corners.bottomStart
         ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = modifier.fillMaxWidth()
     ) {
         content()

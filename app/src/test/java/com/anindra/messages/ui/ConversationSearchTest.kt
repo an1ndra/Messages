@@ -182,7 +182,7 @@ class ConversationSearchTest {
         val search = read("java/com/anindra/messages/ui/ConversationSearchScreen.kt")
         assertTrue(search.contains("onOpenMessage(message, trimmed)"))
         assertTrue("result rows use the settings list group", search.contains("SettingsGroup("))
-        assertTrue("result rows use grouped settings cards", search.contains("GroupedRowCard(position)"))
+        assertTrue("result rows use grouped settings cards", search.contains("GroupedRowCard(position, containerColor = cs.background)"))
         assertTrue("result rows keep the settings row height", search.contains("SettingsLayout.rowMinHeight("))
         assertTrue("search field matches the GM pill height", search.contains("RoundedCornerShape(28.dp)"))
         assertTrue("category chips hide while typing a query", search.contains("if (trimmed.isEmpty())"))
