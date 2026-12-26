@@ -1,5 +1,21 @@
 # TODO
 
+## Launcher icon restyle: glossy blue gradient (2026-12-27)
+
+The launcher icon keeps its original design — bubble with tail and three
+message lines — and changes style to the Material You reference look.
+
+- Background plate: diagonal periwinkle `#5B7BFF` → deep blue `#1B46E0`
+  gradient with a soft radial top-left glow.
+- Foreground: white bubble fading to pale blue (`#FFFFFF` → `#E6EEFF`), blue
+  gradient message lines (`#1A47D6` → `#3282FF`), same adaptive safe-zone
+  outline and 2.5dp line positions.
+- Themed/monochrome layer unchanged: bubble fill with the three line capsules
+  cut out, so themed-icon launchers tint it with the wallpaper palette.
+- Tests: `LauncherIconStyleTest`, updated `ThemedIconTest`, and
+  `scripts/test-launcher-icon.sh` (12 checks; fails on the pre-change flat
+  icon, passes on the restyle).
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a
