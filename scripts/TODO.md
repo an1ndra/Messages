@@ -1,5 +1,19 @@
 # TODO
 
+## German blocked-folder title reverted by Crowdin sync (2026-12-27)
+
+The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s
+`conversations_spam_blocked` to "Spam und blockiert" and
+`conversations_spam_blocked_empty` to the spam wording, so
+`BlockedFolderLabelTest` failed on Develop and the `Build + unit tests`
+check failed on every PR branched from it.
+
+- Restored `values-de` to "Blockiert" and "Keine blockierten
+  Unterhaltungen".
+- The German translation in Crowdin still has the old wording, so the next
+  sync will revert this again until it is corrected there.
+- Tests: `BlockedFolderLabelTest` (3) and the full unit suite pass again.
+
 ## #726 Chat search result jump stays on the hit (2026-12-27)
 
 Tapping an older result from in-chat search scrolled to that message, then the
