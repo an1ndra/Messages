@@ -327,6 +327,7 @@ internal fun ContactMediaGrid(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             bottom = 24.dp,
+                            start = FastScrollRailSpec.TOUCH_WIDTH,
                             end = FastScrollRailSpec.TOUCH_WIDTH
                         )
                     ) {
@@ -500,7 +501,12 @@ internal fun ContactMediaTabs(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(
+                start = 16.dp + FastScrollRailSpec.TOUCH_WIDTH,
+                end = 16.dp + FastScrollRailSpec.TOUCH_WIDTH,
+                top = 4.dp,
+                bottom = 4.dp
+            ),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         tabs.forEach { tab ->
