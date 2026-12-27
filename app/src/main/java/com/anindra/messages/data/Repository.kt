@@ -10,6 +10,8 @@ import android.os.HandlerThread
 import android.provider.MediaStore
 import android.util.Log
 import com.anindra.messages.sms.MmsTrace
+import com.anindra.messages.sms.ScheduledMessageSender
+import com.anindra.messages.sms.ScheduledNotifications
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -1874,6 +1876,7 @@ class Repository(private val context: Context) {
 
     /** Moves a conversation to trash (soft delete); messages are kept for restore. */
     fun trashConversationSuspend(conversationId: Long) {
+        removeScheduledForConversations(listOf(conversationId))
         db.writableDatabase.execSQL(
             "UPDATE conversations SET deleted_at=?,deleted_reason=? WHERE id=?",
             arrayOf(System.currentTimeMillis().toString(), TrashReason.MANUAL, conversationId.toString())
@@ -1951,6 +1954,7 @@ class Repository(private val context: Context) {
         val trashed = mutableListOf<Long>()
         db.readableDatabase.rawQuery("SELECT id FROM conversations WHERE deleted_at>0", null)
             .use { c -> while (c.moveToNext()) trashed.add(c.getLong(0)) }
+        removeScheduledForConversations(trashed)
         purgeProviderMessages(trashed)
         db.writableDatabase.execSQL(
             "DELETE FROM message_provider_ids WHERE message_id IN " +
@@ -2071,6 +2075,7 @@ class Repository(private val context: Context) {
         if (RetentionBucket.TRASH in buckets) {
             val arg = argFor(RetentionBucket.TRASH, now, trashDays, spamDays)
             val sql = RetentionPolicy.sql(RetentionBucket.TRASH)
+            removeScheduledForConversationsWhere(sql, arg)
             db.writableDatabase.execSQL(
                 "DELETE FROM messages WHERE conversation_id IN " +
                     "(SELECT id FROM conversations WHERE $sql)",
@@ -2081,6 +2086,7 @@ class Repository(private val context: Context) {
         if (RetentionBucket.BLOCKED_SENDERS in buckets) {
             val arg = argFor(RetentionBucket.BLOCKED_SENDERS, now, trashDays, spamDays)
             val sql = RetentionPolicy.sql(RetentionBucket.BLOCKED_SENDERS)
+            removeScheduledForConversationsWhere(sql, arg)
             db.writableDatabase.execSQL(
                 "DELETE FROM messages WHERE conversation_id IN " +
                     "(SELECT id FROM conversations WHERE $sql)",
@@ -2144,6 +2150,7 @@ class Repository(private val context: Context) {
 
     /** Permanently deletes a conversation and its messages. */
     fun deleteConversationSuspend(conversationId: Long) {
+        removeScheduledForConversations(listOf(conversationId))
         purgeProviderMessages(listOf(conversationId))
         db.writableDatabase.execSQL(
             "DELETE FROM message_provider_ids WHERE message_id IN " +
@@ -2634,6 +2641,39 @@ class Repository(private val context: Context) {
         )
         require(updated > 0) { "No scheduled message with id $id" }
         notifyChanged()
+    }
+
+    private fun cancelScheduledMessages(ids: List<Long>) {
+        for (id in ids) {
+            ScheduledMessageSender.cancel(context, id)
+            ScheduledNotifications.cancel(context, id)
+        }
+    }
+
+    private fun removeScheduledForConversations(conversationIds: Collection<Long>) {
+        if (conversationIds.isEmpty()) return
+        val scheduledIds = ArrayList<Long>()
+        conversationIds.toList().chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            val args = chunk.map { it.toString() }.toTypedArray()
+            db.readableDatabase.rawQuery(
+                "SELECT id FROM scheduled_messages WHERE conversation_id IN ($placeholders)",
+                args
+            ).use { c -> while (c.moveToNext()) scheduledIds.add(c.getLong(0)) }
+            db.writableDatabase.execSQL(
+                "DELETE FROM scheduled_messages WHERE conversation_id IN ($placeholders)",
+                args
+            )
+        }
+        cancelScheduledMessages(scheduledIds)
+    }
+
+    private fun removeScheduledForConversationsWhere(whereSql: String, args: Array<String>) {
+        val ids = ArrayList<Long>()
+        db.readableDatabase.rawQuery(
+            "SELECT id FROM conversations WHERE $whereSql", args
+        ).use { c -> while (c.moveToNext()) ids.add(c.getLong(0)) }
+        removeScheduledForConversations(ids)
     }
 
     fun peekBackupFormat(context: Context, sourceUri: android.net.Uri): BackupFormat {
@@ -4435,6 +4475,7 @@ class Repository(private val context: Context) {
     private fun removeEmptiedConversations() {
         val database = db.writableDatabase
         val emptied = ArrayList<Long>()
+        val removedScheduled = ArrayList<Long>()
         database.rawQuery(
             "SELECT id FROM conversations WHERE deleted_at=0 AND id NOT IN " +
                 "(SELECT DISTINCT conversation_id FROM messages) AND id NOT IN " +
@@ -4448,10 +4489,14 @@ class Repository(private val context: Context) {
             // explicitly or a removed chat leaves a queued send behind (#729).
             // conversation_notifications is listed too so the cleanup does not
             // depend on foreign-key enforcement.
+            database.rawQuery(
+                "SELECT id FROM scheduled_messages WHERE conversation_id=?", arg
+            ).use { c -> while (c.moveToNext()) removedScheduled.add(c.getLong(0)) }
             database.execSQL("DELETE FROM scheduled_messages WHERE conversation_id=?", arg)
             database.execSQL("DELETE FROM conversation_notifications WHERE conversation_id=?", arg)
             database.execSQL("DELETE FROM conversations WHERE id=?", arg)
         }
+        cancelScheduledMessages(removedScheduled)
     }
 
     /**

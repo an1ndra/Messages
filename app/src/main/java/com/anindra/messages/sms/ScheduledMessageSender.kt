@@ -36,17 +36,30 @@ class ScheduledMessageSender : BroadcastReceiver() {
                         // Read the row back: the card can outlive a reschedule,
                         // and the alarm's own extras would then be stale.
                         val row = repo.scheduledMessageById(id)
-                        if (row != null) {
+                        if (row == null) {
+                            ScheduledNotifications.cancel(context, id)
+                        } else if (row.conversationId > 0 &&
+                            repo.conversationByIdSuspend(row.conversationId) == null) {
+                            repo.deleteScheduledMessage(row.id)
+                            ScheduledNotifications.cancel(context, id)
+                        } else {
                             send(context, row.id, row.address, row.body, row.subId)
                             repo.deleteScheduledMessage(row.id)
-                        } else {
-                            ScheduledNotifications.cancel(context, id)
                         }
                     }
                     else -> {
-                        val address = intent.getStringExtra(EXTRA_ADDRESS) ?: return@launch
-                        val body = intent.getStringExtra(EXTRA_BODY) ?: return@launch
-                        val subId = intent.getIntExtra(EXTRA_SUB_ID, -1)
+                        // The row can be gone or its chat deleted after the alarm
+                        // was armed; never send a ghost from stale extras.
+                        val row = repo.scheduledMessageById(id)
+                        if (row != null && row.conversationId > 0 &&
+                            repo.conversationByIdSuspend(row.conversationId) == null) {
+                            repo.deleteScheduledMessage(row.id)
+                            ScheduledNotifications.cancel(context, id)
+                            return@launch
+                        }
+                        val address = row?.address ?: intent.getStringExtra(EXTRA_ADDRESS) ?: return@launch
+                        val body = row?.body ?: intent.getStringExtra(EXTRA_BODY) ?: return@launch
+                        val subId = row?.subId ?: intent.getIntExtra(EXTRA_SUB_ID, -1)
                         // send() marks the stored row failed and notifies when
                         // the hand-off is refused; the schedule entry is
                         // consumed either way, as before.
@@ -208,6 +221,7 @@ class ScheduledMessageSender : BroadcastReceiver() {
             context: Context, id: Long, address: String, body: String, subId: Int
         ): PendingIntent {
             val intent = Intent(context, ScheduledMessageSender::class.java).apply {
+                setPackage(context.packageName)
                 action = ACTION_SEND
                 if (address.isNotEmpty()) putExtra(EXTRA_ADDRESS, address)
                 if (body.isNotEmpty()) putExtra(EXTRA_BODY, body)
