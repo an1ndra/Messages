@@ -41,6 +41,12 @@ object NotificationHelper {
         context.getSystemService(NotificationManager::class.java)
             ?.getNotificationChannel(NotificationChannels.forConversation(conversationId)) != null
 
+    /** Whether the user turned this chat's own channel off (its Android mute). */
+    fun conversationChannelMuted(context: Context, conversationId: Long): Boolean =
+        context.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(NotificationChannels.forConversation(conversationId))
+            ?.importance == NotificationManager.IMPORTANCE_NONE
+
     /**
      * The channel a message from [from] posts to: the conversation's own channel
      * once the user has enabled one, otherwise its category's. One place for the

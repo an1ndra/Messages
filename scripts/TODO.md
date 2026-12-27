@@ -16,6 +16,24 @@ over, so a duplicate with 3 unread messages silently merged into a read thread.
 - Related issue #183's split-thread merge still moves the same messages; no
   existing test or user report expects unread counts to be dropped.
 
+## #739: merging duplicate threads dropped a muted chat's channel (2026-12-27)
+
+A duplicate thread's mute lives in its Android channel
+`messages_convo_<conversationId>`. `mergeSplitConversations()` always kept the
+oldest row and deleted the duplicate, so a muted duplicate's channel was
+orphaned/pruned and the surviving chat notified again.
+
+- `preferredMergeSurvivor()` keeps the oldest muted duplicate as the survivor
+  (or the oldest muted row when several are muted); with no muted channel the
+  older/default primary stays, matching #183. Both `mergeSplitConversations()`
+  and the participant-migration duplicate fold use it.
+- `NotificationHelper.conversationChannelMuted()` distinguishes a real muted
+  channel (`IMPORTANCE_NONE`) from a missing channel. Existing channels are kept
+  in place, not recreated, so Android's user-owned mute/sound settings survive.
+- Tests: `MergeNotificationProfileTest`; regression
+  `scripts/test-issue-739-merge-preserve-notification.sh` (fails 2 checks on
+  the old build, passes 9/0 on the fixed build on `emulator-5558`).
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a Fossify Messages–style fast scroller on the trailing edge of the
