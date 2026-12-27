@@ -83,20 +83,6 @@ arrive as plain text bubbles.
   **10/0** and `scripts/test-ios-reactions.sh` **11/0** on Android 12
   `emulator-5558` (live add/remove + existing SMS/MMS untouched).
 
-## German blocked-folder title reverted by Crowdin sync (2026-12-27)
-
-The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s
-`conversations_spam_blocked` to "Spam und blockiert" and
-`conversations_spam_blocked_empty` to the spam wording, so
-`BlockedFolderLabelTest` failed on Develop and the `Build + unit tests`
-check failed on every PR branched from it.
-
-- Restored `values-de` to "Blockiert" and "Keine blockierten
-  Unterhaltungen".
-- The German translation in Crowdin still has the old wording, so the next
-  sync will revert this again until it is corrected there.
-- Tests: `BlockedFolderLabelTest` (3) and the full unit suite pass again.
-
 ## #722 MMS text charset conversion uses incomplete charset mapping (2026-12-27)
 
 `CharacterSets.charsetFor()` only mapped a small MIBenum set and silently fell
