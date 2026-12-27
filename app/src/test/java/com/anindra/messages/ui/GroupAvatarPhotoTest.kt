@@ -32,7 +32,7 @@ class GroupAvatarPhotoTest {
 
     @Test
     fun aSlotDrawsThroughTheMemberAddress() {
-        val spec = conversationAvatarSpec("Alex, Carlos Diaz", "+1555771030", "")
+        val spec = conversationAvatarSpec("Alex, Carlos Diaz", "+1555771030", "", isGroup = true)
         val members = listOf("+1555771030", "+1555775020")
         assertEquals("+1555771030", groupSlotKey(spec, 0, members))
         assertEquals("+1555775020", groupSlotKey(spec, 1, members))
@@ -40,7 +40,7 @@ class GroupAvatarPhotoTest {
 
     @Test
     fun aMissingMemberListKeepsTheOldNameBasedKeys() {
-        val spec = conversationAvatarSpec("Alex, Carlos Diaz", "+1555771030", "")
+        val spec = conversationAvatarSpec("Alex, Carlos Diaz", "+1555771030", "", isGroup = true)
         assertEquals(spec.key, groupSlotKey(spec, 0, emptyList()))
         assertEquals(spec.key + "C", groupSlotKey(spec, 1, emptyList()))
     }
