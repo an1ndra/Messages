@@ -370,7 +370,7 @@ Messages/
 │   └── build.gradle.kts                   # App dependencies
 ├── scripts/                               # Test automation
 │                                          #   agent rules in root AGENTS.md;
-│                                          #   task tracking in scripts/TODO.md)
+│                                          #   task tracking in the Notion TODO page)
 ├── docs/                                  # Development guides (this file, Development.md)
 └── README.md                             # Project overview
 ```
@@ -484,7 +484,7 @@ Without the keystore/env vars, `assembleRelease` produces an unsigned APK
 2. Add data model in `data/Models.kt` if needed
 3. Add database column/migration in `data/Repository.kt`
 4. Add UI in `ui/` directory
-5. Track completion in `scripts/TODO.md`
+5. Track completion in the Notion TODO page via the Notion MCP
 6. Create test script in `scripts/`
 7. Build and test: `./gradlew assembleDebug`
 
@@ -495,7 +495,7 @@ When modifying the database:
 1. Increment version in `Repository.kt` (currently v17)
 2. Add migration in `onUpgrade()` (incremental per-version ALTER/CREATE/INDEX)
 3. Test with existing data (don't clear app data)
-4. Update `scripts/TODO.md` with migration notes
+4. Update the Notion TODO page via the Notion MCP with migration notes
 
 ### UI Changes
 

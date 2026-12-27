@@ -68,7 +68,7 @@ apksim am --instance app-test instrument -w com.anindra.messages.test/androidx.t
 ## Test harness (`scripts/`)
 
 - App dev guide: [docs/Development.md](docs/Development.md) / [docs/Developer.md](docs/Developer.md)
-- Test scripts + task tracker: **`scripts/` is a regular directory in this repo** (it was a git submodule until this change; the old `Messages-scripts` repo is archived history only) — read `scripts/Development.md`, `scripts/Developer.md`, `scripts/TODO.md`. No submodule init, pointer bumps, or separate-repo commits: edit and commit `scripts/` files directly, in the same PR as the app change they test.
+- Test scripts: **`scripts/` is a regular directory in this repo** (it was a git submodule until this change; the old `Messages-scripts` repo is archived history only) — read `scripts/Development.md`, `scripts/Developer.md`. The task tracker/TODO is the Notion `TODO` page (https://app.notion.com/p/anindra/Message-App-4439cc76b0c48039bae6dd83e8b1b3c2), using `[x]`/`[ ]` checkboxes; read and update it through the Notion MCP — never create or edit a text `TODO.md` file. No submodule init, pointer bumps, or separate-repo commits: edit and commit `scripts/` files directly, in the same PR as the app change they test.
 - **Never reintroduce a submodule for `scripts/`.** A gitlink stores only a commit SHA, so two branches moving `scripts` to sibling commits always merge-conflict as `UU scripts`. As regular files, git 3-way merges them normally and two branches adding different `test-*.sh` files never conflict.
 
 ```bash
@@ -133,7 +133,7 @@ Previews live in **`app/src/debug/java/com/anindra/messages/ui/previews/`** (8 f
 1. M3 color roles only — no hex colors outside `Theme.kt` seeds + GM avatar palette.
 2. No dead controls.
 3. No comments unless genuinely non-obvious.
-4. **Test on apksim by default; use the standing emulator only before a release tag.** After code changes: build → apksim check → run `scripts/test-*.sh` → track completion in `scripts/TODO.md`.
+4. **Test on apksim by default; use the standing emulator only before a release tag.** After code changes: build → apksim check → run `scripts/test-*.sh` → track completion in the Notion TODO page via the Notion MCP (not a text file).
 5. **Every change ships with BOTH tests — never miss this.** For any code change, not just bug fixes:
    - a **JUnit test file** under `app/src/test/java/...` covering the changed logic, runnable with `./gradlew testDebugUnitTest` (must stay green); and
    - a **`scripts/test-*.sh` regression script** the developer can re-run on apksim by default (`apksim adbd`, or direct `ctl`/`input` assertions), plus a full comparison pass on `emulator-5558` (or `emulator-5557` for Android 11 / `emulator-5556` for Android 10 coverage) before a release tag.
@@ -143,7 +143,7 @@ Previews live in **`app/src/debug/java/com/anindra/messages/ui/previews/`** (8 f
 8. Never create GitHub issues unless explicitly asked.
 9. **Write GitHub comments in the maintainer's voice.** Short, plain, 1–3 sentences, like "Could you please switch to English language and check if it showing?" No test-report prose on issues/PRs: no script paths, pass/fail counts, internal function names, or self-correction narration ("Correction to my previous comment…", "the received path — an incoming MMS seeded into…"). Say what was wrong, what the fix does, and link the PR — that detail belongs in the PR body and commit message, not the issue thread. Label screenshots plainly for what they are (a received message, not a composer) and never present a compose-path screenshot as a received one.
 10. **Ask before adding a feature.** When a report or an idea implies new UI — a button, a screen, a setting, a gesture — check with the user first and describe what you would add. Do not grow the app's surface on your own initiative, even when the change looks obvious: #386's report was answered with a new clock button beside Send, which the maintainer had not asked for and immediately had removed (scheduling stays on hold-Send). Fixes to existing behaviour are fine; new affordances, settings and screens are not without a yes.
-11. **Always update `scripts/TODO.md`** and check off completed tasks — never skip it.
+11. **Always update the Notion TODO page** (title `TODO`, via the Notion MCP) and check off completed tasks with `[x]`/`[ ]` — never skip it. Never write TODO as a text file.
 12. **Never hardcode paths/serial.** Always `source "$(dirname "$0")/env.sh"` and use `adb_`, `$PKG`, `$ACT`, `$ANDROID_SERIAL`. Overrides are set by exporting `PKG`, `ADB`, `ANDROID_SERIAL`, `SHOTS_DIR`.
 13. **Keep the PASS/FAIL counter convention** (`pass()/fail()` or `ok()/bad()` with `PASS`/`FAIL` counters) and `exit $((FAIL > 0))`. Tests are self-contained + idempotent: seed their own messages with unique markers (timestamp+PID), assert, then clean up their rows and restore settings to defaults. Build 2–3 retries into UI sequences (the AVD's `uiautomator` can segfault intermittently, and the SAF file picker auto-scroll is flaky).
 14. **RTL reports go to Discussions, not Issues.** Anything about right-to-left layout, fonts or languages is moved, issue → discussion (one-way), into the **RTL & languages** category: https://github.com/an1ndra/Messages/discussions/categories/rtl-languages. Convert it instead of closing it, and keep answering there.

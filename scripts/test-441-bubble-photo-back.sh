@@ -30,7 +30,7 @@
 # The Back section launches BubbleChatActivity directly: there is no SystemUI
 # bubble task to collapse, so it asserts the app-level precondition (Back is not
 # consumed) rather than the collapse itself; the real bubble window is covered
-# by the manual run recorded in scripts/TODO.md.
+# by the manual run recorded in the Notion TODO page.
 #
 # Run: scripts/test-441-bubble-photo-back.sh
 source "$(dirname "$0")/env.sh"

@@ -191,8 +191,8 @@ Spec (SettingsStore + MainActivity, both outside Lane 7 ownership):
 
 ## Also for the integrator
 
-- `scripts/TODO.md`: add a Lane 7 completion entry (submodule file,
-  outside this lane's ownership).
+- Notion TODO page: add a Lane 7 completion entry via the Notion MCP
+  (outside this lane's ownership).
 - Lane 6's manifest removals are already in the working tree and
   `PRIVACY.md` already describes them in the present tense; just
   confirm the strict-mode script run stays green.
