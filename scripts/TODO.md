@@ -1,5 +1,22 @@
 # TODO
 
+## #707 follow-up: back gesture scrubbed the rail, keyboard close bounced (2026-12-28)
+
+The new build's fast-scroll rail intercepted a back gesture that started near
+the trailing edge and scrubbed the list to the finger's height; the extra
+keyboard settle slide also read as a tiny bounce/redraw on keyboard minimise.
+
+- `FastScrollRail` now consumes the down while deciding, treats a horizontal
+  swipe past touch slop as a back gesture and cancels without scrubbing or
+  tapping the rail; only a vertical drag starts a scrub. A stationary tap
+  still jumps to the pressed row.
+- The 16dp keyboard settle translation on the chat list was removed; rows
+  still snap through the placement gate, with no post-resize slide.
+- Tests: `FastScrollRailTest`, `KeyboardItemPlacementTest`, and
+  `scripts/test-fast-scroll-rail.sh` (horizontal edge swipe) plus
+  `scripts/test-issue-707-keyboard-bottom.sh` (keyboard-close bounce guard).
+
+
 ## Motion consistency across every screen (2026-12-28)
 
 Audit found screens still bypassing the app's motion tokens/Reduce motion:
@@ -92,9 +109,8 @@ device with normal animation speed.
   from behind the keyboard. New message arrivals still glide.
 - Chat rows pass `fadeInSpec = null` / `fadeOutSpec = null` to `animateItem`,
   so a viewport change cannot fade the visible bubbles out and back in.
-- After the snap, the list plays a short 16dp/250ms settle slide (below on
-  open, above on close, emphasized decelerate) so the resize still feels
-  animated; it snaps under reduce-motion.
+- The 16dp settle slide added after the snap was dropped on 2026-12-28
+  because it read as a bounce/redraw when the keyboard closed.
 - Tests: `KeyboardItemPlacementTest` and
   `scripts/test-chat-keyboard-no-blank.sh` (emulator-5558: fails 4 blank/faded
   frames on the old build, 93/93 frames clean on the fixed build).

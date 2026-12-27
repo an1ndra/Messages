@@ -137,6 +137,19 @@ internal object FastScrollRailSpec {
 
     fun targetIndex(fraction: Float, totalItems: Int, visibleItems: Int): Int =
         (fraction.coerceIn(0f, 1f) * maxStartIndex(totalItems, visibleItems)).roundToInt()
+
+    /**
+     * A horizontal swipe that crossed touch slop is the system back gesture,
+     * not a rail scrub. Starting at the screen edge used to move the rail
+     * pointer down into a scrub; leaving the list where it was keeps Back
+     * from jumping the thread.
+     */
+    fun isBackGestureSwipe(dx: Float, dy: Float, touchSlop: Float): Boolean =
+        abs(dx) > touchSlop && abs(dx) > abs(dy)
+
+    /** A vertical drag long enough to take over the rail and scrub the list. */
+    fun startsVerticalScrub(dx: Float, dy: Float, touchSlop: Float): Boolean =
+        abs(dy) > touchSlop && abs(dy) >= abs(dx)
 }
 
 /**
@@ -246,20 +259,45 @@ internal fun FastScrollRail(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        onScrubStart()
-                        dragging = true
                         var scrubJob: Job? = null
                         var lastTarget = -1
+                        var started = false
+                        var cancelled = false
                         var moved = false
                         var releaseFraction = FastScrollRailSpec.fractionAt(
                             down.position.y, trackHeight, thumbHeight
                         )
                         try {
-                            do {
+                            while (true) {
                                 val event = awaitPointerEvent()
-                                val y = event.changes.firstOrNull()?.position?.y ?: break
+                                val change = event.changes.firstOrNull() ?: break
                                 event.changes.forEach { it.consume() }
-                                val nextFraction = FastScrollRailSpec.fractionAt(y, trackHeight, thumbHeight)
+                                if (cancelled) {
+                                    if (!change.pressed) break
+                                    continue
+                                }
+                                if (!started) {
+                                    if (!change.pressed) break
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (FastScrollRailSpec.isBackGestureSwipe(
+                                            dx, dy, viewConfiguration.touchSlop
+                                        )
+                                    ) {
+                                        cancelled = true
+                                        continue
+                                    }
+                                    if (!FastScrollRailSpec.startsVerticalScrub(
+                                            dx, dy, viewConfiguration.touchSlop
+                                        )
+                                    ) continue
+                                    started = true
+                                    onScrubStart()
+                                    dragging = true
+                                }
+                                val nextFraction = FastScrollRailSpec.fractionAt(
+                                    change.position.y, trackHeight, thumbHeight
+                                )
                                 if (abs(nextFraction - releaseFraction) > 0.001f) moved = true
                                 releaseFraction = nextFraction
                                 val info = listState.layoutInfo
@@ -274,24 +312,26 @@ internal fun FastScrollRail(
                                 }
                                 scrubJob?.cancel()
                                 scrubJob = scope.launch { listState.scrollToItem(target) }
-                            } while (event.changes.any { it.pressed })
+                                if (!change.pressed) break
+                            }
                         } finally {
                             scrubJob?.cancel()
                             dragging = false
                         }
-                        if (!moved) {
+                        if (!cancelled && !moved) {
                             val info = listState.layoutInfo
                             val target = FastScrollRailSpec.targetIndex(
                                 releaseFraction,
                                 info.totalItemsCount,
                                 info.visibleItemsInfo.size
                             )
+                            onScrubStart()
                             scope.launch {
                                 if (reduceMotion) listState.scrollToItem(target)
                                 else listState.animateScrollToItem(target)
                             }
                         }
-                        }
+                    }
                     }
             )
             val top = FastScrollRailSpec.thumbTop(trackHeight, thumbHeight, thumbFraction)
