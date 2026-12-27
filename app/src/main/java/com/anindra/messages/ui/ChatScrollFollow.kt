@@ -56,6 +56,12 @@ object ChatScrollFollow {
     fun shouldAnimateItemPlacement(imeOpen: Boolean, imeRecentlyOpen: Boolean): Boolean =
         !imeOpen && !imeRecentlyOpen
 
+    /** How far the chat list settles into its keyboard-opened position. */
+    const val KEYBOARD_SETTLE_DP = 16f
+
+    /** Settle direction: opening starts below the final position, closing above. */
+    fun keyboardSettleStartProgress(imeOpen: Boolean): Float = if (imeOpen) 1f else -1f
+
     /**
      * Whether the bottom-follow effect may move the list to the newest row.
      *
