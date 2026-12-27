@@ -29,6 +29,28 @@ class KeyboardItemPlacementTest {
     }
 
     @Test
+    fun theKeyboardSettleStartsOnTheSideItCameFrom() {
+        assertTrue(ChatScrollFollow.KEYBOARD_SETTLE_DP > 0f)
+        assertTrue(ChatScrollFollow.keyboardSettleStartProgress(imeOpen = true) > 0f)
+        assertTrue(ChatScrollFollow.keyboardSettleStartProgress(imeOpen = false) < 0f)
+    }
+
+    @Test
+    fun chatListRunsTheSettleAnimationOnTheKeyboardState() {
+        assertTrue(
+            "chat list must animate a short settle on keyboard toggle",
+            chatScreen.contains("keyboardSettle.animateTo(") &&
+                chatScreen.contains("ChatScrollFollow.keyboardSettleStartProgress(imeOpen)") &&
+                chatScreen.contains("translationY = keyboardSettle.value * keyboardSettlePx")
+        )
+        assertTrue(
+            "reduce-motion must snap the settle",
+            chatScreen.contains("if (reduceMotion) {") &&
+                chatScreen.contains("keyboardSettle.snapTo(0f)")
+        )
+    }
+
+    @Test
     fun chatRowsGatePlacementAndDisableFadeAnimations() {
         val item = chatScreen.substringAfter(".animateItem(").take(500)
         assertTrue("fade-in must be disabled on chat rows", item.contains("fadeInSpec = null"))

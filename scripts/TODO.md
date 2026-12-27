@@ -14,6 +14,9 @@ device with normal animation speed.
   from behind the keyboard. New message arrivals still glide.
 - Chat rows pass `fadeInSpec = null` / `fadeOutSpec = null` to `animateItem`,
   so a viewport change cannot fade the visible bubbles out and back in.
+- After the snap, the list plays a short 16dp/250ms settle slide (below on
+  open, above on close, emphasized decelerate) so the resize still feels
+  animated; it snaps under reduce-motion.
 - Tests: `KeyboardItemPlacementTest` and
   `scripts/test-chat-keyboard-no-blank.sh` (emulator-5558: fails 4 blank/faded
   frames on the old build, 93/93 frames clean on the fixed build).
