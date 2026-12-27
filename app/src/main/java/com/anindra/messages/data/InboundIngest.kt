@@ -72,4 +72,8 @@ object MutePolicy {
 /** What mark-as-unread puts back: the count the thread had, never below 1. */
 object UnreadCountRestore {
     fun restoredCount(previousCount: Int): Int = previousCount.coerceAtLeast(1)
+
+    /** Removing the newest incoming message from its notification clears the
+     *  unread it contributed, without touching an older unread message (#712). */
+    fun afterDeletingIncoming(previousCount: Int): Int = (previousCount - 1).coerceAtLeast(0)
 }

@@ -18,6 +18,22 @@ screen reached Delivered.
   old build with status `sent`, passes 6/0 on the fixed build on
   `emulator-5558`).
 
+## #712: deleting from notification left the conversation unread (2026-12-27)
+
+Deleting the newest incoming message via the notification soft-deleted the row
+and rebuilt the conversation preview, but left `unread_count` unchanged. With
+unread-at-top enabled the thread stayed on top showing only older, read
+messages.
+
+- `UnreadCountRestore.afterDeletingIncoming()` drops one unread for the newest
+  live incoming message only; `Repository.setMessageDeleted()` skips outgoing,
+  already-deleted and non-newest messages and leaves other unread messages alone.
+- Preview/timestamp still refresh to the older message; older messages and all
+  existing data are untouched.
+- Tests: `NotificationDeleteUnreadTest` and
+  `scripts/test-issue-712-notification-delete-unread.sh` (fails the unread check
+  on the old build, passes 6/0 on the fixed build on `emulator-5558`).
+
 ## #740: merged duplicate threads lost their scheduled-message link (2026-12-27)
 
 `mergeSplitConversations()` moved messages and notification rows to the surviving
