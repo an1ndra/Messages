@@ -13,6 +13,29 @@ _SPEC.loader.exec_module(update)
 
 
 class UpdateTest(unittest.TestCase):
+    def test_get_json_rejects_non_https_urls(self):
+        for url in (
+            "file:///etc/passwd",
+            "http://example.com/stats.json",
+            "ftp://example.com/stats.json",
+            "/etc/passwd",
+        ):
+            with self.subTest(url=url):
+                with mock.patch.object(update.urllib.request, "urlopen") as urlopen:
+                    with self.assertRaises(ValueError):
+                        update._get_json(url)
+                urlopen.assert_not_called()
+
+    def test_get_json_accepts_https_urls(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = b'{"ok": true}'
+        with mock.patch.object(update.urllib.request, "urlopen", return_value=response) as urlopen:
+            self.assertEqual({"ok": True}, update._get_json("https://example.com/stats.json"))
+        request = urlopen.call_args.args[0]
+        self.assertEqual("https://example.com/stats.json", request.full_url)
+        self.assertEqual(30, urlopen.call_args.kwargs["timeout"])
+
     def test_sums_only_apk_assets_across_releases(self):
         releases = [
             {
