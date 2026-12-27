@@ -508,9 +508,19 @@ fun formatListTime(
         now - ts < 3_600_000L -> String.format(ctx.getString(R.string.time_minutes), (now - ts) / 60_000)
         sameDay(ts, now) -> timeOnlyFormatter(is24HourFormat(ctx)).format(zoned(ts))
         isYesterday(ts) -> ctx.getString(R.string.time_yesterday)
-        else -> formatDate(ts, DateStyle.Day, calendar)
+        else -> formatDate(ts, listDateStyle(ts, now, calendar), calendar)
     }
 }
+
+/** The inbox keeps day+month for this year, but adds the year once it differs. */
+internal fun listDateStyle(
+    ts: Long,
+    now: Long,
+    calendar: CalendarSystem,
+    zone: ZoneId = ZoneId.systemDefault()
+): DateStyle = if (
+    displayYear(ts, calendar, zone = zone) == displayYear(now, calendar, zone = zone)
+) DateStyle.Day else DateStyle.DayWithYear
 
 fun formatDividerTime(
     ts: Long,
