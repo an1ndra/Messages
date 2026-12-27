@@ -28,7 +28,8 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
     fun read(skip: Set<Long>, consume: (Message) -> Unit) {
         val threads = threadParticipants()
         messageCursor()?.use { cursor ->
-            val subjectIndex = cursor.getColumnIndex("subject")
+            val subjectIndex = cursor.getColumnIndex("sub")
+                .let { if (it >= 0) it else cursor.getColumnIndex("subject") }
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 if (id <= 0 || id in skip) continue
@@ -70,21 +71,22 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
     /**
      * The MMS rows, with the subject when the provider carries that column.
      *
-     * A provider without `subject` rejects the whole projection (the query
-     * throws rather than returning a cursor without the column), so the plain
-     * projection is the fallback — losing the subject is losing one handset's
-     * message text, losing the query is losing every MMS on the provider.
+     * The platform column is `sub`; some providers also accept `subject` as an
+     * alias, and a provider without either rejects the whole projection (the
+     * query throws rather than returning a cursor without the column). Try the
+     * platform name, then the alias, then the plain projection — losing the
+     * subject is losing one handset's message text, losing the query is losing
+     * every MMS on the provider.
      */
     private fun messageCursor(): android.database.Cursor? {
-        val withSubject = arrayOf("_id", "thread_id", "date", "msg_box", "m_type", "read", "sub_id", "subject")
-        val plain = Array(withSubject.size - 1) { withSubject[it] }
+        val base = arrayOf("_id", "thread_id", "date", "msg_box", "m_type", "read", "sub_id")
         fun query(columns: Array<String>) = runCatching {
             resolver.query(
                 Telephony.Mms.CONTENT_URI, columns,
                 MmsSupport.PROVIDER_SELECTION, null, "date ASC, _id ASC"
             )
         }.getOrNull()
-        return query(withSubject) ?: query(plain)
+        return query(base + "sub") ?: query(base + "subject") ?: query(base)
     }
 
     /**

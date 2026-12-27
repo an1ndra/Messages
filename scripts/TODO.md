@@ -31,6 +31,20 @@ the renamed table, so the drop cascaded through `messages`,
   `scripts/test-migration-foreign-keys.sh` (11 checks, fails 5 on the pre-fix
   build). Verified on the Android 11 AOSP emulator (API 30) and Android 12.
 
+## MMS provider subject column is `sub`, not `subject` (2026-12-27)
+
+`content://mms` exposes the subject as `sub`. `MmsProviderReader` projected
+`subject`, so providers rejected the projection and the fallback dropped the
+subject; subject-only MMS were skipped as blank. The provider mojibake repair
+query also used `subject` and always failed.
+
+- `MmsProviderReader` reads `sub`, then falls back to the `subject` alias and
+  finally the plain projection; the subject column is read from whichever of
+  the first two the cursor carries.
+- Tests: `MmsSubjectColumnTest`; regression
+  `scripts/test-mms-subject-column.sh` seeds a subject-only MMS and asserts it
+  imports (fails 2/2 before the fix, passes after).
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a
