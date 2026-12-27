@@ -1,5 +1,23 @@
 # TODO
 
+## Chat goes blank/faded while the keyboard opens (2026-12-27)
+
+Opening the keyboard shrinks the chat list viewport. Chat rows carried
+`LazyColumn` item fade and spring placement animations, so the viewport change
+made the whole visible thread fade out and slide back in from its old,
+clipped offsets — the screen looked blank for roughly a second or longer on a
+device with normal animation speed.
+
+- `ChatScrollFollow.shouldAnimateItemPlacement()` disables row placement
+  animation while the IME is open and for 450ms after it closes, so the
+  keyboard resize snaps rows into their new positions instead of animating
+  from behind the keyboard. New message arrivals still glide.
+- Chat rows pass `fadeInSpec = null` / `fadeOutSpec = null` to `animateItem`,
+  so a viewport change cannot fade the visible bubbles out and back in.
+- Tests: `KeyboardItemPlacementTest` and
+  `scripts/test-chat-keyboard-no-blank.sh` (emulator-5558: fails 4 blank/faded
+  frames on the old build, 93/93 frames clean on the fixed build).
+
 ## Chat: no inline text selection, no jump-to-latest shadow (2026-12-27)
 
 Long-pressing a chat bubble started Android text selection (highlighted words
