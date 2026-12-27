@@ -1,0 +1,41 @@
+name: GitLab Backup
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "**"
+  delete:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: gitlab-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror to GitLab
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Mirror repository to GitLab
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::Set the GITLAB_TOKEN secret (GitLab PAT with write_repository scope)"
+            exit 1
+          fi
+          git init --bare mirror.git
+          cd mirror.git
+          git remote add github "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --prune --prune-tags github \
+            "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
+          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/an1ndra/Messages.git"
+          git push --quiet --mirror gitlab
