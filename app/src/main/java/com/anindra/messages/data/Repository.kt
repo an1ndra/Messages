@@ -5518,6 +5518,10 @@ class Repository(private val context: Context) {
                     arrayOf(p.toString(), id.toString())
                 )
                 db.writableDatabase.execSQL(
+                    "UPDATE scheduled_messages SET conversation_id=? WHERE conversation_id=?",
+                    arrayOf(p.toString(), id.toString())
+                )
+                db.writableDatabase.execSQL(
                     """UPDATE conversation_notifications SET conversation_id=?
                        WHERE conversation_id=? AND NOT EXISTS(
                          SELECT 1 FROM conversation_notifications WHERE conversation_id=?)""",
@@ -5621,6 +5625,10 @@ class Repository(private val context: Context) {
                         } else {
                             db.writableDatabase.execSQL(
                                 "UPDATE messages SET conversation_id=? WHERE conversation_id=?",
+                                arrayOf(primary.first.toString(), id.toString())
+                            )
+                            db.writableDatabase.execSQL(
+                                "UPDATE scheduled_messages SET conversation_id=? WHERE conversation_id=?",
                                 arrayOf(primary.first.toString(), id.toString())
                             )
                             db.writableDatabase.execSQL(

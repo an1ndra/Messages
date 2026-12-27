@@ -1,5 +1,22 @@
 # TODO
 
+## #740: merged duplicate threads lost their scheduled-message link (2026-12-27)
+
+`mergeSplitConversations()` moved messages and notification rows to the surviving
+conversation then deleted the absorbed row, but `scheduled_messages` kept the
+old `conversation_id`. Pending scheduled bubbles vanished from the merged chat
+and their Open chat action targeted the deleted row, even though the alarm was
+still armed and the global Scheduled messages list still held the row.
+
+- Both merge paths (`mergeSplitConversations()` and the participant-migration
+  duplicate fold) now run `UPDATE scheduled_messages SET conversation_id=?`
+  inside the existing transaction, before deleting the absorbed conversation.
+- The scheduled id/body/timestamp/address and its alarm are unchanged; rows for
+  other conversations are untouched and no scheduled rows are deleted.
+- Tests: `MergeScheduledMessageTest` and
+  `scripts/test-issue-740-merge-preserve-scheduled.sh` (fails 4 checks on the
+  old build, passes 9/0 on the fixed build on `emulator-5558`).
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a Fossify Messages–style fast scroller on the trailing edge of the
