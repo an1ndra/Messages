@@ -1825,15 +1825,48 @@ class Repository(private val context: Context) {
      *  does not re-import it (sync dedupes on sys_id, which stays present). */
     private fun setMessageDeleted(messageId: Long, deleted: Boolean) {
         var convoId = -1L
+        var isMe = false
+        var alreadyDeleted = false
+        var newestIncoming = false
         db.readableDatabase.rawQuery(
-            "SELECT conversation_id FROM messages WHERE id=?",
+            """SELECT m.conversation_id, m.is_me, m.deleted_at,
+                      CASE WHEN NOT EXISTS (
+                          SELECT 1 FROM messages n
+                          WHERE n.conversation_id=m.conversation_id
+                            AND n.deleted_at=0 AND n.is_me=0
+                            AND (n.timestamp>m.timestamp
+                                 OR (n.timestamp=m.timestamp AND n.id>m.id))
+                      ) THEN 1 ELSE 0 END
+               FROM messages m WHERE m.id=?""",
             arrayOf(messageId.toString())
-        ).use { c -> if (c.moveToFirst()) convoId = c.getLong(0) }
+        ).use { c ->
+            if (c.moveToFirst()) {
+                convoId = c.getLong(0)
+                isMe = c.getInt(1) == 1
+                alreadyDeleted = c.getLong(2) != 0L
+                newestIncoming = c.getInt(3) == 1
+            }
+        }
         if (convoId == -1L) return
         db.writableDatabase.execSQL(
             "UPDATE messages SET deleted_at=? WHERE id=?",
             arrayOf(if (deleted) System.currentTimeMillis() else 0L, messageId)
         )
+        // Trashing the newest incoming message from its notification removes
+        // the unread it added (#712). Leave the badge alone if the thread was
+        // already read or older unread messages remain.
+        if (deleted && !alreadyDeleted && !isMe && newestIncoming) {
+            val unread = db.readableDatabase.rawQuery(
+                "SELECT unread_count FROM conversations WHERE id=?",
+                arrayOf(convoId.toString())
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            if (unread > 0) {
+                db.writableDatabase.execSQL(
+                    "UPDATE conversations SET unread_count=? WHERE id=?",
+                    arrayOf<Any>(UnreadCountRestore.afterDeletingIncoming(unread), convoId.toString())
+                )
+            }
+        }
         refreshConversationSnippetFor(convoId)
         notifyChanged()
     }
