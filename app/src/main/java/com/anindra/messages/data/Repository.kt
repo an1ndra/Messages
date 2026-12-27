@@ -66,6 +66,17 @@ private const val TRACE = "MmsImport"
 
 internal const val DB_VERSION = 35
 
+/** A muted duplicate survives so its Android channel (and mute) stays attached. */
+internal fun preferredMergeSurvivor(
+    ids: List<Long>,
+    mutedIds: Set<Long>,
+    defaultPrimary: Long? = null
+): Long {
+    val muted = ids.filter { it in mutedIds }
+    if (muted.isNotEmpty()) return muted.min()
+    return defaultPrimary?.takeIf { it in ids } ?: ids.min()
+}
+
 class Repository(private val context: Context) {
 
     private var db = Db(context)
@@ -5487,7 +5498,24 @@ class Repository(private val context: Context) {
             }
             primary[a.first] = base
         }
-        val toMerge = primary.mapNotNull { (id, p) -> if (id == p) null else id to p }
+        val mutedIds = convos.asSequence()
+            .filter { it.third == 0 && it.first !in groups }
+            .map { it.first }
+            .filter { NotificationHelper.conversationChannelMuted(context, it) }
+            .toSet()
+        val byRoot = primary.entries.groupBy({ it.value }, { it.key })
+        val survivorByRoot = HashMap<Long, Long>()
+        for ((root, ids) in byRoot) {
+            survivorByRoot[root] = if (ids.size > 1) {
+                preferredMergeSurvivor(ids, mutedIds)
+            } else {
+                root
+            }
+        }
+        val toMerge = primary.mapNotNull { (id, root) ->
+            val survivor = survivorByRoot.getValue(root)
+            if (id == survivor) null else id to survivor
+        }.toMap()
         if (toMerge.isEmpty()) return
 
         db.writableDatabase.beginTransaction()
@@ -5605,9 +5633,20 @@ class Repository(private val context: Context) {
             db.writableDatabase.beginTransaction()
             try {
                 for ((e164, group) in byE164) {
-                    // Primary: an already-canonical row, else the lowest id.
-                    val primary = group.firstOrNull { it.second == e164 }
-                        ?: group.minByOrNull { it.first }!!
+                    // Primary: a muted channel first, else an already-canonical
+                    // row, else the lowest id.
+                    val mutedIds = group.asSequence()
+                        .map { it.first }
+                        .filter { NotificationHelper.conversationChannelMuted(context, it) }
+                        .toSet()
+                    val defaultPrimary = group.firstOrNull { it.second == e164 }?.first
+                        ?: group.minOf { it.first }
+                    val primaryId = preferredMergeSurvivor(
+                        group.map { it.first },
+                        mutedIds,
+                        defaultPrimary
+                    )
+                    val primary = group.first { it.first == primaryId }
                     for ((id, addr, _) in group) {
                         if (id == primary.first) {
                             if (addr != e164) {
