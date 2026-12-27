@@ -35,12 +35,14 @@ ok()  { echo "[PASS] $1"; PASS=$((PASS + 1)); }
 bad() { echo "[FAIL] $1"; FAIL=$((FAIL + 1)); }
 info() { echo -e "\n=== $* ==="; }
 
-MARK="fwdrtl$(date +%s)$$"
+STAMP="$(date +%s)$$"
+MARK="fwdrtl$(printf '%s' "$STAMP" | tr '0-9' 'a-j')"
 FORWARD_LABEL=$(res_string chat_forward)
 FORWARD_TO=$(res_string chat_forward_to)
+SEARCH_HINT=$(res_string chat_search_contacts)
 CONTACT="RtlForward$MARK"
 NUMBER="*21*2258#"
-SELF="+1555987${MARK: -4}"
+SELF="+1555987$(printf '%04d' $(( $$ % 10000 )))"
 ORIG_FORCE_RTL=""
 
 adb_ root >/dev/null 2>&1; adb_ wait-for-device; sleep 1
@@ -116,10 +118,10 @@ fi
 ok "message bubble opened"
 
 BUBBLE=$(center_of "$MARK") || { bad "could not locate the bubble"; exit 1; }
-adb_ shell input swipe $BUBBLE $BUBBLE 800; sleep 3
+adb_ shell input swipe $BUBBLE $BUBBLE 1200; sleep 3
 FWD=""
 for _ in $(seq 1 6); do
-    FWD=$(center_of "$FORWARD_LABEL" 2>/dev/null) && [ -n "$FWD" ] && break
+    FWD=$(layout_center "$FORWARD_LABEL" 2>/dev/null) && [ -n "$FWD" ] && break
     sleep 1
 done
 if [ -n "$FWD" ]; then
@@ -130,7 +132,7 @@ else
 fi
 adb_ shell input tap $FWD; sleep 3
 
-if wait_for_text "$FORWARD_TO" 8; then
+if wait_layout_has "$FORWARD_TO" 8; then
     ok "Forward opened the target picker"
 else
     bad "Forward did not open the target picker"
@@ -140,10 +142,26 @@ fi
 info "The number row paints as an LTR isolate (U+2066 … U+2069)"
 ISOLATED=0
 for _ in $(seq 1 6); do
-    if dump_ui >/dev/null 2>&1 && python3 - "$TMP/ui.decoded.xml" "$NUMBER" <<'PY'
-import sys
-text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-sys.exit(0 if ("⁦" + sys.argv[2] + "⁩") in text else 1)
+    if layout_json && python3 - "$TMP/layout.json" "$NUMBER" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+wanted = "\u2066" + sys.argv[2] + "\u2069"
+found = [False]
+def walk(node):
+    if found[0]:
+        return
+    if isinstance(node, list):
+        for child in node:
+            walk(child)
+    elif isinstance(node, dict):
+        if wanted in (node.get("text") or "") or wanted in (node.get("content-desc") or ""):
+            found[0] = True
+            return
+        for key in ("content", "children"):
+            for child in (node.get(key) or []):
+                walk(child)
+walk(data)
+sys.exit(0 if found[0] else 1)
 PY
     then
         ISOLATED=1; break
@@ -158,7 +176,8 @@ fi
 
 info "Typing digits into the search box reports an LTR field"
 adb_ shell logcat -c >/dev/null 2>&1
-if tap_edittext >/dev/null 2>&1; then
+SEARCH_C=$(layout_center "$SEARCH_HINT" 2>/dev/null || true)
+if [ -n "$SEARCH_C" ] && adb_ shell input tap $SEARCH_C; then
     type_text "0912"; sleep 2
     SEEN=""
     for _ in $(seq 1 8); do

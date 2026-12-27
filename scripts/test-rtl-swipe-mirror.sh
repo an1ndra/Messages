@@ -111,7 +111,7 @@ info "Test 1: a LEFT finger must run the LEFT action (archive)"
 set_swipe_prefs 1 3     # ARCHIVE=1, MARK_READ_UNREAD=3
 seed
 start_app
-ROW=$(row_of "$NAME") || { bad "seeded conversation not listed"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
+ROW=$(row_of "swipe test message") || { bad "seeded conversation not listed"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
 Y=${ROW#* }
 adb_ shell input swipe $((W - 60)) "$Y" 60 "$Y" 400
 sleep 1
@@ -130,9 +130,9 @@ fi
 info "Test 2: a RIGHT finger must run the RIGHT action (mark read)"
 sql "UPDATE conversations SET archived=0, unread_count=1 WHERE address='$NUM';" >/dev/null
 start_app
-ROW=$(row_of "$NAME") || { bad "seeded conversation not listed after reset"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
+ROW=$(row_of "swipe test message") || { bad "seeded conversation not listed after reset"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
 Y=${ROW#* }
-adb_ shell input swipe 60 "$Y" $((W - 60)) "$Y" 400
+adb_ shell input swipe 140 "$Y" $((W - 60)) "$Y" 400
 sleep 1
 if wait_int "unread_count" "0" 6; then
     ok "rightward swipe in RTL ran the right action (marked read)"

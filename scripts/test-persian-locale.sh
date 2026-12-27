@@ -11,11 +11,11 @@
 #            just a values-fa/ directory Gradle ignored.
 #   device   Android has no per-app locale before API 33, so the only way to
 #            see Persian on the AOSP-12 target is the system locale. The
-#            script sets persist.sys.locale, restarts zygote, and asserts the
-#            running configuration is fa + ldrtl and that the app paints
-#            Persian. The original locale is restored on exit, interrupted or
-#            not — leaving the comparison AVD in Persian breaks every other
-#            script on it.
+#            script sets both persist.sys.locale and Settings system_locales,
+#            reboots, and asserts the running configuration is fa + ldrtl and
+#            that the app paints Persian. The original locale is restored on
+#            exit, interrupted or not — leaving the comparison AVD in Persian
+#            breaks every other script on it.
 #
 # Root is required for the locale switch (Magisk su on both standing AVDs).
 # Run: scripts/test-persian-locale.sh
@@ -30,13 +30,34 @@ RES="$PROJECT_DIR/app/src/main/res"
 APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 ORIG_LOCALE=$(adb_ shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
 [ -z "$ORIG_LOCALE" ] && ORIG_LOCALE="en-US"
+ORIG_SYS_LOCALES=$(adb_ shell settings get system system_locales 2>/dev/null | tr -d '\r')
+case "$ORIG_SYS_LOCALES" in ""|null) ORIG_SYS_LOCALES="$ORIG_LOCALE" ;; esac
+
+wait_boot() {
+    local i
+    adb_ wait-for-device
+    for i in $(seq 1 120); do
+        [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && return 0
+        sleep 2
+    done
+    return 1
+}
+
+apply_locale() {
+    adb_ shell "su -c 'setprop persist.sys.locale $1'" >/dev/null 2>&1
+    adb_ shell "su -c 'settings put system system_locales $1'" >/dev/null 2>&1
+    adb_ shell sync >/dev/null 2>&1
+    sleep 2
+    adb_ reboot >/dev/null 2>&1
+    sleep 3
+    wait_boot
+}
 
 set_locale() {
-    adb_ shell "su -c 'setprop persist.sys.locale $1'" >/dev/null 2>&1
-    adb_ shell "su -c 'setprop ctl.restart zygote'" >/dev/null 2>&1
+    apply_locale "$1" || return 1
     local i
-    for i in $(seq 1 60); do
-        sleep 2
+    for i in $(seq 1 30); do
+        sleep 1
         if adb_ shell am get-config 2>/dev/null | grep -q "${2:-$1}"; then
             sleep 2
             return 0
@@ -46,14 +67,15 @@ set_locale() {
 }
 
 restore() {
-    if [ "$ORIG_LOCALE" != "fa-IR" ] && [ -n "$ORIG_LOCALE" ]; then
+    if [ "$ORIG_LOCALE" != "fa-IR" ] || [ "$ORIG_SYS_LOCALES" != "fa-IR" ]; then
         adb_ shell "su -c 'setprop persist.sys.locale $ORIG_LOCALE'" >/dev/null 2>&1
-        adb_ shell "su -c 'setprop ctl.restart zygote'" >/dev/null 2>&1
-        local i
-        for i in $(seq 1 60); do
-            sleep 2
-            if adb_ shell am get-config 2>/dev/null | grep -q "$ORIG_LOCALE"; then break; fi
-        done
+        adb_ shell "su -c 'settings put system system_locales $ORIG_SYS_LOCALES'" >/dev/null 2>&1
+        adb_ shell sync >/dev/null 2>&1
+        sleep 2
+        adb_ reboot >/dev/null 2>&1
+        sleep 3
+        wait_boot || true
+        sleep 2
     fi
     # The role is documented as Google Messages' on both standing AVDs, and
     # `cmd role` on API 31 has no read command to record who held it before.
@@ -78,7 +100,7 @@ WORD = re.compile(r'[A-Za-z]{3,}')
 LATIN_BY_DESIGN = {
     'font_dm_sans', 'font_inter', 'font_figtree', 'font_poppins',
     'time_format_date', 'time_format_divider', 'time_format_hour',
-    'status_sms', 'settings_theme_amoled', 'settings_sound_dragon',
+    'status_sms', 'settings_mms_enabled', 'settings_theme_amoled', 'settings_sound_dragon',
     'about_licences_subtitle', 'settings_import_source_sms_ie_title',
 }
 
