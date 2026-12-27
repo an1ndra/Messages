@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
@@ -65,6 +68,7 @@ fun AddPeopleScreen(
 ) {
     BackHandler(onBack = onBack)
     val contacts by vm.contacts.collectAsStateWithLifecycle()
+    val reduceMotion = LocalReduceMotion.current
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf(emptySet<String>()) }
@@ -151,7 +155,7 @@ fun AddPeopleScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem()
+                            .animateListItem(this, reduceMotion)
                             .clickable {
                                 chosen = if (picked) chosen - contact.number
                                 else chosen + contact.number

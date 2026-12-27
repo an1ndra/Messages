@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
@@ -279,6 +282,7 @@ internal fun ConversationsTab(
     }
     val context = LocalContext.current
     val now = LocalNowTick.current
+    val reduceMotion = LocalReduceMotion.current
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(blocked, key = { it.id }) { convo ->
             val sender = if (convo.name == convo.address) BidiText.ltr(convo.display) else convo.name
@@ -286,7 +290,7 @@ internal fun ConversationsTab(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .animateItem()
+                    .animateListItem(this, reduceMotion)
                     .semantics(mergeDescendants = true) {
                         contentDescription = A11y.describe(
                             sender, blockedLabel, formatListTime(convo.timestamp, now, context)
@@ -355,6 +359,7 @@ internal fun MessagesTab(
     }
     val context = LocalContext.current
     val now = LocalNowTick.current
+    val reduceMotion = LocalReduceMotion.current
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(messages, key = { it.id }) { msg ->
             val sender = if (msg.name == msg.address) BidiText.ltr(formatPhoneNumber(msg.address)) else msg.name
@@ -362,7 +367,7 @@ internal fun MessagesTab(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .animateItem()
+                    .animateListItem(this, reduceMotion)
                     .semantics(mergeDescendants = true) {
                         contentDescription = A11y.describe(sender, msg.body, time)
                         role = Role.Button

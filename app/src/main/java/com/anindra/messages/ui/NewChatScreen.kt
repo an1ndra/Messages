@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
@@ -134,6 +137,7 @@ fun NewChatScreen(
 ) {
     var query by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
     BackHandler(onBack = onBack)
     val contacts by vm.contacts.collectAsStateWithLifecycle()
 
@@ -296,7 +300,7 @@ fun NewChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateItem()
+                                .animateListItem(this, reduceMotion)
                                 .background(
                                     color = MaterialTheme.colorScheme.startChatListRow,
                                     shape = startChatRowShape(row, rowCount)

@@ -125,6 +125,7 @@ import com.anindra.messages.ui.theme.startChatContainer
 import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.motionTween
+import com.anindra.messages.ui.theme.animateListItem
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
@@ -695,17 +696,7 @@ fun ConversationsScreen(
                         items(displayed, key = { it.id }) { convo ->
                             SwipeableConversationItem(
                                 context,
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = motionTween(
-                                        reduceMotion = reduceMotion,
-                                        durationMs = Motion.DURATION_SHORT4
-                                    ),
-                                    placementSpec = motionSpring(reduceMotion),
-                                    fadeOutSpec = motionTween(
-                                        reduceMotion = reduceMotion,
-                                        durationMs = Motion.DURATION_SHORT4
-                                    )
-                                ),
+                                modifier = Modifier.animateListItem(this, reduceMotion),
                                 settings = rowSettings,
                                 swipeEnabled = rowSettings.swipeEnabled && !archivedOpen && !selectionActive &&
                                     !com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
@@ -1227,11 +1218,7 @@ internal fun StartChatFab(
     LaunchedEffect(expanded) {
         progress.animateTo(
             if (expanded) 1f else 0f,
-            if (reduceMotion) snap()
-            else spring(
-                dampingRatio = Motion.SPATIAL_DAMPING_NO_BOUNCY,
-                stiffness = Motion.SPATIAL_STIFFNESS_MEDIUM
-            )
+            motionSpring(reduceMotion)
         )
     }
     val p = progress.value

@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +68,7 @@ fun TransferLogScreen(
     onClear: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val reduceMotion = LocalReduceMotion.current
 
     Scaffold(
         topBar = {
@@ -107,7 +111,7 @@ fun TransferLogScreen(
             // Newest first: the run a user just performed is the one they are
             // here to check, and it should not sit below twenty old ones.
             items(entries.asReversed()) { entry ->
-                Column(Modifier.animateItem()) { TransferEntryCard(entry) }
+                Column(Modifier.animateListItem(this, reduceMotion)) { TransferEntryCard(entry) }
             }
             item { Spacer(Modifier.height(SettingsLayout.GROUP_GAP)) }
         }

@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberUpdatedState
@@ -94,6 +97,7 @@ fun TrashScreen(
     val conversations by vm.trashedConversations().collectAsStateWithLifecycle(emptyList())
     val messages by vm.trashedMessages().collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var trashDays by remember(vm.settings.revision) { mutableStateOf(vm.settings.retentionTrashDays) }
@@ -164,7 +168,7 @@ fun TrashScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                     ) {
                         items(conversations, key = { it.id }) { convo ->
-                            Column(Modifier.animateItem()) {
+                            Column(Modifier.animateListItem(this, reduceMotion)) {
                             TrashRow(
                                 convo = convo,
                                 onRestore = { vm.restoreFromTrash(convo.id) },
@@ -190,7 +194,7 @@ fun TrashScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                     ) {
                         items(messages, key = { it.id }) { msg ->
-                            Column(Modifier.animateItem()) {
+                            Column(Modifier.animateListItem(this, reduceMotion)) {
                             TrashMessageRow(
                                 msg = msg,
                                 onRestore = { vm.restoreMessage(msg.id) },

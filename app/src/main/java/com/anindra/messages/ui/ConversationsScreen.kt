@@ -13,6 +13,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -150,6 +154,7 @@ import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.Motion
 import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.motionTween
+import com.anindra.messages.ui.theme.animateListItem
 import com.anindra.messages.ui.theme.startChatContainer
 import com.anindra.messages.ui.theme.startChatContent
 import com.anindra.messages.AppViewModel
@@ -770,7 +775,17 @@ fun ConversationsScreen(
             // trip to a chat or settings and is gone after a restart.
             AnimatedVisibility(
                 visible = vm.settings.inboxCategoriesEnabled &&
-                    vm.inboxCategoriesRevealed && !searching && !archivedOpen
+                    vm.inboxCategoriesRevealed && !searching && !archivedOpen,
+                enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    expandVertically(
+                        animationSpec = motionSpring(reduceMotion),
+                        expandFrom = Alignment.Top
+                    ),
+                exit = fadeOut(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    shrinkVertically(
+                        animationSpec = motionSpring(reduceMotion),
+                        shrinkTowards = Alignment.Top
+                    )
             ) {
                 InboxCategoryChips(
                     selected = vm.inboxCategory,
@@ -973,17 +988,7 @@ fun ConversationsScreen(
                                 context,
                                 modifier = Modifier
                                     .spreadRow(index)
-                                    .animateItem(
-                                    fadeInSpec = motionTween(
-                                        reduceMotion = reduceMotion,
-                                        durationMs = Motion.DURATION_SHORT4
-                                    ),
-                                    placementSpec = motionSpring(reduceMotion),
-                                    fadeOutSpec = motionTween(
-                                        reduceMotion = reduceMotion,
-                                        durationMs = Motion.DURATION_SHORT4
-                                    )
-                                ),
+                                    .animateListItem(this, reduceMotion),
                                 settings = rowSettings,
                                 swipeEnabled = rowSettings.swipeEnabled && !archivedOpen && !selectionActive &&
                                     !com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
@@ -1720,11 +1725,7 @@ internal fun StartChatFab(
     LaunchedEffect(expanded) {
         progress.animateTo(
             if (expanded) 1f else 0f,
-            if (reduceMotion) snap()
-            else spring(
-                dampingRatio = Motion.SPATIAL_DAMPING_NO_BOUNCY,
-                stiffness = Motion.SPATIAL_STIFFNESS_MEDIUM
-            )
+            motionSpring(reduceMotion)
         )
     }
     val p = progress.value

@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
@@ -88,6 +91,7 @@ fun NewGroupScreen(
 ) {
     BackHandler(onBack = onBack)
     val contacts by vm.contacts.collectAsStateWithLifecycle()
+    val reduceMotion = LocalReduceMotion.current
     var query by remember { mutableStateOf("") }
     // Back from the naming step returns here with the picks still made.
     var chosen by remember(initialChosen) { mutableStateOf(initialChosen) }
@@ -284,7 +288,7 @@ fun NewGroupScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateItem()
+                                .animateListItem(this, reduceMotion)
                                 .background(
                                     color = if (picked) MaterialTheme.colorScheme.groupPickSelected
                                     else MaterialTheme.colorScheme.startChatListRow,
