@@ -52,4 +52,65 @@ class ChatScrollFollowTest {
             ChatScrollFollow.mayFollowBottom(now = revealedAt + 2_000L, lastRevealAt = revealedAt)
         )
     }
+
+    @Test
+    fun aJumpedSearchHitHoldsTheBottomFollow() {
+        assertFalse(
+            "a chat opened or jumped to a search hit must not snap back to the newest row",
+            ChatScrollFollow.shouldFollowBottom(
+                focusedSearchId = null,
+                jumpedSearchId = 42L,
+                userDragged = false,
+                mayFollowReveal = true
+            )
+        )
+    }
+
+    @Test
+    fun aFocusedHomeSearchHitHoldsTheBottomFollow() {
+        assertFalse(
+            ChatScrollFollow.shouldFollowBottom(
+                focusedSearchId = 42L,
+                jumpedSearchId = null,
+                userDragged = false,
+                mayFollowReveal = true
+            )
+        )
+    }
+
+    @Test
+    fun theBottomFollowResumesWithoutASearchPin() {
+        assertTrue(
+            ChatScrollFollow.shouldFollowBottom(
+                focusedSearchId = null,
+                jumpedSearchId = null,
+                userDragged = false,
+                mayFollowReveal = true
+            )
+        )
+    }
+
+    @Test
+    fun aUserDragStillHoldsTheBottomFollow() {
+        assertFalse(
+            ChatScrollFollow.shouldFollowBottom(
+                focusedSearchId = null,
+                jumpedSearchId = null,
+                userDragged = true,
+                mayFollowReveal = true
+            )
+        )
+    }
+
+    @Test
+    fun aRevealWindowStillHoldsTheBottomFollow() {
+        assertFalse(
+            ChatScrollFollow.shouldFollowBottom(
+                focusedSearchId = null,
+                jumpedSearchId = null,
+                userDragged = false,
+                mayFollowReveal = false
+            )
+        )
+    }
 }

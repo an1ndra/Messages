@@ -1599,6 +1599,10 @@ fun ChatScreen(
     // A focused search hit wins: the chat opens on it, and next/previous moves it.
     var hasScrolledToBottom by remember(conversationId) { mutableStateOf(false) }
     var scrolledToFocusedId by remember(conversationId) { mutableStateOf<Long?>(null) }
+    // The hit an in-chat search overlay jumped to. It outlives jumpMessageId
+    // (which is cleared once the scroll lands) so the bottom-follow effect below
+    // does not treat the hit as "scrolled up" and snap back to the newest row.
+    var jumpedSearchId by remember(conversationId) { mutableStateOf<Long?>(null) }
     val newestId = messages.lastOrNull()?.id
     // Keyed on the message id, not its row index: new arrivals shift the index
     // but not the id, so this fires once when a hit takes focus instead of
@@ -1617,20 +1621,23 @@ fun ChatScreen(
         val id = jumpMessageId ?: return@LaunchedEffect
         val target = chatRows.indexOfFirst { id in it.messageIds() }
         if (target >= 0) {
+            jumpedSearchId = id
             listState.scrollToItem(target)
             hasScrolledToBottom = true
             jumpMessageId = null
         }
     }
     LaunchedEffect(newestId) {
-        if (focusedSearchId == null && newestId != null) {
+        if (focusedSearchId == null && jumpedSearchId == null && newestId != null) {
             listState.scrollToItem(Int.MAX_VALUE)
             hasScrolledToBottom = true
         }
     }
     // Retry once if the first scroll raced the layout pass.
     LaunchedEffect(messages.size) {
-        if (!hasScrolledToBottom && messages.isNotEmpty() && focusedSearchId == null) {
+        if (!hasScrolledToBottom && messages.isNotEmpty() &&
+            focusedSearchId == null && jumpedSearchId == null
+        ) {
             delay(80)
             listState.scrollToItem(Int.MAX_VALUE)
             hasScrolledToBottom = true
@@ -1648,7 +1655,10 @@ fun ChatScreen(
     var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
-            if (it is DragInteraction.Start) userDraggedList = true
+            if (it is DragInteraction.Start) {
+                userDraggedList = true
+                jumpedSearchId = null
+            }
         }
     }
     // Park the list on the newest row, and keep it there while the content settles.
@@ -1661,22 +1671,28 @@ fun ChatScreen(
     // re-snaps only while the newest row is still off screen, and stops as soon
     // as it is — which also ends the run of snaps that made the list twitch after
     // a picture finished decoding.
-    LaunchedEffect(conversationId, newestId, focusedSearchId) {
-        if (focusedSearchId != null || newestId == null) return@LaunchedEffect
+    LaunchedEffect(conversationId, newestId, focusedSearchId, jumpedSearchId) {
+        if (focusedSearchId != null || jumpedSearchId != null || newestId == null) return@LaunchedEffect
         withTimeoutOrNull(10_000L) {
             snapshotFlow { listState.bottomSnapshot() }.collect { snapshot ->
                 val info = listState.layoutInfo
                 if (snapshot.totalItems == 0) return@collect
-                val mayFollow = ChatScrollFollow.mayFollowBottom(
+                val revealSettled = ChatScrollFollow.mayFollowBottom(
                     android.os.SystemClock.uptimeMillis(), lastRevealAt
                 )
-                if (!mayFollow) {
+                if (!revealSettled) {
                     android.util.Log.d(
                         "ChatScroll",
                         "reveal changed the row height; bottom follow held back"
                     )
                 }
-                if (!userDraggedList && mayFollow) {
+                val mayFollow = ChatScrollFollow.shouldFollowBottom(
+                    focusedSearchId = focusedSearchId,
+                    jumpedSearchId = jumpedSearchId,
+                    userDragged = userDraggedList,
+                    mayFollowReveal = revealSettled
+                )
+                if (mayFollow) {
                     val inset = info.viewportEndOffset - info.afterContentPadding
                     if (snapshot.lastRowShown && snapshot.bottomEdge <= inset + 1) {
                         hasScrolledToBottom = true
@@ -2484,6 +2500,7 @@ fun ChatScreen(
             ) {
                 SmallFloatingActionButton(
                     onClick = {
+                        jumpedSearchId = null
                         scope.launch {
                             val last = (chatRows.size - 1).coerceAtLeast(0)
                             if (reduceMotion) listState.scrollToItem(last)

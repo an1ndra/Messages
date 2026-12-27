@@ -18,4 +18,18 @@ object ChatScrollFollow {
 
     fun mayFollowBottom(now: Long, lastRevealAt: Long): Boolean =
         lastRevealAt <= 0L || now - lastRevealAt >= REVEAL_QUIET_MS
+
+    /**
+     * Whether the bottom-follow effect may move the list to the newest row.
+     *
+     * A search hit the chat has jumped to is a deliberate place to read, not
+     * the user scrolling up: the follow must stay off until the jump pin is
+     * cleared by a drag or by returning to the newest message.
+     */
+    fun shouldFollowBottom(
+        focusedSearchId: Long?,
+        jumpedSearchId: Long?,
+        userDragged: Boolean,
+        mayFollowReveal: Boolean
+    ): Boolean = focusedSearchId == null && jumpedSearchId == null && !userDragged && mayFollowReveal
 }
