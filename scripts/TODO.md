@@ -1,5 +1,22 @@
 # TODO
 
+## CodeQL #527/#528: owner-avatar content URI resolution (2026-12-27)
+
+CodeQL still flagged the owner-avatar picker (`ConversationsScreen`) and the
+debug owner-avatar probe (`MainActivity`): both opened an externally supplied
+URI through `ContentResolver.openInputStream`, and the earlier path-based
+validation did not satisfy `java/android/unsafe-content-uri-resolution`.
+
+- New `OwnerAvatarImage` accepts ContentResolver content URIs only through
+  `BitmapFactory.decodeStream` (the query's image-decode sanitizer shape),
+  validates content scheme/outside `/data`, and stores a PNG bounded to 512px.
+- The debug probe's file URI is read directly from the app's own files
+  directory (never through ContentResolver); its path is canonicalized and
+  confined to `filesDir`.
+- Tests: updated `OwnerAvatarUriValidationTest` and `OwnerAvatarWiringTest`,
+  plus `scripts/test-owner-avatar-image-sanitize.sh` (1024px input becomes a
+  512px stored PNG) and existing `scripts/test-owner-avatar.sh`.
+
 ## Download Stats badge retry backoff (2026-12-27)
 
 The daily Download Stats workflow timed out fetching the F-Droid API once,

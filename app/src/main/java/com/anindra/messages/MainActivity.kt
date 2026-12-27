@@ -2874,20 +2874,9 @@ onOpenAccessibility = { navRoute = "accessibility" },
         val uri = android.net.Uri.parse(intent.getStringExtra("owner_avatar_probe") ?: return)
         // A debug probe is still an untrusted URI: a content URI must not
         // reach private storage, and a file URI may only name a file this app
-        // itself put in its own files directory (where the script stages it)
-        // (#522).
-        val normalized = java.io.File(uri.path ?: "").canonicalFile.toPath()
-        val trusted = when {
-            "content".equals(uri.scheme) -> !normalized.startsWith("/data")
-            "file".equals(uri.scheme) ->
-                normalized.startsWith(java.io.File(filesDir.absolutePath).canonicalFile.toPath())
-            else -> false
-        }
-        if (!trusted) {
-            android.util.Log.d("OwnerAvatarProbe", "saved=failed")
-            return
-        }
-        val path = store.set(uri) { contentResolver.openInputStream(it) }
+        // itself put in its own files directory (#522).
+        val bytes = com.anindra.messages.data.OwnerAvatarImage.readProbe(this, uri, filesDir)
+        val path = bytes?.let { store.put(it) }
         android.util.Log.d("OwnerAvatarProbe", "saved=${path ?: "failed"}")
     }
 
