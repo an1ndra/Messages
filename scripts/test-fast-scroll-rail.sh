@@ -111,10 +111,39 @@ await_text() {
     return 1
 }
 
+tap_label() {
+    local needle="$1" exact="${2:-0}"
+    dump >/dev/null 2>&1 || return 1
+    local xy
+    xy=$(python3 - "$TMP/ui.xml" "$needle" "$exact" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+needle, exact = sys.argv[2], sys.argv[3] == "1"
+best = None
+for node in root.iter("node"):
+    values = [node.get("content-desc") or "", node.get("text") or ""]
+    if not any((v == needle) if exact else (needle in v) for v in values if v):
+        continue
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds") or "")
+    if not m:
+        continue
+    x1, y1, x2, y2 = map(int, m.groups())
+    candidate = ((x1 + x2) // 2, (y1 + y2) // 2)
+    if best is None or candidate[1] < best[1]:
+        best = candidate
+if best is not None:
+    print(*best)
+    raise SystemExit(0)
+raise SystemExit(1)
+PY
+    ) || return 1
+    tap $xy
+}
+
 rail_desc() {
     python3 - "$TMP/ui.xml" <<'PY'
-import re, sys
-xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+import html, re, sys
+xml = html.unescape(open(sys.argv[1], encoding='utf-8', errors='replace').read())
 for m in re.finditer(r'content-desc="([^"]*,\s*\d+ of \d+)"', xml):
     print(m.group(1))
     sys.exit(0)
@@ -218,7 +247,19 @@ PY
 trap cleanup EXIT
 
 launch_app || { echo "could not start the app"; echo "  PASS=$PASS FAIL=$FAIL"; exit 1; }
-sleep 2
+for _ in $(seq 1 40); do
+    if [ "$MODE" = apksim ]; then
+        python3 - "$DB_PATH" <<'PY' >/dev/null 2>&1 && break
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("SELECT 1 FROM messages LIMIT 1")
+c.close()
+PY
+    else
+        dbq "SELECT 1 FROM messages LIMIT 1;" >/dev/null 2>&1 && break
+    fi
+    sleep 0.25
+done
 stop_app
 seed
 launch_app || { echo "could not restart the app after seeding"; echo "  PASS=$PASS FAIL=$FAIL"; exit 1; }
@@ -367,6 +408,112 @@ if [ -n "${x2:-}" ]; then
 else
     bad "could not measure the chat rail bounds"
 fi
+
+# --- Gallery -----------------------------------------------------------------
+seed_gallery() {
+    if [ "$MODE" = apksim ]; then
+        python3 - "$DB_PATH" "$THREAD_ADDR" "$MARK" <<'PY'
+import sqlite3, sys
+path, addr, mark = sys.argv[1], sys.argv[2], sys.argv[3]
+c = sqlite3.connect(path)
+cid = c.execute("SELECT id FROM conversations WHERE address=?", (addr,)).fetchone()[0]
+c.execute("DELETE FROM messages WHERE conversation_id=?", (cid,))
+base = 1798406400000  # fixed day boundary base, midday local enough for grouping
+rows = []
+for kind_i, kind in enumerate(('image', 'video', 'audio')):
+    for day in range(12):
+        for n in range(4):
+            i = kind_i * 1000 + day * 4 + n
+            ts = base - day * 86400000 + n * 60000 + kind_i * 1000
+            rows.append((cid, '', ts, 0, 'received', kind, 'content://mms/part/%d' % i, 'sms'))
+c.executemany(
+    "INSERT INTO messages(conversation_id,body,timestamp,is_me,status,media_type,media_uri,transport) VALUES (?,?,?,?,?,?,?,?)",
+    rows,
+)
+c.execute("UPDATE conversations SET snippet=? WHERE id=?", ('Media ' + mark, cid))
+c.commit(); c.close()
+PY
+    else
+        dbq "DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE address='$THREAD_ADDR');" >/dev/null
+        kind_i=0
+        for kind in image video audio; do
+            for day in $(seq 0 11); do
+                for n in $(seq 0 3); do
+                    i=$((kind_i * 1000 + day * 4 + n))
+                    ts=$((1798406400000 - day * 86400000 + n * 60000 + kind_i * 1000))
+                    dbq "INSERT INTO messages(conversation_id,body,timestamp,is_me,status,media_type,media_uri,transport) SELECT id,'',$ts,0,'received','$kind','content://mms/part/$i','sms' FROM conversations WHERE address='$THREAD_ADDR';" >/dev/null
+                done
+            done
+            kind_i=$((kind_i + 1))
+        done
+    fi
+}
+
+launch_thread
+sleep 1
+seed_gallery
+launch_thread
+sleep 1
+if ! await_text "More options"; then
+    bad "gallery: chat did not load after seeding media"
+    echo; echo "  PASS=$PASS FAIL=$FAIL"; echo "=== FAILED ==="; exit 1
+fi
+tap_label "More options" 1 || true
+sleep 0.6
+if ! await_text "Details"; then
+    bad "gallery: chat More options did not show Details"
+    echo; echo "  PASS=$PASS FAIL=$FAIL"; echo "=== FAILED ==="; exit 1
+fi
+tap_label "Details" 1 || true
+if ! await_text "Media"; then
+    bad "gallery: contact details did not show the Media card"
+    echo; echo "  PASS=$PASS FAIL=$FAIL"; echo "=== FAILED ==="; exit 1
+fi
+tap_label "Media" 1 || true
+if ! await_text "Photos"; then
+    bad "gallery: Media browser did not open"
+    echo; echo "  PASS=$PASS FAIL=$FAIL"; echo "=== FAILED ==="; exit 1
+fi
+
+gallery_tab_case() {
+    local tab="$1"
+    tap_label "$tab" 1 || true
+    sleep 1.2
+    dump >/dev/null 2>&1 || true
+    local desc x1 y1 x2 y2 width off rx before pos total
+    desc=$(rail_desc)
+    case "$desc" in
+        *" of "*) ok "gallery $tab tab rail reports its position: $desc" ;;
+        *) bad "gallery $tab tab rail is missing or reports no position: ${desc:-none}"; return ;;
+    esac
+    read -r x1 y1 x2 y2 <<< "$(rail_bounds)"
+    if [ -z "${x2:-}" ]; then
+        bad "gallery $tab tab: could not measure rail bounds"
+        return
+    fi
+    width=$(if [ "$MODE" = apksim ]; then python3 -c "import json;print(json.load(open('$TMP/rail-views.json'))['display']['width'])"; else adb_ shell wm size | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1/'; fi)
+    off=$(( width - x2 ))
+    if [ "$off" -le 8 ] && [ $(( x2 - x1 )) -ge 40 ]; then
+        ok "gallery $tab tab rail sits on the trailing edge (${x1},${y1})-[${x2},${y2}]"
+    else
+        bad "gallery $tab tab rail is ${off}px from the trailing edge or too narrow ($x1..$x2)"
+    fi
+    rx=$(( (x1 + x2) / 2 ))
+    before=$(rail_pos | awk '{print $1}')
+    tap "$rx" $(( y1 + (y2 - y1) * 80 / 100 ))
+    sleep 1
+    dump >/dev/null 2>&1 || true
+    read -r pos total <<< "$(rail_pos)"
+    if [ -n "${pos:-}" ] && [ "$pos" -gt "${before:-0}" ]; then
+        ok "gallery $tab tab rail jumps from row $before to row $pos of $total"
+    else
+        bad "gallery $tab tab rail did not jump (before=${before:-none}, row ${pos:-none})"
+    fi
+}
+
+for tab in Video Photos Audio; do
+    gallery_tab_case "$tab"
+done
 
 echo
 echo "  PASS=$PASS FAIL=$FAIL"
