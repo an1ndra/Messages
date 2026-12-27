@@ -123,6 +123,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -557,18 +558,16 @@ internal fun ChatBubble(
                                         onLongClick = { onLongPress() }
                                     )
                             ) {
-                                SelectionContainer {
-                                    Text(
-                                        text = bodyText,
-                                        style = bodyStyle,
-                                        modifier = Modifier
-                                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                                            .semantics {
-                                                if (isSearchHit) contentDescription =
-                                                    A11y.describe(bodyText.text, searchResultLabel)
-                                            }
-                                    )
-                                }
+                                Text(
+                                    text = bodyText,
+                                    style = bodyStyle,
+                                    modifier = Modifier
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        .semantics {
+                                            if (isSearchHit) contentDescription =
+                                                A11y.describe(bodyText.text, searchResultLabel)
+                                        }
+                                )
                             }
                         }
                     }
@@ -599,18 +598,16 @@ internal fun ChatBubble(
                             onLongClick = { onLongPress() }
                         )
                     ) {
-                        SelectionContainer {
-                            Text(
-                                text = bodyText,
-                                style = bodyStyle,
-                                modifier = Modifier
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                                    .semantics {
-                                        if (isSearchHit) contentDescription =
-                                            A11y.describe(bodyText.text, searchResultLabel)
-                                    }
-                            )
-                        }
+                        Text(
+                            text = bodyText,
+                            style = bodyStyle,
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .semantics {
+                                    if (isSearchHit) contentDescription =
+                                        A11y.describe(bodyText.text, searchResultLabel)
+                                }
+                        )
                     }
                 }
                 if (msg.starred) {
@@ -2551,14 +2548,16 @@ fun ChatScreen(
                 }
             }
             }
+            val railToday = stringResource(R.string.time_today)
             val railYesterday = stringResource(R.string.time_yesterday)
             FastScrollRail(
                 listState = listState,
                 labelForIndex = { idx ->
                     val msg = chatRows.getOrNull(idx)?.firstMessage()
-                    if (msg == null) "" else formatGroupLabel(
+                    if (msg == null) "" else railDateLabel(
                         msg.timestamp,
-                        is24HourFormat(context),
+                        System.currentTimeMillis(),
+                        railToday,
                         railYesterday,
                         SettingsStore.calendarSystemOf(context)
                     )
@@ -2623,7 +2622,13 @@ fun ChatScreen(
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp
+                    )
                 ) {
                     Icon(
                         Icons.Rounded.KeyboardArrowDown,
@@ -3895,15 +3900,13 @@ fun MessageRow(
                                     onLongClick = { onLongPress() }
                                 )
                         ) {
-                            SelectionContainer {
-                                Text(
-                                    text = bodyText,
-                                    style = MaterialTheme.typography.bodyLarge.merge(
-                                        TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
-                            }
+                            Text(
+                                text = bodyText,
+                                style = MaterialTheme.typography.bodyLarge.merge(
+                                    TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                                ),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
                         }
                     }
                 }
@@ -3936,15 +3939,13 @@ fun MessageRow(
                         onLongClick = { onLongPress() }
                     )
                 ) {
-                    SelectionContainer {
-                        Text(
-                            text = bodyText,
-                            style = MaterialTheme.typography.bodyLarge.merge(
-                                TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
-                            ),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
+                    Text(
+                        text = bodyText,
+                        style = MaterialTheme.typography.bodyLarge.merge(
+                            TextStyle(color = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface)
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
                 }
             }
         }

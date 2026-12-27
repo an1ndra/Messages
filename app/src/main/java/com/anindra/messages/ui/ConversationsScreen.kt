@@ -794,6 +794,7 @@ fun ConversationsScreen(
                 )
             }
 
+            val railToday = stringResource(R.string.time_today)
             val railYesterday = stringResource(R.string.time_yesterday)
             val railLabel: (Int) -> String = { idx ->
                 val ts = if (searching && searchScope == SearchScope.Starred) {
@@ -801,12 +802,12 @@ fun ConversationsScreen(
                 } else {
                     scoped.getOrNull(idx)?.timestamp
                 }
-                if (ts == null) "" else formatGroupLabel(
+                if (ts == null) "" else railDateLabel(
                     ts,
-                    is24HourFormat(context),
+                    nowTick,
+                    railToday,
                     railYesterday,
-                    com.anindra.messages.data.SettingsStore.calendarSystemOf(context),
-                    nowTick
+                    com.anindra.messages.data.SettingsStore.calendarSystemOf(context)
                 )
             }
 

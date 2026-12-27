@@ -51,14 +51,39 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.motionSpring
 import com.anindra.messages.ui.theme.motionTween
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Date-only label for the rail bubble: today/yesterday words, otherwise the
+ *  full weekday and date with no clock time. */
+internal fun railDateLabel(
+    ts: Long,
+    now: Long,
+    today: String,
+    yesterday: String,
+    calendar: CalendarSystem,
+    renderDate: (Long, DateStyle, CalendarSystem) -> String = { t, style, cal ->
+        formatDate(t, style, cal)
+    }
+): String {
+    if (ts <= 0) return ""
+    if (sameDay(ts, now)) return today
+    val zone = ZoneId.systemDefault()
+    val day = Instant.ofEpochMilli(ts).atZone(zone).toLocalDate()
+    if (day == Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1)) {
+        return yesterday
+    }
+    return renderDate(ts, DateStyle.DayWithFullWeekday, calendar)
+}
 
 internal object FastScrollRailSpec {
     const val MIN_SCROLLABLE_ROWS = 1
@@ -68,13 +93,16 @@ internal object FastScrollRailSpec {
     const val ACTIVE_WIDTH_SCALE = 1.5f
 
     val TOUCH_WIDTH = 28.dp
-    val THUMB_WIDTH_IDLE = 8.dp
+    val THUMB_WIDTH_IDLE = 4.dp
     val THUMB_WIDTH_ACTIVE = THUMB_WIDTH_IDLE * ACTIVE_WIDTH_SCALE
     val THUMB_HEIGHT = 40.dp
     val THUMB_END_INSET = 4.dp
-    val THUMB_CORNER = 24.dp
-    val POPUP_GAP = 20.dp
-    val BUBBLE_EDGE_MARGIN = 16.dp
+    val THUMB_CORNER = 2.dp
+    val POPUP_GAP = 10.dp
+    val BUBBLE_CORNER = 10.dp
+    val BUBBLE_PAD_H = 10.dp
+    val BUBBLE_PAD_V = 6.dp
+    val BUBBLE_EDGE_MARGIN = 12.dp
 
     fun shouldShow(totalItems: Int, visibleItems: Int): Boolean =
         totalItems - visibleItems >= MIN_SCROLLABLE_ROWS
@@ -112,15 +140,15 @@ internal object FastScrollRailSpec {
 }
 
 /**
- * Animated fast-scroll rail along the trailing edge of a lazy list, matching
- * Fossify Messages' fast scroller: a rounded primary pill that appears while
- * scrolling or dragging, with a rounded date-time bubble to its start side.
+ * Animated fast-scroll rail along the trailing edge of a lazy list.
  *
  * Nothing is drawn and no track line sits behind the list while idle: the
- * invisible touch strip overlays the edge without taking layout space. The
- * pill is 1.5x wider while visible and both it and the bubble hide 1s after
- * the list settles. The content description carries the label and row
- * position, so scroll state is assertable from a view dump.
+ * invisible touch strip overlays the edge without taking layout space. A slim
+ * gray rectangular bar appears while scrolling; only while the user presses or
+ * drags the rail does it widen 1.5x and show a compact date-only bubble on its
+ * start side. The bar hides 1s after the list settles. The content description
+ * carries the label and row position, so scroll state is assertable from a
+ * view dump.
  */
 @Composable
 internal fun FastScrollRail(
@@ -190,7 +218,7 @@ internal fun FastScrollRail(
 
     val expanded = active || dragging
     val thumbWidth: Dp by animateDpAsState(
-        targetValue = if (expanded) FastScrollRailSpec.THUMB_WIDTH_ACTIVE
+        targetValue = if (dragging) FastScrollRailSpec.THUMB_WIDTH_ACTIVE
         else FastScrollRailSpec.THUMB_WIDTH_IDLE,
         animationSpec = motionTween<Dp>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS),
         label = "fastScrollThumbWidth"
@@ -274,7 +302,7 @@ internal fun FastScrollRail(
             }
 
             AnimatedVisibility(
-                visible = expanded && label.isNotBlank(),
+                visible = expanded,
                 enter = fadeIn(motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS)) +
                     scaleIn(
                         motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS),
@@ -296,28 +324,47 @@ internal fun FastScrollRail(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(FastScrollRailSpec.THUMB_CORNER),
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    AnimatedVisibility(
+                        visible = dragging && label.isNotBlank(),
+                        enter = fadeIn(motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS)) +
+                            scaleIn(
+                                motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS),
+                                initialScale = 0.9f
+                            ),
+                        exit = fadeOut(motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS)) +
+                            scaleOut(
+                                motionTween<Float>(reduceMotion, FastScrollRailSpec.VISIBILITY_ANIM_MS),
+                                targetScale = 0.9f
+                            )
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = bubbleMaxWidth)
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = RoundedCornerShape(FastScrollRailSpec.BUBBLE_CORNER),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .widthIn(max = bubbleMaxWidth)
+                                        .padding(
+                                            horizontal = FastScrollRailSpec.BUBBLE_PAD_H,
+                                            vertical = FastScrollRailSpec.BUBBLE_PAD_V
+                                        )
+                                )
+                            }
+                            Spacer(Modifier.width(FastScrollRailSpec.POPUP_GAP))
+                        }
                     }
-                    Spacer(Modifier.width(FastScrollRailSpec.POPUP_GAP))
                     Box(
                         Modifier
                             .width(thumbWidth)
                             .height(FastScrollRailSpec.THUMB_HEIGHT)
                             .background(
-                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.outline,
                                 RoundedCornerShape(FastScrollRailSpec.THUMB_CORNER)
                             )
                     )
