@@ -63,6 +63,25 @@ object ChatScrollFollow {
     fun keyboardSettleStartProgress(imeOpen: Boolean): Float = if (imeOpen) 1f else -1f
 
     /**
+     * The row a newly opened chat must measure at, or null while data is not
+     * ready. Requesting this before the first layout avoids painting row 0 (the
+     * oldest history) for a frame or more before the post-layout scroll.
+     */
+    fun initialScrollTarget(
+        rowCount: Int,
+        focusedSearchId: Long?,
+        focusedRowIndex: Int,
+        jumpedRowIndex: Int,
+        newestId: Long?
+    ): Int? = when {
+        rowCount <= 0 -> null
+        focusedSearchId != null -> focusedRowIndex.takeIf { it >= 0 }
+        jumpedRowIndex >= 0 -> jumpedRowIndex
+        newestId != null -> rowCount - 1
+        else -> null
+    }
+
+    /**
      * Whether the bottom-follow effect may move the list to the newest row.
      *
      * A search hit the chat has jumped to is a deliberate place to read, not
