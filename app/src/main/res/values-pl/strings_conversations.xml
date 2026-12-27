@@ -94,4 +94,5 @@
 
     <string name="search_category_places">Miejsca</string>
     <string name="search_category_links">Linki</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d z %3$d</string>
 </resources>

@@ -45,12 +45,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.anindra.messages.R
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.motionSpring
@@ -200,7 +202,9 @@ internal fun FastScrollRail(
         derivedStateOf { listState.layoutInfo.totalItemsCount }
     }
     val label = labelForIndex(currentIndex)
-    val description = "$label, ${currentIndex + 1} of $totalItems"
+    val description = stringResource(
+        R.string.fast_scroll_rail_description, label, currentIndex + 1, totalItems
+    )
     val bubbleMaxWidth = (
         LocalConfiguration.current.screenWidthDp.dp -
             FastScrollRailSpec.TOUCH_WIDTH -

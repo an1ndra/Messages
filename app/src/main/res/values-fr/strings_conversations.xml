@@ -90,4 +90,5 @@
 
     <string name="search_category_places">Lieux</string>
     <string name="search_category_links">Liens</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d sur %3$d</string>
 </resources>

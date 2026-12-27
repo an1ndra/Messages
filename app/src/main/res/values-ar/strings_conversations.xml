@@ -96,4 +96,5 @@
 
     <string name="search_category_places">الأماكن</string>
     <string name="search_category_links">الروابط</string>
+    <string name="fast_scroll_rail_description">%1$s، %2$d من %3$d</string>
 </resources>

@@ -92,4 +92,5 @@
 
     <string name="search_category_places">स्थान</string>
     <string name="search_category_links">लिंक</string>
+    <string name="fast_scroll_rail_description">%1$s, %3$d में से %2$d</string>
 </resources>
