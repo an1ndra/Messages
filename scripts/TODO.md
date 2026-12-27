@@ -1,5 +1,17 @@
 # TODO
 
+## Inbox old conversations dropped the year (2026-12-28)
+
+The conversation list formatted every non-today/yesterday date with
+`DateStyle.Day` (`Jan 23` / `Dec 28`) regardless of year, so year-old threads
+looked like this year's dates.
+
+- `listDateStyle()` now chooses `DayWithYear` when the message's displayed
+  calendar year differs from `now`'s year; this year keeps `Day`.
+- Fixed in `formatListTime`, which also feeds inbox search, spam/blocked rows,
+  widgets and the legacy list.
+- Tests: `ListTimeDateYearTest` and `scripts/test-list-old-date-year.sh`.
+
 ## Chat opens on old messages before jumping to newest (2026-12-27)
 
 Opening a chat composed its LazyColumn at row 0 (the oldest history) and only
