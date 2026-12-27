@@ -66,6 +66,10 @@ private const val TRACE = "MmsImport"
 
 internal const val DB_VERSION = 35
 
+/** Unread counts are per thread, so folding two spellings of one contact sums them. */
+internal fun mergedUnreadCount(primary: Int, absorbed: Int): Int =
+    primary.coerceAtLeast(0) + absorbed.coerceAtLeast(0)
+
 class Repository(private val context: Context) {
 
     private var db = Db(context)
@@ -5495,23 +5499,36 @@ class Repository(private val context: Context) {
             for ((id, p) in toMerge) {
                 val pDraft: String
                 val pArchived: Int
+                val pUnread: Int
                 db.readableDatabase.rawQuery(
-                    "SELECT draft, archived FROM conversations WHERE id=?", arrayOf(p.toString())
+                    "SELECT draft, archived, unread_count FROM conversations WHERE id=?", arrayOf(p.toString())
                 ).use { c ->
-                    if (c.moveToFirst()) { pDraft = c.getString(0) ?: ""; pArchived = c.getInt(1) }
-                    else continue
+                    if (c.moveToFirst()) {
+                        pDraft = c.getString(0) ?: ""
+                        pArchived = c.getInt(1)
+                        pUnread = c.getInt(2)
+                    } else continue
                 }
                 val sDraft: String
                 val sArchived: Int
+                val sUnread: Int
                 db.readableDatabase.rawQuery(
-                    "SELECT draft, archived FROM conversations WHERE id=?", arrayOf(id.toString())
+                    "SELECT draft, archived, unread_count FROM conversations WHERE id=?", arrayOf(id.toString())
                 ).use { c ->
-                    if (c.moveToFirst()) { sDraft = c.getString(0) ?: ""; sArchived = c.getInt(1) }
-                    else continue
+                    if (c.moveToFirst()) {
+                        sDraft = c.getString(0) ?: ""
+                        sArchived = c.getInt(1)
+                        sUnread = c.getInt(2)
+                    } else continue
                 }
                 db.writableDatabase.execSQL(
-                    "UPDATE conversations SET draft=?, archived=? WHERE id=?",
-                    arrayOf<Any?>(if (pDraft.isEmpty()) sDraft else pDraft, if (pArchived == 1 || sArchived == 1) 1 else 0, p.toString())
+                    "UPDATE conversations SET draft=?, archived=?, unread_count=? WHERE id=?",
+                    arrayOf<Any?>(
+                        if (pDraft.isEmpty()) sDraft else pDraft,
+                        if (pArchived == 1 || sArchived == 1) 1 else 0,
+                        mergedUnreadCount(pUnread, sUnread),
+                        p.toString()
+                    )
                 )
                 db.writableDatabase.execSQL(
                     "UPDATE messages SET conversation_id=? WHERE conversation_id=?",
