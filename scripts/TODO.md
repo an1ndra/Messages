@@ -1,5 +1,21 @@
 # TODO
 
+## #737: merging duplicate threads discarded their unread count (2026-12-27)
+
+`mergeSplitConversations()` folded duplicate spellings of one contact by moving
+messages, drafts, archived state and notification rows to the surviving thread,
+then deleting the absorbed conversation. Its `unread_count` was never carried
+over, so a duplicate with 3 unread messages silently merged into a read thread.
+
+- The merge loop now reads both conversations' `unread_count` and writes
+  `mergedUnreadCount(pUnread, sUnread)` on the survivor inside the same
+  transaction. Messages, schema and provider rows are untouched.
+- Tests: `MergeUnreadCountTest` (sum, negative clamp, merge-loop wiring) and
+  `scripts/test-issue-737-merge-unread.sh` (fails on the old build with
+  `unread_count=0`; passes with `3`, 4 messages, and the inbox badge).
+- Related issue #183's split-thread merge still moves the same messages; no
+  existing test or user report expects unread counts to be dropped.
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a Fossify Messages–style fast scroller on the trailing edge of the
