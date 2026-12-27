@@ -1,5 +1,21 @@
 # TODO
 
+## Chat: no inline text selection, no jump-to-latest shadow (2026-12-27)
+
+Long-pressing a chat bubble started Android text selection (highlighted words
+with drag handles and Copy/Share) instead of the app's message selection, and
+the scroll-to-latest button carried a drop shadow.
+
+- Removed the inline `SelectionContainer` wrappers from `ChatBubble` and the
+  scheduled/preview `MessageRow` bubbles. Long press goes back to the app's
+  message selection toolbar; `TextCopyDialog` keeps its explicit selectable
+  text dialog.
+- `SmallFloatingActionButton` for scroll-to-latest now uses zero elevation in
+  all states (`FloatingActionButtonDefaults.elevation(0, 0, 0, 0)`).
+- Tests: `ChatSelectionShadowTest` (selection wrappers, long-press wiring,
+  elevation) and `scripts/test-chat-longpress-no-copy.sh` (4 checks on apksim
+  and the Android 12 emulator).
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a fast-scroll rail on the trailing edge of the conversation list and chat
