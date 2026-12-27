@@ -58,7 +58,7 @@ class NewChatSearchUiTest {
     fun theReorderAnimationIsKept() {
         // Reported as expected behaviour: rows fade and slide as the filter
         // narrows. A layout rewrite must not quietly drop it.
-        assertTrue("the chat rows stopped animating", chat.contains(".animateItem()"))
-        assertTrue("the group rows stopped animating", group.contains(".animateItem()"))
+        assertTrue("the chat rows stopped animating", chat.contains(".animateListItem("))
+        assertTrue("the group rows stopped animating", group.contains(".animateListItem("))
     }
 }

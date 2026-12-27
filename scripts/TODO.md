@@ -1,5 +1,22 @@
 # TODO
 
+## Motion consistency across every screen (2026-12-28)
+
+Audit found screens still bypassing the app's motion tokens/Reduce motion:
+bare `.animateItem()` in seven lists, default `AnimatedVisibility` transitions
+(chat scroll-to-latest button, inbox category chips), raw `tween(100)` in the
+calendar picker, and raw tween/spring in the legacy settings/list and a few
+guarded branches.
+
+- Added `LazyItemScope.animateListItem(reduceMotion)` in `Motion.kt` (shared
+  placement/fade specs) and `Motion.DURATION_SHORT2 = 100`.
+- Migrated Trash, Spam/blocked, Scheduled, Add people, New chat, New group,
+  Transfer log, Conversations and legacy Conversations to the helper.
+- Chat scroll-to-latest, emoji panel, attach tray, bubble entrance, inbox
+  category chips, calendar picker, legacy settings highlight, tabs/FAB and
+  ContainerTransform now use `motionTween`/`motionSpring`.
+- Tests: `MotionConsistencyTest` and `scripts/test-motion-consistency.sh`.
+
 ## Inbox old conversations dropped the year (2026-12-28)
 
 The conversation list formatted every non-today/yesterday date with

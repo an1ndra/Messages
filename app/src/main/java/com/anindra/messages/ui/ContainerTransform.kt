@@ -6,7 +6,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.with
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 
 /**
  * The move Google Messages makes when a conversation opens, and the shorter
@@ -138,7 +138,7 @@ internal object ContainerTransform {
     ): ContentTransform {
         if (reduceMotion) return EnterTransition.None togetherWith ExitTransition.None
         val total = durationMs(false)
-        val fade = tween<Float>(total, easing = LinearEasing)
+        val fade = motionTween<Float>(false, total, LinearEasing)
         // A conversation is solid from the first frame: it is the sheet and
         // its rows that travel. A screen-wide fade over the page below it let
         // that page be read through the chat's bubbles.
@@ -149,14 +149,14 @@ internal object ContainerTransform {
             // be seen through the other: the incoming page stays solid and the
             // outgoing one dims as it goes. Mixing the two alpha ramps across
             // each other is what drew one screen's rows over the other's.
-            slideInHorizontally(tween(total, easing = Motion.emphasizedDecelerate(false))) { w ->
+            slideInHorizontally(motionTween(false, total, Motion.emphasizedDecelerate(false))) { w ->
                 pageSlidePx(w, PAGE_SLIDE_FRACTION, forward, layoutDirection)
             }
         }
         val exit: ExitTransition = if (containerOut) {
             ExitTransition.None
         } else {
-            slideOutHorizontally(tween(total, easing = Motion.emphasizedAccelerate(false))) { w ->
+            slideOutHorizontally(motionTween(false, total, Motion.emphasizedAccelerate(false))) { w ->
                 pageSlidePx(w, PAGE_UNDER_FRACTION, !forward, layoutDirection)
             } + fadeOut(fade, targetAlpha = if (containerIn) UNDER_PAGE_ALPHA else 0f)
         }

@@ -2548,9 +2548,10 @@ onOpenAccessibility = { navRoute = "accessibility" },
                         else if (containerOpening) listProgress.snapTo(0f)
                         else listProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(
-                                durationMillis = com.anindra.messages.ui.ContainerTransform.durationMs(false),
-                                easing = Motion.emphasizedDecelerate(false)
+                            animationSpec = motionTween(
+                                rowsReduceMotion,
+                                com.anindra.messages.ui.ContainerTransform.durationMs(false),
+                                Motion.emphasizedDecelerate(rowsReduceMotion)
                             )
                         )
                     }

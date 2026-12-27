@@ -1,7 +1,9 @@
 package com.anindra.messages.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,6 +87,7 @@ internal fun CalendarDatePicker(
     modifier: Modifier = Modifier
 ) {
     val locale = Locale.getDefault()
+    val reduceMotion = LocalReduceMotion.current
     val zone = ZoneId.systemDefault()
     val months = remember(calendar, locale, zone) { IcuCalendarMonths(calendar, locale, zone) }
     var shown by remember(months) { mutableStateOf(months.monthOf(utcMillis)) }
@@ -180,7 +183,7 @@ internal fun CalendarDatePicker(
                         val isCurrent = year == currentYear
                         val container by animateColorAsState(
                             if (isShown) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            tween(100),
+                            motionTween(reduceMotion, Motion.DURATION_SHORT2),
                             label = "yearContainer"
                         )
                         Surface(
@@ -279,7 +282,7 @@ internal fun CalendarDatePicker(
                                     val container by animateColorAsState(
                                         if (isSelected) MaterialTheme.colorScheme.primary
                                         else Color.Transparent,
-                                        tween(100),
+                                        motionTween(reduceMotion, Motion.DURATION_SHORT2),
                                         label = "dayContainer"
                                     )
                                     Surface(

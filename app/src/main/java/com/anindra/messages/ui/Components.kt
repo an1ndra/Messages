@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import com.anindra.messages.R
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.data.SettingsStore
@@ -596,9 +597,10 @@ fun ProvideShimmer(content: @Composable () -> Unit) {
             initialValue = 0f,
             targetValue = 1200f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = androidx.compose.animation.core.tween(
+                animation = motionTween(
+                    false,
                     Motion.SHIMMER_DURATION_MS,
-                    easing = Motion.emphasized(reduceMotion)
+                    Motion.emphasized(false)
                 ),
                 repeatMode = androidx.compose.animation.core.RepeatMode.Restart
             )

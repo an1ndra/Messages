@@ -1,6 +1,7 @@
 package com.anindra.messages.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.DurationBasedAnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
@@ -8,10 +9,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /** Material 3 motion tokens. */
 object Motion {
+    const val DURATION_SHORT2 = 100
     const val DURATION_SHORT4 = 200
     const val DURATION_MEDIUM1 = 250
     const val DURATION_MEDIUM2 = 300
@@ -79,7 +84,7 @@ fun <T> motionTween(
     reduceMotion: Boolean,
     durationMs: Int = Motion.DURATION_MEDIUM2,
     easing: Easing = Motion.emphasized(reduceMotion)
-): FiniteAnimationSpec<T> =
+): DurationBasedAnimationSpec<T> =
     if (reduceMotion) snap() else tween(durationMs, easing = easing)
 
 fun <T> motionSpring(
@@ -88,3 +93,19 @@ fun <T> motionSpring(
     stiffness: Float = Motion.SPATIAL_STIFFNESS_MEDIUM
 ): FiniteAnimationSpec<T> =
     if (reduceMotion) snap() else spring(dampingRatio = dampingRatio, stiffness = stiffness)
+
+/** The one list-item placement/fade animation every screen uses, so lists
+ *  cannot drift onto bare animateItem defaults that ignore Reduce motion. */
+fun Modifier.animateListItem(
+    scope: LazyItemScope,
+    reduceMotion: Boolean,
+    fadeInSpec: FiniteAnimationSpec<Float>? = motionTween(reduceMotion, Motion.DURATION_SHORT4),
+    placementSpec: FiniteAnimationSpec<IntOffset>? = motionSpring(reduceMotion),
+    fadeOutSpec: FiniteAnimationSpec<Float>? = motionTween(reduceMotion, Motion.DURATION_SHORT4)
+): Modifier = with(scope) {
+    this@animateListItem.animateItem(
+        fadeInSpec = fadeInSpec,
+        placementSpec = placementSpec,
+        fadeOutSpec = fadeOutSpec
+    )
+}

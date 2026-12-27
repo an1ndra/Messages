@@ -417,7 +417,11 @@ internal fun ChatBubble(
             android.util.Log.d("BubbleAnim", "entrance id=${msg.id} mine=${msg.isMe}")
             entrance.animateTo(
                 1f,
-                tween(BubbleEntrance.DURATION_MS, easing = Motion.emphasized(bubbleReduceMotion))
+                motionTween(
+                    bubbleReduceMotion,
+                    BubbleEntrance.DURATION_MS,
+                    Motion.emphasized(bubbleReduceMotion)
+                )
             )
         }
     }
@@ -2143,16 +2147,14 @@ fun ChatScreen(
             ) {
                 AnimatedVisibility(
                     visible = showEmoji && !selectionActive,
-                    enter = if (reduceMotion) fadeIn(tween(0))
-                    else fadeIn(motionTween(false, Motion.DURATION_SHORT4)) +
+                    enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
                         expandVertically(
-                            animationSpec = motionSpring(false),
+                            animationSpec = motionSpring(reduceMotion),
                             expandFrom = Alignment.Top
                         ),
-                    exit = if (reduceMotion) fadeOut(tween(0))
-                    else fadeOut(motionTween(false, Motion.DURATION_SHORT4)) +
+                    exit = fadeOut(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
                         shrinkVertically(
-                            animationSpec = motionSpring(false),
+                            animationSpec = motionSpring(reduceMotion),
                             shrinkTowards = Alignment.Top
                         )
                 ) {
@@ -2391,10 +2393,8 @@ fun ChatScreen(
                     // composer does not ride up and back down while they swap.
                     // It leaves quickly, before the returning keyboard reaches
                     // it, instead of hanging over the keys for a few frames.
-                    enter = if (reduceMotion) fadeIn(tween(0))
-                    else fadeIn(motionTween(false, Motion.DURATION_SHORT4)),
-                    exit = if (reduceMotion) fadeOut(tween(0))
-                    else fadeOut(tween(90))
+                    enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)),
+                    exit = fadeOut(motionTween(reduceMotion, 90))
                 ) {
                     AttachTray(
                         cameraLabel = stringResource(R.string.chat_media_camera),
@@ -2676,8 +2676,10 @@ fun ChatScreen(
             }
             AnimatedVisibility(
                 visible = showJumpToLatest && !selectionActive,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut(),
+                enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    scaleIn(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)),
+                exit = fadeOut(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    scaleOut(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 12.dp)
@@ -5051,7 +5053,7 @@ internal fun InputBar(
                             initialValue = 0f,
                             targetValue = 1f,
                             animationSpec = infiniteRepeatable(
-                                animation = tween(900, easing = LinearEasing),
+                                animation = motionTween<Float>(false, 900, LinearEasing),
                                 repeatMode = RepeatMode.Reverse
                             ),
                             label = "recordHaloPulse"

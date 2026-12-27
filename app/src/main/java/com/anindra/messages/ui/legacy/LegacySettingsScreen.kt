@@ -102,8 +102,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import androidx.compose.animation.animateColorAsState
 import com.anindra.messages.ui.SettingsSearch
 import com.anindra.messages.ui.SettingsLayout
@@ -1277,9 +1278,9 @@ fun SettingsRow(
         } else {
             Color.Transparent
         },
-        animationSpec = tween(
-            durationMillis = 220,
-            easing = FastOutSlowInEasing
+        animationSpec = motionTween(
+            reduceMotion = LocalReduceMotion.current,
+            durationMs = Motion.DURATION_SHORT4
         ),
         label = "settings-row-highlight"
     )

@@ -1,5 +1,8 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
@@ -77,6 +80,7 @@ fun ScheduledMessagesScreen(
     onEditScheduledBody: (id: Long, body: String) -> Unit = { _, _ -> }
 ) {
     val scheduled by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
+    val reduceMotion = LocalReduceMotion.current
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<ScheduledMessage?>(null) }
@@ -177,7 +181,7 @@ fun ScheduledMessagesScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(visible, key = { it.id }) { sm ->
-                        Column(Modifier.animateItem()) {
+                        Column(Modifier.animateListItem(this, reduceMotion)) {
                         ScheduledRow(
                             address = sm.address,
                             label = labelFor(sm),
