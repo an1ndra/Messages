@@ -90,6 +90,41 @@ class DownloadBadgeTest {
     }
 
     @Test
+    fun badgeWorkflowRetriesWithOneTwoFiveHourBackoff() {
+        val retry: String by lazy {
+            File(root, ".github/download-stats/retry.sh").readText()
+        }
+        assertTrue(
+            "the first job must retry after 1h then 2h",
+            workflow.contains("RETRY_DELAYS: \"3600 7200\"")
+        )
+        assertTrue(
+            "the fallback job must wait 5h before its final attempt",
+            workflow.contains("INITIAL_DELAY: \"18000\"")
+        )
+        assertTrue(
+            "a failed update job must trigger the final retry job",
+            workflow.contains("needs: update") && workflow.contains("if: failure()")
+        )
+        assertTrue(
+            "retry jobs must call the shared retry runner",
+            workflow.contains("bash .github/download-stats/retry.sh") &&
+                retry.contains("INITIAL_DELAY") &&
+                retry.contains("RETRY_DELAYS")
+        )
+        assertTrue(
+            "publishing must be shared by both attempt jobs",
+            workflow.contains("bash .github/download-stats/publish.sh") &&
+                File(root, ".github/download-stats/publish.sh").isFile
+        )
+        assertTrue(
+            "each retry job must stay inside GitHub's 6-hour job limit",
+            workflow.contains("timeout-minutes: 200") &&
+                workflow.contains("timeout-minutes: 330")
+        )
+    }
+
+    @Test
     fun workflowFetchesAllSourcesAndCommitsToDefaultBranch() {
         assertTrue(workflow.contains("schedule:"))
         assertTrue(workflow.contains("workflow_dispatch:"))
@@ -98,7 +133,11 @@ class DownloadBadgeTest {
         assertTrue(workflow.contains("python3 .github/download-stats/update.py"))
         assertTrue(workflow.contains("bash .github/download-stats/test.sh"))
         assertTrue(workflow.contains(".github/fdroid.json"))
-        assertTrue(workflow.contains("git push origin"))
+        val publish = File(root, ".github/download-stats/publish.sh").readText()
+        assertTrue(
+            "publishing must push badge commits to the default branch",
+            publish.contains("git push origin") && publish.contains(".github/fdroid.json")
+        )
         assertTrue(
             "PR builds must run the badge updater's offline self-check",
             prBuild.contains("bash .github/download-stats/test.sh"),

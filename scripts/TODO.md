@@ -1,5 +1,22 @@
 # TODO
 
+## Download Stats badge retry backoff (2026-12-27)
+
+The daily Download Stats workflow timed out fetching the F-Droid API once,
+leaving the README F-Droid badge on v1.0.36 while F-Droid already showed
+1.0.38. The workflow now retries instead of failing on the first transient
+network error.
+
+- `Download Stats` attempt job runs the updater, retries after 1 hour, then
+  after 2 hours (`RETRY_DELAYS: "3600 7200"`).
+- If all three fail, the final `retry-later` job waits 5 hours and makes one
+  last attempt (`INITIAL_DELAY: "18000"`). Each job stays under GitHub's 6-hour
+  job limit.
+- `retry.sh` owns the delay/retry loop; `publish.sh` owns the badge commit and
+  push shared by both jobs. `DownloadBadgeTest` pins the 1h/2h/5h schedule.
+- Tests: `.github/download-stats/test_retry.py` (run by the workflow
+  self-check) and `scripts/test-download-stats-retry.sh`.
+
 ## Chat goes blank/faded while the keyboard opens (2026-12-27)
 
 Opening the keyboard shrinks the chat list viewport. Chat rows carried
