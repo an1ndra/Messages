@@ -8452,3 +8452,24 @@ a failure for a later recipient could be lost while the row showed sent.
   and uniqueness across parts/kinds; `Lane8TelephonyTest` checks the sender
   passes the destination into both identity components.
   `scripts/test-group-sms-pending-intent.sh` runs those guarded tests.
+
+## Startup prune left orphaned scheduled messages and notification rows (#729)
+
+The provider prune removed messages whose backing provider rows were gone and
+then removed emptied conversations, but `removeEmptiedConversations()` deleted
+only the `conversations` row. `scheduled_messages` has no foreign key, so its
+queued send survived; the cleanup now runs in the same transaction and removes
+the conversation's `scheduled_messages` and `conversation_notifications` rows
+before the conversation itself. It also prunes notification channels after the
+transaction commits. Local-only chats (`sys_id=0`), non-empty threads and
+deliberately empty groups are left alone.
+
+- Tests: `OrphanedSyncRowsTest` pins the transactional ordering and predicates.
+  `scripts/test-issue-729-orphan-cleanup.sh` seeds a doomed provider-backed chat
+  plus a local-only guard. Reproduced on the Android 12 AOSP emulator
+  (`emulator-5558`) with build 39 (`v1.0.36`, the reported build): **5 passed,
+  3 failed** — both the scheduled message and `conversation_notifications` row
+  survived (`foreign_key_check` also reported the orphans). On the current
+  pre-fix code foreign keys are enabled, so the notification row already
+  cascaded: **7 passed, 1 failed** (only the scheduled message survived). Fixed:
+  **8 passed, 0 failed**. Targeted unit tests: 13/13.

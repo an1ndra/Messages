@@ -4345,11 +4345,12 @@ class Repository(private val context: Context) {
         database.beginTransaction()
         try {
             doomed.forEach { database.delete("messages", "id=?", arrayOf(it.toString())) }
+            removeEmptiedConversations()
             database.setTransactionSuccessful()
         } finally {
             database.endTransaction()
         }
-        removeEmptiedConversations()
+        NotificationHelper.pruneConversationChannels(context)
         Log.i("RepoSync", "pruned ${doomed.size} message(s) deleted outside the app")
         return true
     }
@@ -4417,12 +4418,25 @@ class Repository(private val context: Context) {
      * to get rid of one.
      */
     private fun removeEmptiedConversations() {
-        db.writableDatabase.execSQL(
-            "DELETE FROM conversations WHERE deleted_at=0 AND id NOT IN " +
+        val database = db.writableDatabase
+        val emptied = ArrayList<Long>()
+        database.rawQuery(
+            "SELECT id FROM conversations WHERE deleted_at=0 AND id NOT IN " +
                 "(SELECT DISTINCT conversation_id FROM messages) AND id NOT IN " +
                 "(SELECT conversation_id FROM conversation_recipients " +
-                " GROUP BY conversation_id HAVING count(*)>1)"
-        )
+                " GROUP BY conversation_id HAVING count(*)>1)",
+            null
+        ).use { c -> while (c.moveToNext()) emptied.add(c.getLong(0)) }
+        for (id in emptied) {
+            val arg = arrayOf(id.toString())
+            // scheduled_messages has no foreign key, so it must be deleted
+            // explicitly or a removed chat leaves a queued send behind (#729).
+            // conversation_notifications is listed too so the cleanup does not
+            // depend on foreign-key enforcement.
+            database.execSQL("DELETE FROM scheduled_messages WHERE conversation_id=?", arg)
+            database.execSQL("DELETE FROM conversation_notifications WHERE conversation_id=?", arg)
+            database.execSQL("DELETE FROM conversations WHERE id=?", arg)
+        }
     }
 
     /**
