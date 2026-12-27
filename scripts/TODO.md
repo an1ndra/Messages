@@ -45,6 +45,37 @@ query also used `subject` and always failed.
   `scripts/test-mms-subject-column.sh` seeds a subject-only MMS and asserts it
   imports (fails 2/2 before the fix, passes after).
 
+## German blocked-folder title reverted by Crowdin sync (2026-12-27)
+
+The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s
+`conversations_spam_blocked` to "Spam und blockiert" and
+`conversations_spam_blocked_empty` to the spam wording, so
+`BlockedFolderLabelTest` failed on Develop and the `Build + unit tests`
+check failed on every PR branched from it.
+
+- Restored `values-de` to "Blockiert" and "Keine blockierten
+  Unterhaltungen".
+- The German translation in Crowdin still has the old wording, so the next
+  sync will revert this again until it is corrected there.
+- Tests: `BlockedFolderLabelTest` (3) and the full unit suite pass again.
+
+## #722 MMS text charset conversion uses incomplete charset mapping (2026-12-27)
+
+`CharacterSets.charsetFor()` only mapped a small MIBenum set and silently fell
+back to UTF-8. `MmsSupport.decodeText()` already decoded EUC-KR, EUC-JP, GBK,
+GB2312, GB18030, ISO-2022-KR/JP/JP-2, Big5-HKSCS and UTF-16/UCS-2, so the
+provider store decoded those text parts and subjects as UTF-8, losing bytes
+before `Part.TEXT` was written.
+
+- `CharacterSets` now carries the complete WAP table and exposes
+  `charsetOrNull()`; `charsetFor()` keeps the UTF-8 fallback for unknown codes
+  and maps UCS-2 to UTF-16BE.
+- `MmsSupport.decodeText()` delegates to the shared table instead of keeping a
+  second copy, still throwing for unknown codes.
+- Tests: `CharacterSetsTest`, `TelephonyMmsStoreTest.nonUtf8TextIsStoredWithItsDeclaredCharset`
+  and `MmsSupportTest.charsetTableAgreesWithDecodeText` fail pre-fix and pass
+  after. Regression: `scripts/test-mms-charset-mapping.sh`.
+
 ## #696 Provider copies still garbled after the display fix (2026-12-26)
 
 The reporter confirmed the on-screen repair worked, then found that a backup

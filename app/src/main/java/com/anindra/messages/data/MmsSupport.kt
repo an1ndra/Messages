@@ -1,6 +1,6 @@
 package com.anindra.messages.data
 
-import java.nio.charset.Charset
+import com.anindra.messages.mms.pdu.CharacterSets
 import java.util.Locale
 
 object MmsSupport {
@@ -473,36 +473,10 @@ object MmsSupport {
     fun refreshedBody(stored: String, fresh: String, providerEmpty: Boolean): String =
         if (providerEmpty) stored else fresh
 
-    fun decodeText(bytes: ByteArray, charset: Int): String {        val name = when (charset) {
-            0, 106 -> "UTF-8"
-            3 -> "US-ASCII"
-            4 -> "ISO-8859-1"
-            5 -> "ISO-8859-2"
-            6 -> "ISO-8859-3"
-            7 -> "ISO-8859-4"
-            8 -> "ISO-8859-5"
-            9 -> "ISO-8859-6"
-            10 -> "ISO-8859-7"
-            11 -> "ISO-8859-8"
-            12 -> "ISO-8859-9"
-            17 -> "Shift_JIS"
-            18 -> "EUC-JP"
-            37 -> "ISO-2022-KR"
-            38 -> "EUC-KR"
-            39 -> "ISO-2022-JP"
-            40 -> "ISO-2022-JP-2"
-            113 -> "GBK"
-            114 -> "GB18030"
-            2025 -> "GB2312"
-            2101 -> "Big5-HKSCS"
-            1000 -> "UTF-16BE"
-            1013 -> "UTF-16BE"
-            1014 -> "UTF-16LE"
-            1015 -> "UTF-16"
-            2026 -> "Big5"
-            else -> throw IllegalArgumentException("Unsupported MMS text charset")
-        }
-        return String(bytes, Charset.forName(name))
+    fun decodeText(bytes: ByteArray, charset: Int): String {
+        val resolved = CharacterSets.charsetOrNull(charset)
+            ?: throw IllegalArgumentException("Unsupported MMS text charset")
+        return String(bytes, resolved)
     }
 
     fun providerUri(transport: String): String? = when (transport) {
