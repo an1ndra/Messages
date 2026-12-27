@@ -80,4 +80,24 @@ class ScrollFollowGuardTest {
             Regex("userDraggedList by remember\\(conversationId\\)").findAll(chatScreenSrc).count()
         )
     }
+
+    @Test
+    fun keyboardOpenPinsThroughTheSharedBottomRule() {
+        assertTrue(
+            "opening the keyboard must only pin a thread that was at the bottom (#707)",
+            chatScreenSrc.contains("ChatScrollFollow.shouldPinToKeyboardBottom(")
+        )
+        assertTrue(
+            "the keyboard-open effect must stay wired to the list",
+            chatScreenSrc.contains("LaunchedEffect(conversationId, imeBottom > 0.dp)")
+        )
+        assertTrue(
+            "the bottom snapshot must go through the testable rule",
+            chatScreenSrc.contains("ChatScrollFollow.isAtBottom(")
+        )
+        assertTrue(
+            "jump-to-latest must re-arm keyboard pinning",
+            chatScreenSrc.contains("keyboardPinned = imeBottom > 0.dp")
+        )
+    }
 }

@@ -163,6 +163,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -296,6 +297,17 @@ private fun LazyListState.bottomSnapshot(): BottomSnapshot {
         totalItems = info.totalItemsCount,
         lastRowShown = lastRow != null && lastRow.index == info.totalItemsCount - 1,
         bottomEdge = if (lastRow == null) Int.MAX_VALUE else lastRow.offset + lastRow.size
+    )
+}
+
+private fun LazyListState.isParkedAtBottom(): Boolean {
+    val snapshot = bottomSnapshot()
+    val info = layoutInfo
+    return ChatScrollFollow.isAtBottom(
+        totalItems = snapshot.totalItems,
+        lastRowShown = snapshot.lastRowShown,
+        bottomEdge = snapshot.bottomEdge,
+        viewportEnd = info.viewportEndOffset - info.afterContentPadding
     )
 }
 
@@ -1670,6 +1682,13 @@ fun ChatScreen(
     // conversation alone meant a picture arriving seconds after the chat
     // settled found every window expired and left only its upper part showing.
     var userDraggedList by remember(conversationId) { mutableStateOf(false) }
+    // #707: whether the thread was parked on its newest row before the keyboard
+    // opened. The keyboard shrinks the list without moving its scroll offset, so
+    // the pre-keyboard answer decides whether the list follows it up. Frozen
+    // while the keyboard is up: a viewport shrink is not the user leaving the
+    // bottom.
+    var atBottomBeforeIme by remember(conversationId) { mutableStateOf(false) }
+    var keyboardPinned by remember(conversationId) { mutableStateOf(false) }
     // A reveal grows the row it belongs to; the follow effect below must not
     // read that as "the user left the bottom" (ChatScrollFollow).
     var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
@@ -1678,6 +1697,10 @@ fun ChatScreen(
             if (it is DragInteraction.Start) {
                 userDraggedList = true
                 jumpedSearchId = null
+                // Touching the list takes it off keyboard-follow duty until the
+                // drag settles at the bottom again.
+                keyboardPinned = false
+                atBottomBeforeIme = false
             }
         }
     }
@@ -1720,6 +1743,49 @@ fun ChatScreen(
                         listState.scrollToItem(Int.MAX_VALUE)
                     }
                 }
+            }
+        }
+    }
+    // While the keyboard is down, remember whether the thread is parked at the
+    // bottom. The collector stops as soon as the keyboard starts to open, so
+    // the shrinking viewport cannot turn a parked thread into "scrolled up".
+    LaunchedEffect(conversationId, imeBottom > 0.dp) {
+        if (imeBottom > 0.dp) return@LaunchedEffect
+        snapshotFlow { listState.isParkedAtBottom() }.collect { parked ->
+            atBottomBeforeIme = parked
+            keyboardPinned = false
+        }
+    }
+    // A drag or fling ends wherever the user left the list; that is the new
+    // answer to "was the thread at the bottom?", with or without the keyboard.
+    val imeOpenNow by rememberUpdatedState(imeBottom > 0.dp)
+    LaunchedEffect(conversationId, listState) {
+        var wasScrolling = false
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) {
+                wasScrolling = true
+                return@collect
+            }
+            if (!wasScrolling) return@collect
+            wasScrolling = false
+            val parked = listState.isParkedAtBottom()
+            atBottomBeforeIme = parked
+            keyboardPinned = parked && imeOpenNow
+        }
+    }
+    // #707: if the thread was parked at the bottom before the keyboard opened,
+    // keep it pinned there while the inset animates and settles, so the newest
+    // message and its timestamp stay above the composer. A thread scrolled up
+    // into history keeps its place.
+    LaunchedEffect(conversationId, imeBottom > 0.dp) {
+        if (imeBottom <= 0.dp) return@LaunchedEffect
+        keyboardPinned = ChatScrollFollow.shouldPinToKeyboardBottom(
+            atBottomBeforeIme, imeBottom.value.toInt()
+        )
+        snapshotFlow { listState.isParkedAtBottom() }.collect { parked ->
+            if (!keyboardPinned) return@collect
+            if (listState.layoutInfo.totalItemsCount > 0 && !parked) {
+                listState.scrollToItem(Int.MAX_VALUE)
             }
         }
     }
@@ -2551,6 +2617,9 @@ fun ChatScreen(
                             val last = (chatRows.size - 1).coerceAtLeast(0)
                             if (reduceMotion) listState.scrollToItem(last)
                             else listState.animateScrollToItem(last)
+                            userDraggedList = false
+                            atBottomBeforeIme = true
+                            keyboardPinned = imeBottom > 0.dp
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,

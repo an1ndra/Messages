@@ -113,4 +113,60 @@ class ChatScrollFollowTest {
             )
         )
     }
+
+    @Test
+    fun theLastRowAtTheViewportBottomCountsAsParked() {
+        assertTrue(
+            ChatScrollFollow.isAtBottom(
+                totalItems = 40,
+                lastRowShown = true,
+                bottomEdge = 2_030,
+                viewportEnd = 2_030
+            )
+        )
+    }
+
+    @Test
+    fun aLastRowClippedByTheKeyboardIsNotParked() {
+        // The keyboard shrank the viewport while the scroll offset stayed put:
+        // the row's bottom now sticks past the fold.
+        assertFalse(
+            ChatScrollFollow.isAtBottom(
+                totalItems = 40,
+                lastRowShown = true,
+                bottomEdge = 2_030,
+                viewportEnd = 1_500
+            )
+        )
+    }
+
+    @Test
+    fun anEmptyListOrOneScrolledIntoHistoryIsNotParked() {
+        assertFalse(
+            ChatScrollFollow.isAtBottom(
+                totalItems = 0,
+                lastRowShown = false,
+                bottomEdge = Int.MAX_VALUE,
+                viewportEnd = 2_030
+            )
+        )
+        assertFalse(
+            ChatScrollFollow.isAtBottom(
+                totalItems = 40,
+                lastRowShown = false,
+                bottomEdge = 900,
+                viewportEnd = 2_030
+            )
+        )
+    }
+
+    @Test
+    fun theKeyboardPinsOnlyAThreadThatWasAlreadyAtTheBottom() {
+        assertTrue(ChatScrollFollow.shouldPinToKeyboardBottom(true, 800))
+        assertFalse(
+            "a thread the user scrolled up to read must stay where it was",
+            ChatScrollFollow.shouldPinToKeyboardBottom(false, 800)
+        )
+        assertFalse(ChatScrollFollow.shouldPinToKeyboardBottom(true, 0))
+    }
 }
