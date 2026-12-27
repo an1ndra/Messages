@@ -1,5 +1,26 @@
 # TODO
 
+## #741: deleting a conversation left its scheduled messages armed (2026-12-27)
+
+Scheduled messages live in `scheduled_messages` without a foreign key. Deleting
+or trashing a conversation, emptying Trash, retention cleanup and the startup
+prune removed the chat/messages but left its scheduled rows, AlarmManager alarms
+and countdown cards armed. A due message then still sent and created a new chat.
+
+- Every conversation delete path now removes that chat's scheduled rows, cancels
+  each alarm (`ScheduledMessageSender.cancel`) and cancels its pending card
+  (`ScheduledNotifications.cancel`): Trash move, permanent delete, empty Trash,
+  retention buckets and emptied-conversation prune.
+- `ScheduledMessageSender.buildPendingIntent` now sets the package on the cancel
+  PendingIntent too, matching the scheduled alarm so `AlarmManager.cancel`
+  actually removes it.
+- The scheduled alarm receiver also refuses to send when the stored row's
+  conversation is missing or trashed (and deletes the stale row/card), protecting
+  old orphaned alarms from before this fix.
+- Tests: `ScheduledDeleteCleanupTest` and
+  `scripts/test-issue-741-delete-cancels-scheduled.sh` (fails 3 checks on the old
+  build, passes 6/0 on the fixed build on `emulator-5558`).
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a Fossify Messages–style fast scroller on the trailing edge of the
