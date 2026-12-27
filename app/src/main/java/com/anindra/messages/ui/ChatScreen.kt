@@ -1104,29 +1104,6 @@ fun ChatScreen(
         imeOpen = imeOpen,
         imeRecentlyOpen = imeRecentlyOpen
     )
-    // Rows snap to their keyboard-open positions, then the whole thread makes
-    // a short settle move so the resize still feels animated without hiding
-    // any bubbles behind the keyboard.
-    val keyboardSettle = remember { Animatable(0f) }
-    var lastImeOpen by remember { mutableStateOf(imeOpen) }
-    val keyboardSettlePx = with(LocalDensity.current) { ChatScrollFollow.KEYBOARD_SETTLE_DP.dp.toPx() }
-    LaunchedEffect(imeOpen) {
-        if (imeOpen == lastImeOpen) return@LaunchedEffect
-        lastImeOpen = imeOpen
-        if (reduceMotion) {
-            keyboardSettle.snapTo(0f)
-            return@LaunchedEffect
-        }
-        keyboardSettle.snapTo(ChatScrollFollow.keyboardSettleStartProgress(imeOpen))
-        keyboardSettle.animateTo(
-            0f,
-            motionTween(
-                reduceMotion = false,
-                durationMs = Motion.DURATION_MEDIUM1,
-                easing = Motion.emphasizedDecelerate(false)
-            )
-        )
-    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The keyboard's inset already covers the navigation bar's strip, and the
     // bar's own column pads that separately: without taking one out, the
@@ -2480,9 +2457,6 @@ fun ChatScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        translationY = keyboardSettle.value * keyboardSettlePx
-                    }
                     // Off means the handler is not installed, so two fingers
                     // scroll the list instead of being captured by the zoom.
                     .pointerInput(conversationId, pinchZoomEnabled) {

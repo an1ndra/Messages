@@ -257,6 +257,21 @@ else
     bad "could not measure the inbox rail bounds"
 fi
 
+if [ -n "${width:-}" ] && [ -n "${y1:-}" ]; then
+    back_y=$(( (y1 + y2) / 2 ))
+    swipe $((width - 2)) "$back_y" $((width - 250)) "$back_y" 300
+    sleep 1
+    dump >/dev/null 2>&1 || true
+    read -r pos total <<< "$(rail_pos)"
+    if [ -n "${pos:-}" ] && [ "$pos" -le 1 ]; then
+        ok "horizontal edge swipe does not scrub the rail or jump the list"
+    else
+        bad "horizontal edge swipe scrubbed the rail (row ${pos:-none})"
+    fi
+else
+    bad "could not test horizontal edge swipe on the rail"
+fi
+
 if [ -n "${x1:-}" ]; then
     rx=$(( (x1 + x2) / 2 ))
     pos=0

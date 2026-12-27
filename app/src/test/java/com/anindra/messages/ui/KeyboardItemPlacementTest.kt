@@ -20,6 +20,14 @@ class KeyboardItemPlacementTest {
             ?: error("ChatScreen.kt not found")
     }
 
+    private val chatScrollFollow: String by lazy {
+        generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "app/src/main/java/com/anindra/messages/ui/ChatScrollFollow.kt") }
+            .firstOrNull { it.isFile }
+            ?.readText()
+            ?: error("ChatScrollFollow.kt not found")
+    }
+
     @Test
     fun placementSnapsWhileTheKeyboardOpensAndSettles() {
         assertFalse(ChatScrollFollow.shouldAnimateItemPlacement(imeOpen = true, imeRecentlyOpen = false))
@@ -29,24 +37,17 @@ class KeyboardItemPlacementTest {
     }
 
     @Test
-    fun theKeyboardSettleStartsOnTheSideItCameFrom() {
-        assertTrue(ChatScrollFollow.KEYBOARD_SETTLE_DP > 0f)
-        assertTrue(ChatScrollFollow.keyboardSettleStartProgress(imeOpen = true) > 0f)
-        assertTrue(ChatScrollFollow.keyboardSettleStartProgress(imeOpen = false) < 0f)
-    }
-
-    @Test
-    fun chatListRunsTheSettleAnimationOnTheKeyboardState() {
-        assertTrue(
-            "chat list must animate a short settle on keyboard toggle",
-            chatScreen.contains("keyboardSettle.animateTo(") &&
-                chatScreen.contains("ChatScrollFollow.keyboardSettleStartProgress(imeOpen)") &&
-                chatScreen.contains("translationY = keyboardSettle.value * keyboardSettlePx")
+    fun keyboardTogglesDoNotBounceTheThread() {
+        // The extra 16dp settle slide after the snap read as a redraw/bounce
+        // on keyboard minimise; the list stays put once rows snap.
+        assertFalse(
+            "chat list must not translate on a keyboard toggle",
+            chatScreen.contains("keyboardSettle") ||
+                chatScreen.contains("translationY = keyboardSettle")
         )
-        assertTrue(
-            "reduce-motion must snap the settle",
-            chatScreen.contains("if (reduceMotion) {") &&
-                chatScreen.contains("keyboardSettle.snapTo(0f)")
+        assertFalse(
+            "ChatScrollFollow must not define a keyboard settle offset",
+            chatScrollFollow.contains("KEYBOARD_SETTLE")
         )
     }
 

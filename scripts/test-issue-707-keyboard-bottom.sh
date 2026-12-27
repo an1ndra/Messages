@@ -221,5 +221,13 @@ else
     ok "a thread scrolled into history kept its place when the keyboard opened"
 fi
 
+info "4. keyboard minimise must not add a settle bounce"
+CHAT_SCREEN="$(dirname "$0")/../app/src/main/java/com/anindra/messages/ui/ChatScreen.kt"
+if grep -q "keyboardSettle" "$CHAT_SCREEN"; then
+    bad "chat list still translates the thread on a keyboard toggle"
+else
+    ok "chat list stays put on keyboard minimise (no settle translation)"
+fi
+
 printf '\n[RESULT] %d passed, %d failed\n' "$PASS" "$FAIL"
 exit $((FAIL > 0))

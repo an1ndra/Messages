@@ -127,6 +127,19 @@ class FastScrollRailTest {
     }
 
     @Test
+    fun horizontalBackGestureIsNotARailScrub() {
+        assertTrue(FastScrollRailSpec.isBackGestureSwipe(dx = -200f, dy = 6f, touchSlop = 21f))
+        assertFalse(FastScrollRailSpec.isBackGestureSwipe(dx = -10f, dy = 2f, touchSlop = 21f))
+        assertFalse(FastScrollRailSpec.isBackGestureSwipe(dx = -10f, dy = 120f, touchSlop = 21f))
+        assertFalse(FastScrollRailSpec.startsVerticalScrub(dx = -200f, dy = 6f, touchSlop = 21f))
+        assertTrue(FastScrollRailSpec.startsVerticalScrub(dx = 4f, dy = 80f, touchSlop = 21f))
+        val source = sourceOf("com/anindra/messages/ui/FastScrollRail.kt")
+        assertTrue(source.contains("isBackGestureSwipe("))
+        assertTrue(source.contains("startsVerticalScrub("))
+        assertTrue(source.contains("cancelled = true"))
+    }
+
+    @Test
     fun theThumbGrowsByHalfOnlyWhilePressed() {
         assertEquals(1.5f, FastScrollRailSpec.ACTIVE_WIDTH_SCALE, 0.0001f)
         assertEquals(
