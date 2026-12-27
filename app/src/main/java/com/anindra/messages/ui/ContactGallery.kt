@@ -325,11 +325,7 @@ internal fun ContactMediaGrid(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            bottom = 24.dp,
-                            start = FastScrollRailSpec.TOUCH_WIDTH,
-                            end = FastScrollRailSpec.TOUCH_WIDTH
-                        )
+                        contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         groups.forEach { group ->
                             stickyHeader(key = "date-$tab-${group.day}") {
@@ -501,12 +497,7 @@ internal fun ContactMediaTabs(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = 16.dp + FastScrollRailSpec.TOUCH_WIDTH,
-                end = 16.dp + FastScrollRailSpec.TOUCH_WIDTH,
-                top = 4.dp,
-                bottom = 4.dp
-            ),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         tabs.forEach { tab ->

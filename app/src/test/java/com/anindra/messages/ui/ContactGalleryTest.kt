@@ -231,8 +231,7 @@ class ContactGalleryTest {
         assertTrue(grid.contains("FastScrollRail("))
         assertTrue(grid.contains("labelForIndex = {"))
         assertTrue(grid.contains("modifier = Modifier.align(Alignment.CenterEnd)"))
-        assertTrue(grid.contains("start = FastScrollRailSpec.TOUCH_WIDTH"))
-        assertTrue(grid.contains("end = FastScrollRailSpec.TOUCH_WIDTH"))
+        assertTrue(grid.contains("contentPadding = PaddingValues(bottom = 24.dp)"))
     }
 
     @Test
