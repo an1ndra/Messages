@@ -14,6 +14,23 @@ check failed on every PR branched from it.
   sync will revert this again until it is corrected there.
 - Tests: `BlockedFolderLabelTest` (3) and the full unit suite pass again.
 
+## #713 old-install migration could wipe message history (2026-12-26)
+
+The `<26` rebuild of `conversations` renamed the old table before dropping it.
+With foreign keys enabled, SQLite 3.26+ rewrote child `REFERENCES` clauses to
+the renamed table, so the drop cascaded through `messages`,
+`conversation_notifications`, `conversation_recipients` and
+`message_provider_ids`, leaving empty conversations on old installs.
+
+- `dropConversationAddressUnique` now builds `conversations_new` beside the old
+  table, copies the rows, drops the old table and renames the replacement, so
+  no child reference is rewritten. `onConfigure` keeps foreign keys off only
+  while upgrading from versions 1–25 and `onOpen` turns them back on after the
+  upgrade transaction commits.
+- Tests: `GroupStartsEmptyTest` migration assertions plus
+  `scripts/test-migration-foreign-keys.sh` (11 checks, fails 5 on the pre-fix
+  build). Verified on the Android 11 AOSP emulator (API 30) and Android 12.
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a

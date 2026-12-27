@@ -7,6 +7,9 @@ import android.database.sqlite.SQLiteOpenHelper
 private const val PREFS_NAME = "messages_schema"
 private const val PREF_HEAL_APPLIED = "heal_v1_applied"
 
+internal fun migrationRebuildsConversations(oldVersion: Int): Boolean =
+    oldVersion in 1 until 26
+
 class Db(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
@@ -18,9 +21,17 @@ class Db(context: Context) :
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
-        // Without this the ON DELETE CASCADE clauses in the schema are inert
-        // and orphan rows depend on every manual cleanup path being complete.
-        db.setForeignKeyConstraintsEnabled(true)
+        // The v26 rebuild swaps out `conversations` while children still
+        // reference it; FK enforcement would cascade the drop through them.
+        // The pragma cannot be changed inside onUpgrade's transaction, so it
+        // stays off for that one open and onOpen turns it back on.
+        if (migrationRebuildsConversations(db.version)) {
+            db.setForeignKeyConstraintsEnabled(false)
+        } else {
+            // Without this the ON DELETE CASCADE clauses in the schema are inert
+            // and orphan rows depend on every manual cleanup path being complete.
+            db.setForeignKeyConstraintsEnabled(true)
+        }
     }
 
     private val schemaPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -416,9 +427,12 @@ class Db(context: Context) :
     private fun dropConversationAddressUnique(db: SQLiteDatabase) {
         db.execSQL("DROP INDEX IF EXISTS idx_conversations_list")
         db.execSQL("DROP INDEX IF EXISTS idx_conversations_archived")
-        db.execSQL("ALTER TABLE conversations RENAME TO conversations_preunique")
+        // Build the replacement beside the old table and drop the old one in
+        // place. Renaming the old table first makes SQLite rewrite the
+        // children's REFERENCES clauses onto the renamed copy (and the copy's
+        // drop then cascades through them), so the migration never renames it.
         db.execSQL(
-            """CREATE TABLE conversations(
+            """CREATE TABLE conversations_new(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 address TEXT NOT NULL,
                 name TEXT NOT NULL,
@@ -437,16 +451,17 @@ class Db(context: Context) :
                 group_title TEXT NOT NULL DEFAULT '')"""
         )
         db.execSQL(
-            """INSERT INTO conversations(
+            """INSERT INTO conversations_new(
                    id, address, name, snippet, timestamp, unread_count, last_is_me,
                    archived, blocked, blocked_at, pinned, draft, draft_date,
                    deleted_at, deleted_reason, group_title)
                SELECT id, address, name, snippet, timestamp, unread_count, last_is_me,
                    archived, blocked, blocked_at, pinned, draft, draft_date,
                    deleted_at, deleted_reason, group_title
-               FROM conversations_preunique"""
+               FROM conversations"""
         )
-        db.execSQL("DROP TABLE conversations_preunique")
+        db.execSQL("DROP TABLE conversations")
+        db.execSQL("ALTER TABLE conversations_new RENAME TO conversations")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_conversations_list ON conversations(deleted_at, pinned, timestamp)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_conversations_archived ON conversations(archived) WHERE deleted_at=0")
     }
@@ -484,6 +499,9 @@ class Db(context: Context) :
     }
 
     override fun onOpen(db: SQLiteDatabase) {
+        // Runs after onUpgrade's transaction commits, so the pragma takes
+        // effect again when onConfigure held it off for the v26 rebuild.
+        db.setForeignKeyConstraintsEnabled(true)
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS conversation_notifications(
                 conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
