@@ -189,6 +189,52 @@ class ContactGalleryTest {
     }
 
     @Test
+    fun theMediaBrowserRailLabelsMatchHeadersAndRows() {
+        val zone = ZoneId.of("UTC")
+        val today = LocalDate.of(2026, 12, 28)
+        val yesterday = today.minusDays(1)
+        fun item(id: Long, type: String, day: LocalDate, hour: Int) =
+            ConversationAttachment(
+                id, type, "content://$id",
+                day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli(), false
+            )
+        val images = MediaDateGroups.group(
+            listOf(
+                item(1L, "image", today, 8),
+                item(2L, "image", today, 9),
+                item(3L, "image", today, 10),
+                item(4L, "image", yesterday, 8)
+            ),
+            zone
+        )
+        assertEquals(
+            listOf("today", "today", "today", "yesterday", "yesterday"),
+            ContactGallery.railLabels(images, ContactGallery.TAB_IMAGES) {
+                if (it == today) "today" else "yesterday"
+            }
+        )
+        val audio = MediaDateGroups.group(
+            listOf(
+                item(5L, "audio", today, 8),
+                item(6L, "audio", today, 9),
+                item(7L, "audio", yesterday, 8)
+            ),
+            zone
+        )
+        assertEquals(
+            listOf("today", "today", "today", "yesterday", "yesterday"),
+            ContactGallery.railLabels(audio, ContactGallery.TAB_SOUND) {
+                if (it == today) "today" else "yesterday"
+            }
+        )
+        val grid = read("java/com/anindra/messages/ui/ContactGallery.kt")
+        assertTrue(grid.contains("FastScrollRail("))
+        assertTrue(grid.contains("labelForIndex = {"))
+        assertTrue(grid.contains("modifier = Modifier.align(Alignment.CenterEnd)"))
+        assertTrue(grid.contains("end = FastScrollRailSpec.TOUCH_WIDTH"))
+    }
+
+    @Test
     fun mediaIsGroupedByLocalDayNewestFirstWithPlainDateLabels() {
         val zone = ZoneId.of("UTC")
         val today = LocalDate.of(2024, 12, 18)

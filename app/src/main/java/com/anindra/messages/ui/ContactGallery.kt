@@ -147,6 +147,17 @@ internal object ContactGallery {
         TAB_VIDEOS -> R.string.contact_media_empty_videos
         else -> R.string.contact_media_empty_images
     }
+
+    /** One rail label per LazyColumn entry: each date header plus its rows. */
+    fun railLabels(
+        groups: List<MediaDayGroup>,
+        tab: Int,
+        labelForDay: (LocalDate) -> String
+    ): List<String> = groups.flatMap { group ->
+        val contentItems =
+            if (tab == TAB_SOUND) group.items.size else rows(group.items.size)
+        List(1 + contentItems) { labelForDay(group.day) }
+    }
 }
 
 /** One local-day section in the media browser (newest first). */
@@ -286,31 +297,42 @@ internal fun ContactMediaGrid(
                     val groups = remember(visible, zone) {
                         MediaDateGroups.group(visible, zone)
                     }
+                    val dayLabel: (LocalDate) -> String = { day ->
+                        MediaDateGroups.label(
+                            day, today, yesterday, todayText, yesterdayText
+                        ) { older ->
+                            formatDate(
+                                MediaDateGroups.dayStart(older, zone),
+                                MediaDateGroups.sectionStyle(older, today),
+                                calendar,
+                                locale,
+                                zone
+                            )
+                        }
+                    }
+                    val railLabels = remember(
+                        groups, tab, today, yesterday, todayText, yesterdayText, calendar, locale, zone
+                    ) {
+                        ContactGallery.railLabels(groups, tab, dayLabel)
+                    }
                     // Saveable per tab: closing the viewer and returning to
                     // the browser must land where the reader was (#669),
                     // instead of resetting to the newest attachments.
                     val listState = rememberSaveable(tab, saver = LazyListState.Saver) {
                         LazyListState()
                     }
+                    Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp)
+                        contentPadding = PaddingValues(
+                            bottom = 24.dp,
+                            end = FastScrollRailSpec.TOUCH_WIDTH
+                        )
                     ) {
                         groups.forEach { group ->
                             stickyHeader(key = "date-$tab-${group.day}") {
-                                val label = MediaDateGroups.label(
-                                    group.day, today, yesterday, todayText, yesterdayText
-                                ) { day ->
-                                    formatDate(
-                                        MediaDateGroups.dayStart(day, zone),
-                                        MediaDateGroups.sectionStyle(day, today),
-                                        calendar,
-                                        locale,
-                                        zone
-                                    )
-                                }
-                                MediaDateHeader(label)
+                                MediaDateHeader(dayLabel(group.day))
                             }
                             if (tab == ContactGallery.TAB_SOUND) {
                                 itemsIndexed(
@@ -365,6 +387,15 @@ internal fun ContactMediaGrid(
                                 }
                             }
                         }
+                    }
+                    FastScrollRail(
+                        listState = listState,
+                        labelForIndex = { index ->
+                            railLabels.getOrElse(index) { "" }
+                        },
+                        reduceMotion = reduceMotion,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
                     }
                 }
             }
