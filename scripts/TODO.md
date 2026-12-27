@@ -125,6 +125,25 @@ and countdown cards armed. A due message then still sent and created a new chat.
   `scripts/test-issue-741-delete-cancels-scheduled.sh` (fails 3 checks on the old
   build, passes 6/0 on the fixed build on `emulator-5558`).
 
+## #709: comma in a 1:1 contact name drew stacked group initials (2026-12-27)
+
+`conversationAvatarSpec` split the display name on `", "` before checking
+whether the chat was a group, so a 1:1 contact saved as "McDonald, Fergus" drew
+two stacked circles (M and F) while Details listed one person. Group status now
+comes from real membership: a non-blank generated/custom group title or more
+than one recipient. The comma split only runs for an actual group, and a 1:1
+keeps its contact initial or silhouette.
+
+- `ConversationAvatar` derives `isGroup` through
+  `conversationIsGroup(groupTitle, memberAddresses)` and passes it to
+  `conversationAvatarSpec`, so existing 1:1 rows with one recipient entry stay
+  1:1 and real groups keep their stacked/titled avatars.
+- Tests: `ConversationAvatarSpecTest` (comma-name 1:1, real group membership)
+  and `GroupAvatarPhotoTest`; regression
+  `scripts/test-issue-709-comma-contact-avatar.sh` seeds a 1:1 named
+  "McDonald, …" and asserts one address-keyed avatar probe instead of the
+  stacked title-keyed probes.
+
 ## Animated fast-scroll rail for inbox and chat (2026-12-27)
 
 Added a Fossify Messages–style fast scroller on the trailing edge of the

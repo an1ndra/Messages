@@ -132,8 +132,16 @@ data class ConversationAvatarSpec(
 fun conversationAvatarSpec(
     name: String,
     address: String,
-    groupTitle: String
+    groupTitle: String,
+    isGroup: Boolean = groupTitle.isNotBlank()
 ): ConversationAvatarSpec {
+    if (!isGroup) {
+        return if (name != address) {
+            ConversationAvatarSpec(address, listOfNotNull(avatarInitials(name)), false)
+        } else {
+            ConversationAvatarSpec(address, emptyList(), false)
+        }
+    }
     // A generated group title is the members' names joined with ", "; a title
     // the user typed is a single name.
     val title = groupTitle.ifBlank { name }
@@ -148,6 +156,9 @@ fun conversationAvatarSpec(
         else -> ConversationAvatarSpec(address, emptyList(), false)
     }
 }
+
+internal fun conversationIsGroup(groupTitle: String, memberAddresses: List<String>): Boolean =
+    groupTitle.isNotBlank() || memberAddresses.size > 1
 
 /**
  * A group paints its members' own pictures when they have one, falling back to
@@ -167,7 +178,14 @@ fun ConversationAvatar(
     /** The group's members, in the order their names build [name]. */
     memberAddresses: List<String> = emptyList()
 ) {
-    val spec = conversationAvatarSpec(name, address, groupTitle)
+    // A 1:1 contact's saved name can contain a comma ("McDonald, Fergus");
+    // only a generated group title or more than one member makes it a group.
+    val spec = conversationAvatarSpec(
+        name,
+        address,
+        groupTitle,
+        isGroup = conversationIsGroup(groupTitle, memberAddresses)
+    )
     if (photoModel != null) {
         PersonAvatar(
             spec.key,
