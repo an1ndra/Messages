@@ -1047,15 +1047,21 @@ internal object MultipartAggregation {
     private fun State.deliveredReportedMask(): Long =
         deliveredOkMask or deliveredTransientMask or deliveredPermanentMask
 
-    /** Unique per (message, part, kind): PendingIntent equality ignores
-     *  extras, so the request code and the data URI both carry the part. */
-    fun requestCode(messageId: Long, partIndex: Int, delivered: Boolean): Int {
-        val bucket = (messageId % 10_000_000L).toInt().coerceAtLeast(0)
-        return bucket * 64 + partIndex.coerceIn(0, 31) * 2 + if (delivered) 1 else 0
+    /** Unique per (message, destination, part, kind): a group text reuses the
+     *  message id for every recipient, and PendingIntent equality ignores
+     *  extras, so the destination must be part of the identity too. */
+    fun requestCode(messageId: Long, address: String, partIndex: Int, delivered: Boolean): Int {
+        val messageHash = (messageId xor (messageId ushr 32)).toInt()
+        var code = messageHash
+        code = 31 * code + address.hashCode()
+        code = 31 * code + partIndex.coerceIn(0, 31) * 2 + if (delivered) 1 else 0
+        return code
     }
 
-    fun partDataUri(messageId: Long, partIndex: Int, delivered: Boolean): String =
-        "messages-sms-part://$messageId/$partIndex/${if (delivered) "delivered" else "sent"}"
+    fun partDataUri(messageId: Long, address: String, partIndex: Int, delivered: Boolean): String {
+        val encoded = java.net.URLEncoder.encode(address, "UTF-8")
+        return "messages-sms-part://$messageId/$encoded/$partIndex/${if (delivered) "delivered" else "sent"}"
+    }
 }
 
 /**
@@ -1226,7 +1232,7 @@ object SmsSender {
                 android.content.ComponentName(context, SmsStatusReceiver::class.java)
             )
             intent.data = Uri.parse(
-                MultipartAggregation.partDataUri(messageId, partIndex, delivered)
+                MultipartAggregation.partDataUri(messageId, dest, partIndex, delivered)
             )
             intent.putExtra(SmsStatusReceiver.EXTRA_MESSAGE_ID, messageId)
             intent.putExtra(SmsStatusReceiver.EXTRA_DEST_ADDRESS, dest)
@@ -1234,7 +1240,7 @@ object SmsSender {
             intent.putExtra(SmsStatusReceiver.EXTRA_PART_INDEX, partIndex)
             return PendingIntent.getBroadcast(
                 context,
-                MultipartAggregation.requestCode(messageId, partIndex, delivered),
+                MultipartAggregation.requestCode(messageId, dest, partIndex, delivered),
                 intent,
                 PendingIntent.FLAG_IMMUTABLE
             )
