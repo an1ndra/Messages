@@ -20,6 +20,30 @@ object ChatScrollFollow {
         lastRevealAt <= 0L || now - lastRevealAt >= REVEAL_QUIET_MS
 
     /**
+     * Whether the list is parked on its newest row.
+     *
+     * [bottomEdge] is the bottom of the last laid-out row in viewport pixels and
+     * [viewportEnd] is the bottom of the list's viewport minus its trailing
+     * content padding. A row that sticks past the fold is not at the bottom,
+     * even when its bottom equals the fold because the row is clipped.
+     */
+    fun isAtBottom(
+        totalItems: Int,
+        lastRowShown: Boolean,
+        bottomEdge: Int,
+        viewportEnd: Int
+    ): Boolean = totalItems > 0 && lastRowShown && bottomEdge <= viewportEnd + 1
+
+    /**
+     * Whether a keyboard inset should pin the thread back to the bottom (#707).
+     *
+     * Only a thread the user was already viewing at the very bottom follows the
+     * keyboard up; one scrolled into history stays where the user left it.
+     */
+    fun shouldPinToKeyboardBottom(atBottomBeforeIme: Boolean, imeHeightPx: Int): Boolean =
+        atBottomBeforeIme && imeHeightPx > 0
+
+    /**
      * Whether the bottom-follow effect may move the list to the newest row.
      *
      * A search hit the chat has jumped to is a deliberate place to read, not

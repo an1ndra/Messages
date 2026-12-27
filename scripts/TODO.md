@@ -1,5 +1,24 @@
 # TODO
 
+## #707: chat thread stayed under the composer when the keyboard opened (2026-12-27)
+
+The bottom-follow effect only lived for 10s after a chat opened/new message
+arrived, and `userDraggedList` latched on the first drag. When the keyboard
+shrank the list without moving its scroll offset, the newest messages slipped
+under the composer; returning to the bottom by hand/jump button never re-armed
+the follow.
+
+- `ChatScrollFollow.isAtBottom` and `shouldPinToKeyboardBottom` decide from the
+  last row's bottom edge vs the list viewport minus trailing padding.
+- `ChatScreen` remembers whether the thread was parked at the bottom before the
+  IME inset arrives (frozen while the keyboard is open), keeps a parked thread
+  pinned across the inset animation, and leaves a thread scrolled into history
+  untouched. Drag end refreshes the parked state; jump-to-latest re-arms the
+  search pin and keyboard pin.
+- Tests: `ChatScrollFollowTest`, `ImeGuardTest`, `ScrollFollowGuardTest`, and
+  `scripts/test-issue-707-keyboard-bottom.sh` (emulator-5558: real keyboard
+  reproduction saved in screenshots/issue707-before-after.png).
+
 ## #740: merged duplicate threads lost their scheduled-message link (2026-12-27)
 
 `mergeSplitConversations()` moved messages and notification rows to the surviving

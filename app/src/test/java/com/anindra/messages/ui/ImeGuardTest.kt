@@ -56,4 +56,19 @@ class ImeGuardTest {
             ImeGuard.debugReportedBottomPx = previous
         }
     }
+
+    @Test
+    fun theDebugAppliedInsetCanBeRaisedAndLowered() {
+        val previous = ImeGuard.debugAppliedBottomPx
+        try {
+            ImeGuard.debugAppliedBottomPx = null
+            assertEquals(null, ImeGuard.debugAppliedBottomPx)
+            ImeGuard.debugAppliedBottomPx = 900
+            assertEquals(900, ImeGuard.debugAppliedBottomPx)
+            ImeGuard.debugAppliedBottomPx = null
+            assertEquals(null, ImeGuard.debugAppliedBottomPx)
+        } finally {
+            ImeGuard.debugAppliedBottomPx = previous
+        }
+    }
 }

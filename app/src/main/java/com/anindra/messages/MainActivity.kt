@@ -2841,13 +2841,19 @@ onOpenAccessibility = { navRoute = "accessibility" },
      *  composer's inset guard read that number as the platform's reported
      *  IME inset, the way some OEM builds report one far larger than the real
      *  keyboard — the standing way to reproduce that on an emulator whose own
-     *  report is honest. */
+     *  report is honest. `--ei ime_probe_inset_px <px>` applies an exact inset
+     *  directly, so a regression script can open/close the keyboard on apksim. */
     private fun applyImeProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) return
         intent.getIntExtra("ime_probe_reported_bottom", 0).takeIf { it > 0 }?.let {
             com.anindra.messages.ui.ImeGuard.debugReportedBottomPx = it
+        }
+        val applied = intent.getIntExtra("ime_probe_inset_px", -1)
+        if (applied >= 0) {
+            com.anindra.messages.ui.ImeGuard.debugAppliedBottomPx =
+                applied.takeIf { it > 0 }
         }
     }
 
@@ -3005,6 +3011,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
         applyMmsDownloadProbe(intent)
         applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
+        applyImeProbe(intent)
         val vm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             when (intent.getStringExtra("set_theme")) {
