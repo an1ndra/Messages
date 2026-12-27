@@ -12,10 +12,13 @@ object OtpDetector {
         """(?i)\b(code|pin|token|password)\b"""
     )
 
-    // ── Alphanumeric OTP: mix of upper/lower digits, 4-8 chars ──
+    // ── Alphanumeric OTP: letters and digits mixed, 4-8 chars ──
     private val ALPHA_NUM_OTP = Regex(
-        """(?<![a-zA-Z\d])([a-zA-Z]\d[a-zA-Z0-9]{2,6}[a-zA-Z0-9]?)(?![a-zA-Z\d])"""
+        """(?<![A-Za-z0-9])((?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{4,8})(?![A-Za-z0-9])"""
     )
+
+    // ── Google prefixed code: "G-12345" — only the digits are the code ──
+    private val GOOGLE_PREFIXED = Regex("""(?<![A-Za-z0-9])[Gg]-(\d{4,8})(?!\d)""")
 
     // ── Digit patterns ──
     private val GROUPED_6 = Regex("""(?<![\d-])(\d{3})[ -](\d{3})(?![\d-])""")
@@ -38,6 +41,7 @@ object OtpDetector {
         _strongKeywordAfter(body, candidates)
         _strongKeywordNearby(body, candidates)
         _strongKeywordGrouped(body, candidates)
+        _googlePrefixed(body, candidates)
 
         // ── 2. WEAK keyword requires co-occurrence with STRONG or tighter window ──
         _weakKeywordTight(body, candidates)
@@ -66,7 +70,7 @@ object OtpDetector {
     // ── Strong: "1234 is your verification code" ──
     private fun _strongKeywordAfter(body: String, out: MutableList<Candidate>) {
         val pat = Regex(
-            """(?<!\d)(\d{4,8})(?:\s*(?:is|:))?\s+(?:(?:your|the|my|google|app|login|bank)\s+){0,3}(?:verification[\s-]?code|one[\s-]?time[\s-]?code|otp|passcode|2fa|security[\s-]?code|verify)\b"""
+            """(?i)(?<!\d)(\d{4,8})(?:\s*(?:is|:))?\s+(?:(?:your|the|my|google|app|login|bank)\s+){0,3}(?:verification[\s-]?code|one[\s-]?time[\s-]?code|otp|passcode|2fa|security[\s-]?code|verify)\b"""
         )
         for (m in pat.findAll(body)) {
             val range = m.groups[1]?.range ?: continue
@@ -87,6 +91,15 @@ object OtpDetector {
             val range = m.groups[1]?.range ?: continue
             val dist = m.range.last - range.last
             out += Candidate(range, dist)
+        }
+    }
+
+    // ── Google: "G-12345" is a prefix, not part of the code ──
+    private fun _googlePrefixed(body: String, out: MutableList<Candidate>) {
+        if (!STRONG_KEYWORD.containsMatchIn(body)) return
+        for (m in GOOGLE_PREFIXED.findAll(body)) {
+            val range = m.groups[1]?.range ?: continue
+            out += Candidate(range, range.first - m.range.first)
         }
     }
 

@@ -8737,3 +8737,17 @@ deliberately empty groups are left alone.
   pre-fix code foreign keys are enabled, so the notification row already
   cascaded: **7 passed, 1 failed** (only the scheduled message survived). Fixed:
   **8 passed, 0 failed**. Targeted unit tests: 13/13.
+
+## OTP detection missed five-digit Google codes and alphanumeric GST OTPs (#757)
+
+`OtpDetector` treated Google's `G-12345` form as an ordinary five-digit number
+because the keyword-after pattern was case-sensitive ("Google" did not match
+`google`) and only the six-digit fallback caught the older `G-752913` test.
+Alphanumeric fallback also required the code to start with a letter, so GSTN's
+`341E9E` was skipped. The pattern is now case-insensitive, `G-` codes register
+only their digits (so tap-to-copy copies `12345`), and mixed letter/digit
+tokens of 4-8 characters are accepted with a strong keyword present.
+
+- Tests: `OtpDetectorTest.googlePrefixedCodeCopiesDigitsOnly` and
+  `gstAlphanumericOtpIsDetected`; both fail pre-fix and pass after.
+  `scripts/test-issue-757-otp-detection.sh` runs and guards those cases.
