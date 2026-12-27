@@ -1,5 +1,20 @@
 # TODO
 
+## Chat opens on old messages before jumping to newest (2026-12-27)
+
+Opening a chat composed its LazyColumn at row 0 (the oldest history) and only
+moved to the bottom from a LaunchedEffect after the first layout. On a device
+with normal animation speed the chat visibly painted old messages for ~0.5s
+before jumping to the latest ones.
+
+- `ChatScrollFollow.initialScrollTarget()` picks the newest row (or a focused/
+  jumped search row) once the rows are available.
+- `ChatScreen` calls `listState.requestScrollToItem(initialRow)` in a
+  `SideEffect` before the first measure, so the first painted frame is already
+  at the newest message. New-message bottom-follow still works as before.
+- Tests: `ChatOpenScrollTest` and `scripts/test-chat-open-no-old-flash.sh`
+  (records opening a 200-message thread; no frame may show the oldest marker).
+
 ## CodeQL #527/#528: owner-avatar content URI resolution (2026-12-27)
 
 CodeQL still flagged the owner-avatar picker (`ConversationsScreen`) and the

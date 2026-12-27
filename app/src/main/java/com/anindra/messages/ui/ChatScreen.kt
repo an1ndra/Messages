@@ -154,6 +154,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1700,6 +1701,28 @@ fun ChatScreen(
     LaunchedEffect(newestId) {
         if (focusedSearchId == null && jumpedSearchId == null && newestId != null) {
             listState.scrollToItem(Int.MAX_VALUE)
+            hasScrolledToBottom = true
+        }
+    }
+    // Set the first measured position before the list draws: painting at row 0
+    // (the oldest history) and scrolling in an effect afterwards flashed old
+    // messages for a few frames when opening a chat.
+    val focusedSearchRow = remember(focusedSearchId, chatRows) {
+        focusedSearchId?.let { id -> chatRows.indexOfFirst { id in it.messageIds() } } ?: -1
+    }
+    val jumpedSearchRow = remember(jumpedSearchId, chatRows) {
+        jumpedSearchId?.let { id -> chatRows.indexOfFirst { id in it.messageIds() } } ?: -1
+    }
+    val initialRow = ChatScrollFollow.initialScrollTarget(
+        rowCount = chatRows.size,
+        focusedSearchId = focusedSearchId,
+        focusedRowIndex = focusedSearchRow,
+        jumpedRowIndex = jumpedSearchRow,
+        newestId = newestId
+    )
+    if (!hasScrolledToBottom && initialRow != null) {
+        SideEffect {
+            listState.requestScrollToItem(initialRow)
             hasScrolledToBottom = true
         }
     }
