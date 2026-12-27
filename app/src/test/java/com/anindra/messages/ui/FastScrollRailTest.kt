@@ -1,6 +1,9 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.data.CalendarSystem
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,36 +122,76 @@ class FastScrollRailTest {
             "scrubbing the chat rail must release bottom follow",
             chat.contains("onScrubStart = { userDraggedList = true }")
         )
+        assertTrue("inbox rail label must be date only", inbox.contains("railDateLabel("))
+        assertTrue("chat rail label must be date only", chat.contains("railDateLabel("))
     }
 
     @Test
-    fun theThumbGrowsByHalfWhenScrolling() {
+    fun theThumbGrowsByHalfOnlyWhilePressed() {
         assertEquals(1.5f, FastScrollRailSpec.ACTIVE_WIDTH_SCALE, 0.0001f)
         assertEquals(
             FastScrollRailSpec.THUMB_WIDTH_IDLE * 1.5f,
             FastScrollRailSpec.THUMB_WIDTH_ACTIVE
         )
+        val source = sourceOf("com/anindra/messages/ui/FastScrollRail.kt")
+        assertTrue(source.contains("targetValue = if (dragging) FastScrollRailSpec.THUMB_WIDTH_ACTIVE"))
     }
 
     @Test
-    fun thePillAndBubbleMatchFossifyAndHideWhenIdle() {
-        assertEquals(8f, FastScrollRailSpec.THUMB_WIDTH_IDLE.value, 0.001f)
-        assertEquals(12f, FastScrollRailSpec.THUMB_WIDTH_ACTIVE.value, 0.001f)
+    fun thePillAndBubbleAreCompactAndHideWhenIdle() {
+        assertEquals(4f, FastScrollRailSpec.THUMB_WIDTH_IDLE.value, 0.001f)
+        assertEquals(6f, FastScrollRailSpec.THUMB_WIDTH_ACTIVE.value, 0.001f)
         assertEquals(40f, FastScrollRailSpec.THUMB_HEIGHT.value, 0.001f)
-        assertEquals(24f, FastScrollRailSpec.THUMB_CORNER.value, 0.001f)
+        assertEquals(2f, FastScrollRailSpec.THUMB_CORNER.value, 0.001f)
         assertEquals(4f, FastScrollRailSpec.THUMB_END_INSET.value, 0.001f)
+        assertEquals(10f, FastScrollRailSpec.POPUP_GAP.value, 0.001f)
+        assertEquals(10f, FastScrollRailSpec.BUBBLE_CORNER.value, 0.001f)
+        assertEquals(10f, FastScrollRailSpec.BUBBLE_PAD_H.value, 0.001f)
+        assertEquals(6f, FastScrollRailSpec.BUBBLE_PAD_V.value, 0.001f)
         assertEquals(1000L, FastScrollRailSpec.ACTIVE_HOLD_MS)
         val source = sourceOf("com/anindra/messages/ui/FastScrollRail.kt")
         assertTrue(source.contains("animateDpAsState"))
         assertTrue(source.contains("animateFloatAsState"))
         assertTrue(source.contains("AnimatedVisibility"))
         assertTrue(source.contains("motionTween"))
-        assertTrue(source.contains("visible = expanded && label.isNotBlank()"))
+        assertTrue(source.contains("visible = expanded,"))
+        assertTrue(source.contains("visible = dragging && label.isNotBlank()"))
         assertFalse("no persistent scrollbar track", source.contains("TRACK_WIDTH"))
-        assertTrue(source.contains("MaterialTheme.colorScheme.primary"))
-        assertTrue(source.contains("MaterialTheme.typography.bodyLarge"))
+        assertTrue(source.contains("MaterialTheme.colorScheme.outline"))
+        assertTrue(source.contains("MaterialTheme.colorScheme.surfaceVariant"))
+        assertTrue(source.contains("MaterialTheme.colorScheme.onSurfaceVariant"))
+        assertFalse(source.contains("MaterialTheme.colorScheme.primary"))
+        assertTrue(source.contains("MaterialTheme.typography.labelLarge"))
         assertTrue(source.contains("wrapContentWidth(align = Alignment.End, unbounded = true)"))
         assertTrue(source.contains("contentDescription = description"))
+    }
+
+    @Test
+    fun railLabelsShowDateWithoutTime() {
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.of(2026, 12, 27, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val earlierToday = ZonedDateTime.of(2026, 12, 27, 8, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val yesterday = ZonedDateTime.of(2026, 12, 26, 23, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val older = ZonedDateTime.of(2026, 12, 20, 15, 54, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals(
+            "Today",
+            railDateLabel(earlierToday, now, "Today", "Yesterday", CalendarSystem.GREGORIAN)
+        )
+        assertEquals(
+            "Yesterday",
+            railDateLabel(yesterday, now, "Today", "Yesterday", CalendarSystem.GREGORIAN)
+        )
+        var usedStyle: DateStyle? = null
+        val oldLabel = railDateLabel(
+            older, now, "Today", "Yesterday", CalendarSystem.GREGORIAN
+        ) { _, style, _ ->
+            usedStyle = style
+            "Sunday, December 20"
+        }
+        assertEquals(DateStyle.DayWithFullWeekday, usedStyle)
+        assertEquals("Sunday, December 20", oldLabel)
+        assertFalse("date label must not show clock time: $oldLabel", oldLabel.contains(":"))
+        assertEquals("", railDateLabel(0L, now, "Today", "Yesterday", CalendarSystem.GREGORIAN))
     }
 
     private fun sourceOf(relativePath: String): String {

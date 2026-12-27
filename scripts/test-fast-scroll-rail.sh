@@ -272,21 +272,29 @@ if [ -n "${x1:-}" ]; then
     else
         bad "tapping the rail did not jump down (row ${pos:-none})"
     fi
-    swipe "$rx" $(( y1 + (y2 - y1) * 80 / 100 )) "$rx" $(( y1 - 50 )) 1200 &
+    swipe 540 1900 540 700 2500 &
+    scroll_pid=$!
+    sleep 0.5
+    dump >/dev/null 2>&1 || true
+    scroll_children=$(rail_children)
+    wait "$scroll_pid" 2>/dev/null || true
+    sleep 1.2
+    swipe "$rx" $(( y1 + (y2 - y1) * 80 / 100 )) "$rx" $(( y1 - 50 )) 3000 &
     swipe_pid=$!
-    sleep 0.4
+    sleep 0.5
     dump >/dev/null 2>&1 || true
     visible=$(rail_children)
     desc=$(rail_desc)
     wait "$swipe_pid" 2>/dev/null || true
-    if [ -n "$visible" ] && [ "$visible" -gt "${idle_children:-0}" ]; then
-        ok "dragging widens the thumb and reveals the date-time bubble ($visible visual nodes)"
+    if [ -n "$scroll_children" ] && [ "$scroll_children" -ge 1 ] && [ "$scroll_children" -lt "$visible" ]; then
+        ok "normal scrolling shows the slim pill only; dragging adds the date bubble ($scroll_children to $visible nodes)"
     else
-        bad "rail did not reveal the date-time bubble while dragging ($visible nodes)"
+        bad "date bubble should appear only while dragging the rail (normal=${scroll_children:-none}, dragging=${visible:-none})"
     fi
     case "$desc" in
-        *:*) ok "scrolling shows a date-time label: $desc" ;;
-        *) bad "scrolling did not show a date-time label: ${desc:-none}" ;;
+        ,*|*:*) bad "rail label is blank or includes a clock time: ${desc:-none}" ;;
+        *" of "*) ok "scrolling shows a date-only label: $desc" ;;
+        *) bad "scrolling did not show a date-only label: ${desc:-none}" ;;
     esac
     sleep 1
     dump >/dev/null 2>&1 || true
@@ -299,7 +307,7 @@ if [ -n "${x1:-}" ]; then
     sleep 0.5
     dump >/dev/null 2>&1 || true
     if [ "$(rail_children)" = "0" ]; then
-        ok "pill and date-time bubble hide again after scrolling settles"
+        ok "pill and date bubble hide again after scrolling settles"
     else
         bad "rail stayed visible after the list settled"
     fi
@@ -316,7 +324,8 @@ fi
 dump >/dev/null 2>&1 || true
 desc=$(rail_desc)
 case "$desc" in
-    *"of 40"*) ok "chat rail reports its position: $desc" ;;
+    *:*|,*) bad "chat rail label is blank or includes a clock time: ${desc:-none}" ;;
+    *"of 40"*) ok "chat rail reports its date-only position: $desc" ;;
     *) bad "chat rail is missing or does not report 40 rows: ${desc:-none}" ;;
 esac
 read -r x1 y1 x2 y2 <<< "$(rail_bounds)"
