@@ -66,6 +66,23 @@ query also used `subject` and always failed.
   `scripts/test-mms-subject-column.sh` seeds a subject-only MMS and asserts it
   imports (fails 2/2 before the fix, passes after).
 
+## #711 Google Messages SMS reactions (2026-12-27)
+
+Google Messages sends reactions over SMS as an emoji in curly quotes and `to`,
+padded with invisible hair/zero-width spaces (`\u200A\u200B👍\u200B to
+“\u200A…\u200A”\u200A`); removal is `Removed <emoji> from “…”`. They used to
+arrive as plain text bubbles.
+
+- `ReactionFallback.parse` strips the invisible padding (keeping U+200D so ZWJ
+  emoji survive) and parses the `<emoji> to “…”` form; the existing `Removed …
+  from` and iOS worded-tapback parsing handle Google removals and iOS tapbacks.
+- Quote-free notices sent by this app stay ordinary messages (per #188/PR #539).
+- Only incoming messages are parsed: no schema changes, no bulk rewrites, and
+  existing SMS/MMS rows and provider rows are left untouched.
+- Tests: `ReactionFallbackTest` (15 cases); `scripts/test-google-reactions.sh`
+  **10/0** and `scripts/test-ios-reactions.sh` **11/0** on Android 12
+  `emulator-5558` (live add/remove + existing SMS/MMS untouched).
+
 ## German blocked-folder title reverted by Crowdin sync (2026-12-27)
 
 The Dec 25 Crowdin sync (PR #706) reverted `values-de`'s
