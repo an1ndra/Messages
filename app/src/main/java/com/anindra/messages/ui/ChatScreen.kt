@@ -88,6 +88,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -111,7 +113,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -386,6 +387,8 @@ internal fun ChatBubble(
 
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
+    val isSearchHit = !isLockedAndHidden && searchQuery != null &&
+        MessageSearch.ranges(displayBody, searchQuery).isNotEmpty()
     // The bubble is aligned by logical Start/End, so "mine" sits on the physical
     // right in LTR and on the physical left in RTL. The reaction bar has to hug
     // the same outer edge as the bubble or it overflows the screen.
@@ -411,7 +414,6 @@ internal fun ChatBubble(
         onLinkClick = { pendingUrl = it },
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
         searchQuery = if (isLockedAndHidden) null else searchQuery,
-        searchHighlightAlpha = searchHighlightAlpha,
         linksEnabled = !isSelected,
         onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
             { number ->
@@ -550,7 +552,7 @@ internal fun ChatBubble(
                                         modifier = Modifier
                                             .padding(horizontal = 14.dp, vertical = 8.dp)
                                             .semantics {
-                                                if (isSearchFocus) contentDescription =
+                                                if (isSearchHit) contentDescription =
                                                     A11y.describe(bodyText.text, searchResultLabel)
                                             }
                                     )
@@ -592,7 +594,7 @@ internal fun ChatBubble(
                                 modifier = Modifier
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                                     .semantics {
-                                        if (isSearchFocus) contentDescription =
+                                        if (isSearchHit) contentDescription =
                                             A11y.describe(bodyText.text, searchResultLabel)
                                     }
                             )
@@ -995,11 +997,15 @@ fun ChatScreen(
     // GM-style in-chat search overlay, matching the 1:1 contact-details search.
     var chatSearchOpen by remember { mutableStateOf(false) }
     var jumpMessageId by remember(conversationId) { mutableStateOf<Long?>(null) }
-    // The query handed over from the home list still drives the chat highlight.
+    // The in-chat search results screen hands its query back when a result is
+    // tapped, so the chat can stay in search mode and highlight every match.
+    var inChatQuery by remember(conversationId) { mutableStateOf<String?>(null) }
+    // The query handed over from the home list also drives the chat highlight.
     // `activeSearch` is trimmed so a query of only spaces behaves like no search.
-    val activeSearch = remember(searchQuery) {
+    val externalSearch = remember(searchQuery) {
         searchQuery?.trim()?.takeIf { it.isNotEmpty() }
     }
+    val activeSearch = inChatQuery ?: externalSearch
     // The matches come from the whole thread, which the chat loads in full, so a
     // hit buried deep in its history is reachable from the home list too.
     val hideLinks = vm.settings.hideLinks
@@ -1007,11 +1013,25 @@ fun ChatScreen(
         if (activeSearch == null) flowOf(emptyList())
         else vm.messageIdsMatching(conversationId, activeSearch, hideLinks)
     }.collectAsStateWithLifecycle(emptyList())
-    // Which match is in focus: the newest one by default, moved by the
-    // previous/next buttons. Stored as an id override rather than an index,
+    // Which match is in focus: the tapped one, otherwise the newest, moved by
+    // the previous/next buttons. Stored as an id override rather than an index,
     // because an index shifts whenever the thread changes and the old
     // index-keyed effect snapped the view back to the hit (issue #284).
-    val focusedSearchId = searchMatches.lastOrNull()
+    var focusedSearchOverride by remember(conversationId) { mutableStateOf<Long?>(null) }
+    val focusedSearchId = if (activeSearch == null) null else
+        focusedSearchOverride?.takeIf { searchMatches.isEmpty() || it in searchMatches }
+            ?: searchMatches.lastOrNull()
+    val focusedMatchIndex = focusedSearchId?.let { searchMatches.indexOf(it) } ?: -1
+    fun navigateSearchMatch(delta: Int) {
+        if (searchMatches.isEmpty()) return
+        val from = focusedMatchIndex.takeIf { it >= 0 } ?: -1
+        val target = MessageSearch.step(from, delta, searchMatches.size)
+        if (target >= 0) {
+            val id = searchMatches[target]
+            focusedSearchOverride = id
+            jumpMessageId = id
+        }
+    }
     // A search hit is always a row already: the whole thread is loaded, so the
     // scroll and flash effects below never wait for older history to arrive.
     val focusedRowLoaded = focusedSearchId != null &&
@@ -1900,6 +1920,7 @@ fun ChatScreen(
         key.isNotEmpty() && key in workNums
     } ?: false
 
+            Column {
             ChatTopBar(
                 convo = convo,
                 workProfile = workProfile,
@@ -1974,6 +1995,15 @@ fun ChatScreen(
                 onAddPeople = onAddPeople,
                 onSearch = { chatSearchOpen = true }
             )
+            if (activeSearch != null) {
+                ChatSearchResultsBar(
+                    matchIndex = focusedMatchIndex,
+                    matchCount = searchMatches.size,
+                    onPrevious = { navigateSearchMatch(-1) },
+                    onNext = { navigateSearchMatch(1) }
+                )
+            }
+            }
             }
             }
             }
@@ -2436,7 +2466,7 @@ fun ChatScreen(
                             showSimIndicator = vm.settings.showSimIndicator,
                             simCard = sims.firstOrNull { it.subscriptionId == msg.subId },
                             isSelected = rowIds.all { it in selectedMessageIds },
-                            searchQuery = if (msg.id == focusedSearchId) activeSearch else null,
+                            searchQuery = activeSearch,
                             isSearchFocus = msg.id == focusedSearchId,
                             searchHighlightAlpha = if (msg.id == focusedSearchId) searchFlashAlpha else 0f,
                             position = bubblePosition(messages, sentIndexAt[idx]),
@@ -2667,8 +2697,10 @@ fun ChatScreen(
                         else previewImage = message
                     }
                 },
-                onOpenMessage = { message ->
+                onOpenMessage = { message, query ->
                     chatSearchOpen = false
+                    inChatQuery = query.trim().takeIf { it.isNotEmpty() }
+                    focusedSearchOverride = message.id
                     jumpMessageId = message.id
                 },
                 onDismiss = { chatSearchOpen = false }
@@ -2880,83 +2912,62 @@ internal fun MessageSelectionToolbar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ChatSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+internal fun ChatSearchResultsBar(
     matchIndex: Int,
     matchCount: Int,
     onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onClose: () -> Unit
+    onNext: () -> Unit
 ) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.chatBar
-        ),
-        navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    stringResource(R.string.icon_close_search)
-                )
-            }
-        },
-        title = {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(stringResource(R.string.chat_search_hint)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.surfaceContainer) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.chat_search_counter,
+                    (matchIndex + 1).coerceAtLeast(0),
+                    matchCount
                 ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-        },
-        actions = {
-            if (matchCount > 0 && matchIndex >= 0) {
-                Text(
-                    String.format(
-                        stringResource(R.string.chat_search_counter),
-                        matchIndex + 1,
-                        matchCount
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             IconButton(
                 onClick = onPrevious,
                 enabled = matchIndex > 0,
-                modifier = Modifier.size(A11y.touchTarget(36.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
+                modifier = Modifier.size(
+                    A11y.touchTarget(40.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current)
+                )
             ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowUp,
-                        stringResource(R.string.chat_search_previous),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    stringResource(R.string.chat_search_previous),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
             IconButton(
                 onClick = onNext,
                 enabled = matchIndex in 0 until matchCount - 1,
-                modifier = Modifier.size(A11y.touchTarget(36.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
+                modifier = Modifier.size(
+                    A11y.touchTarget(40.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current)
+                )
             ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        stringResource(R.string.chat_search_next),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    stringResource(R.string.chat_search_next),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3393,7 +3404,6 @@ private fun rememberLinkedText(
     onLinkClick: (String) -> Unit = {},
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     searchQuery: String? = null,
-    searchHighlightAlpha: Float = 1f,
     onOtpClick: ((String) -> Unit)? = null,
     onPhoneClick: ((String) -> Unit)? = null,
     linksEnabled: Boolean = true
@@ -3413,9 +3423,8 @@ private fun rememberLinkedText(
         Toast.makeText(otpContext, otpContext.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
     }
     val linkColor = if (highlight) textColor.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
-    val searchBackground = MaterialTheme.colorScheme.tertiaryContainer.copy(
-        alpha = 0.6f * searchHighlightAlpha.coerceIn(0f, 1f)
-    )
+    val searchBackground = MaterialTheme.colorScheme.tertiaryContainer
+    val searchOnBackground = MaterialTheme.colorScheme.onTertiaryContainer
     // produceState remembers its value WITHOUT keys, so an async redaction would
     // keep painting the previous (unredacted) text and only swap it once the
     // coroutine lands — every link bubble flashes its URL when the option is
@@ -3451,10 +3460,14 @@ private fun rememberLinkedText(
     if (searchQuery == null) return base
     // The search tint is layered on the finished text: it is the only style that
     // animates, and re-running Linkify every animation frame would be wasteful.
-    return remember(base, searchQuery, searchBackground) {
+    return remember(base, searchQuery, searchBackground, searchOnBackground) {
         val builder = AnnotatedString.Builder(base)
         MessageSearch.ranges(base.text, searchQuery).forEach { r ->
-            builder.addStyle(SpanStyle(background = searchBackground), r.first, r.last + 1)
+            builder.addStyle(
+                SpanStyle(background = searchBackground, color = searchOnBackground),
+                r.first,
+                r.last + 1
+            )
         }
         builder.toAnnotatedString()
     }

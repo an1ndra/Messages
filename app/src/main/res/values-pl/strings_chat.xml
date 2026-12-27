@@ -158,10 +158,10 @@
     <string name="status_not_sent">Nie wysłano</string>
     <string name="chat_search_result">Wynik wyszukiwania</string>
     <string name="chat_search">Szukaj</string>
-    <string name="chat_search_hint">Szukaj w czacie</string>
+    <string name="chat_search_hint">Szukaj w rozmowie</string>
     <string name="chat_search_previous">Poprzednie dopasowanie</string>
     <string name="chat_search_next">Następne dopasowanie</string>
-    <string name="chat_search_counter">%1$d z %2$d</string>
+    <string name="chat_search_counter">Znaleziono %1$d/%2$d wyników</string>
     <string name="chat_scroll_to_latest">Przejdź do najnowszej wiadomości</string>
     <string name="access_zoom_reset">Powiąkszenie %1$d%%, dotknij, aby zresetować</string>
     <string name="chat_star">Oznacz gwiazdką</string>

@@ -154,10 +154,10 @@
     <string name="status_not_sent">未送信</string>
     <string name="chat_search_result">検索結果</string>
     <string name="chat_search">検索</string>
-    <string name="chat_search_hint">チャット内を検索</string>
+    <string name="chat_search_hint">会話を検索</string>
     <string name="chat_search_previous">前の一致</string>
     <string name="chat_search_next">次の一致</string>
-    <string name="chat_search_counter">%1$d/%2$d</string>
+    <string name="chat_search_counter">%1$d/%2$d 件の結果</string>
     <string name="chat_scroll_to_latest">最新のメッセージへ移動</string>
     <string name="access_zoom_reset">ズーム %1$d%%。タップでリセット</string>
     <string name="chat_star">スターを付ける</string>

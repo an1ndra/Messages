@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression: the 1:1 contact details page has a Search action that opens the
-# Google Messages-style search screen — a rounded "Search in chat" field, six
+# Google Messages-style search screen — a rounded "Search conversation" field, six
 # category pills in two columns (Starred, Images, Videos, Sound, Places, Links)
 # and text/media search scoped to this conversation. Locked messages stay out.
 source "$(dirname "$0")/env.sh"
@@ -61,8 +61,8 @@ wait_layout_has "Media" 8 && ok "contact details opened" || bad "contact details
 tap_layout_exact "Search" >/dev/null 2>&1 || true
 sleep 2
 
-if wait_layout_has "Search in chat" 6; then
-    ok "1:1 search screen shows the GM-style 'Search in chat' field"
+if wait_layout_has "Search conversation" 6; then
+    ok "1:1 search screen shows the GM-style 'Search conversation' field"
 else
     bad "search field hint missing"
 fi
@@ -114,7 +114,7 @@ tap_layout_exact "Places" >/dev/null 2>&1 || true
 sleep 1
 
 info "Typing searches messages in this conversation only"
-tap_layout_exact "Search in chat" >/dev/null 2>&1 || true
+tap_layout_exact "Search conversation" >/dev/null 2>&1 || true
 sleep 1
 type_text "alpha"
 sleep 3

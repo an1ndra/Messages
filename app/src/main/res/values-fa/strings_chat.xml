@@ -158,7 +158,7 @@
     <string name="chat_search_hint">جستجو در گفتگو</string>
     <string name="chat_search_previous">تطابق قبلی</string>
     <string name="chat_search_next">تطابق بعدی</string>
-    <string name="chat_search_counter">%1$d از %2$d</string>
+    <string name="chat_search_counter">%1$d/%2$d نتیجه یافت شد</string>
     <string name="chat_scroll_to_latest">پیمایش به آخرین پیام</string>
     <string name="access_zoom_reset">بزرگ‌نمایی %1$d%%، برای بازنشانی ضربه بزنید</string>
     <string name="chat_star">ستاره‌دار کردن</string>

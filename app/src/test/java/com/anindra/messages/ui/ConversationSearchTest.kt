@@ -152,6 +152,46 @@ class ConversationSearchTest {
     }
 
     @Test
+    fun linkPreviewsSplitUrlAndHost() {
+        val preview = ConversationSearch.linkPreview("see https://www.kotk.example/KOTAKD/HURIEI now")
+        assertEquals("https://www.kotk.example/KOTAKD/HURIEI", preview?.url)
+        assertEquals("kotk.example", preview?.domain)
+        assertEquals(null, ConversationSearch.linkPreview("plain text only"))
+        assertEquals(
+            "example.com",
+            ConversationSearch.linkPreview("see https://example.com")?.domain
+        )
+    }
+
+    @Test
+    fun chatShowsSearchResultsBarAndHighlightsAllMatches() {
+        val chat = read("java/com/anindra/messages/ui/ChatScreen.kt")
+        assertTrue(chat.contains("ChatSearchResultsBar("))
+        assertTrue(chat.contains("matchCount = searchMatches.size"))
+        assertTrue(chat.contains("onPrevious = { navigateSearchMatch(-1) }"))
+        assertTrue(chat.contains("onNext = { navigateSearchMatch(1) }"))
+        assertTrue(chat.contains("inChatQuery = query.trim().takeIf { it.isNotEmpty() }"))
+        assertTrue(chat.contains("focusedSearchOverride = message.id"))
+        assertTrue("every bubble gets the active query", chat.contains("searchQuery = activeSearch,"))
+        assertTrue(
+            "matching bubbles are marked for accessibility and assertions",
+            chat.contains("MessageSearch.ranges(displayBody, searchQuery).isNotEmpty()")
+        )
+        assertTrue(chat.contains("tertiaryContainer"))
+        assertTrue(chat.contains("SpanStyle(background = searchBackground, color = searchOnBackground)"))
+        val search = read("java/com/anindra/messages/ui/ConversationSearchScreen.kt")
+        assertTrue(search.contains("onOpenMessage(message, trimmed)"))
+        assertTrue("result rows use the settings list group", search.contains("SettingsGroup("))
+        assertTrue("result rows use grouped settings cards", search.contains("GroupedRowCard(position, containerColor = cs.background)"))
+        assertTrue("result rows keep the settings row height", search.contains("SettingsLayout.rowMinHeight("))
+        assertTrue("search field matches the GM pill height", search.contains("RoundedCornerShape(28.dp)"))
+        assertTrue("category chips hide while typing a query", search.contains("if (trimmed.isEmpty())"))
+        val counter = read("res/values/strings_chat.xml")
+        assertTrue(counter.contains("%1\$d/%2\$d results found"))
+        assertTrue("search hint matches the GM screen", counter.contains("Search conversation"))
+    }
+
+    @Test
     fun everyLocaleHasTheNewSearchCategoryStrings() {
         val keys = listOf("search_category_places", "search_category_links")
         val base = File(main, "res/values/strings_conversations.xml").readText()
