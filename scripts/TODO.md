@@ -1,5 +1,23 @@
 # TODO
 
+## #736 notification replies ignored the Delivery reports setting (2026-12-27)
+
+Replying from a message notification used `QuickReplyReceiver`, which called
+`SmsSender.sendChecked()` without the `wantDeliveryReport` argument, so it
+defaulted to false and no delivery PendingIntent was registered. With Delivery
+reports enabled the reply stayed Sent while the same text sent from the chat
+screen reached Delivered.
+
+- `QuickReplyReceiver` now passes `repo.settings.deliveryReportsEnabled` as
+  `wantDeliveryReport` for 1:1 SMS replies, matching the chat and scheduled
+  send paths. Group replies still use the existing MMS path.
+- No schema, message, provider-row or existing-data changes; only future
+  notification replies request the delivery callback the user already enabled.
+- Tests: `NotificationReplyDeliveryReportTest` and
+  `scripts/test-issue-736-notification-reply-delivery.sh` (fails 4/2 on the
+  old build with status `sent`, passes 6/0 on the fixed build on
+  `emulator-5558`).
+
 ## #740: merged duplicate threads lost their scheduled-message link (2026-12-27)
 
 `mergeSplitConversations()` moved messages and notification rows to the surviving

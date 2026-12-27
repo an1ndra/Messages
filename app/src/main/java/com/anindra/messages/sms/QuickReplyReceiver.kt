@@ -57,7 +57,8 @@ class QuickReplyReceiver : BroadcastReceiver() {
                         SmsSender.sendMms(context, listOf(message.id), recipients, emptyList(), subId, replyText)
                     } else {
                         SmsSender.sendChecked(
-                            context, message.id, address, replyText, subId
+                            context, message.id, address, replyText, subId,
+                            wantDeliveryReport = repo.settings.deliveryReportsEnabled
                         ) is SmsSender.SendResult.Accepted
                     }
                     if (!handedOff) {
