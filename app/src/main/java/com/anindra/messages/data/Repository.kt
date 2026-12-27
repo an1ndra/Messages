@@ -403,7 +403,8 @@ class Repository(private val context: Context) {
     fun starredMessages(
         query: String,
         hideLinks: Boolean,
-        filters: MessageSearchFilters? = null
+        filters: MessageSearchFilters? = null,
+        includeArchived: Boolean = true
     ): Flow<List<StarredMessage>> = observe {
         val out = mutableListOf<StarredMessage>()
         val like = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -420,7 +421,7 @@ class Repository(private val context: Context) {
         }
         db.readableDatabase.rawQuery(
             """SELECT m.id,m.conversation_id,m.body,m.timestamp,m.is_me,
-               COALESCE(c.name,c.address),c.address,m.locked
+               COALESCE(c.name,c.address),c.address,m.locked,c.archived
                FROM messages m JOIN conversations c ON c.id=m.conversation_id
                WHERE ${clauses.joinToString(" AND ")}
                ORDER BY m.timestamp DESC""",
@@ -428,9 +429,11 @@ class Repository(private val context: Context) {
         ).use { c ->
             while (c.moveToNext()) {
                 val locked = c.getInt(7) == 1
+                val archived = c.getInt(8) == 1
                 val body = c.getString(2)
-                if (query.isBlank() ||
-                    MessageSearch.matchesVisible(body, query, locked, hideLinks)
+                if ((includeArchived || !archived) &&
+                    (query.isBlank() ||
+                        MessageSearch.matchesVisible(body, query, locked, hideLinks))
                 ) {
                     out.add(
                         StarredMessage(
@@ -441,7 +444,8 @@ class Repository(private val context: Context) {
                             isMe = c.getInt(4) == 1,
                             chatName = c.getString(5).orEmpty(),
                             address = c.getString(6).orEmpty(),
-                            locked = locked
+                            locked = locked,
+                            archived = archived
                         )
                     )
                 }

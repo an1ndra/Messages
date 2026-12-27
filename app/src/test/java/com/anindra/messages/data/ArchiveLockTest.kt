@@ -73,4 +73,43 @@ class ArchiveLockTest {
         )
         assertEquals(listOf(2L), unlocked.map { it.id })
     }
+
+    @Test
+    fun archiveSessionChangesAreObservableToComposedScreens() {
+        ArchiveLockSession.clear()
+        assertFalse(ArchiveLockSession.unlocked.value)
+        ArchiveLockSession.grant()
+        assertTrue(ArchiveLockSession.isUnlocked())
+        assertTrue(ArchiveLockSession.unlocked.value)
+        ArchiveLockSession.clear()
+        assertFalse(ArchiveLockSession.isUnlocked())
+        assertFalse(ArchiveLockSession.unlocked.value)
+    }
+
+    @Test
+    fun starredSearchCarriesTheArchivedFlagForGating() {
+        val repo = java.io.File("").absoluteFile
+            .let { f -> generateSequence(f) { it.parentFile }.map { java.io.File(it, "app/src/main") }.firstOrNull { it.isDirectory } }
+            ?: error("app/src/main not found")
+        val source = java.io.File(repo, "java/com/anindra/messages/data/Repository.kt").readText()
+        assertTrue(source.contains("c.archived"))
+        assertTrue(source.contains("includeArchived || !archived"))
+    }
+
+    @Test
+    fun bothConversationListsReadTheLiveArchiveSession() {
+        val main = java.io.File("").absoluteFile
+            .let { f -> generateSequence(f) { it.parentFile }.map { java.io.File(it, "app/src/main") }.firstOrNull { it.isDirectory } }
+            ?: error("app/src/main not found")
+        listOf(
+            "java/com/anindra/messages/ui/ConversationsScreen.kt",
+            "java/com/anindra/messages/ui/legacy/LegacyConversationsScreen.kt"
+        ).forEach { path ->
+            val source = java.io.File(main, path).readText()
+            assertTrue("$path must collect the live archive session", source.contains("ArchiveLockSession.unlocked.collectAsStateWithLifecycle()"))
+            assertFalse("$path must not keep a local archive unlock copy", source.contains("var archiveUnlocked by remember"))
+            assertTrue("$path must hide sealed rows from selection", source.contains("ConversationSelection\n") || source.contains("ConversationSelection."))
+            assertTrue("$path must pass selectable ids to bulk delete", source.contains("trashTargets(selectedIds, selectableIds)"))
+        }
+    }
 }

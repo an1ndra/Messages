@@ -89,7 +89,8 @@ data class StarredMessage(
     val isMe: Boolean,
     val chatName: String,
     val address: String,
-    val locked: Boolean
+    val locked: Boolean,
+    val archived: Boolean = false
 )
 
 data class BlockedNumber(
