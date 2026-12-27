@@ -162,6 +162,27 @@ class TelephonyMmsStoreTest {
     }
 
     @Test
+    fun nonAsciiTextIsStoredDecodedNotAsLatin1Bytes() {
+        val clean = "François a reçu ça 😀"
+        val body = PduBody().apply {
+            add(PduPart().named("note.txt", "text/plain", clean.toByteArray(Charsets.UTF_8)).apply {
+                charset = CharacterSets.UTF_8
+            })
+        }
+        val pdu = sendReq(body = body) {
+            headers.setEncoded(HeaderField.SUBJECT, EncodedStringValue.utf8("Noël 😀"))
+        }
+
+        val uri = store.persist(pdu, MmsBox.INBOX, subscriptionId = 1)!!
+
+        val part = resolver.partsOf(1).single()
+        assertEquals(clean, part["text"])
+        assertEquals("Noël 😀", resolver.message(1)!!["sub"])
+        val loaded = store.load(uri)!!
+        assertEquals(clean.toByteArray(Charsets.UTF_8).toList(), loaded.body!!.partAt(0)!!.data!!.toList())
+    }
+
+    @Test
     fun loadRebuildsThePduThatWasPersisted() {
         val body = PduBody().apply {
             add(PduPart().named("smil.xml", PduPart.APP_SMIL, "<smil/>".toByteArray()))

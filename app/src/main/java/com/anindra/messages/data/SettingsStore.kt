@@ -88,6 +88,7 @@ class SettingsStore(context: Context) {
         const val KEY_EUC_KR_REPAIR_DONE = "euc_kr_repair_done"
         const val KEY_CJK_REPAIR_DONE = "cjk_repair_done"
         const val KEY_CP1252_REPAIR_DONE = "cp1252_repair_done"
+        const val KEY_PROVIDER_MOJIBAKE_REPAIR_DONE = "provider_mojibake_repair_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -262,6 +263,15 @@ class SettingsStore(context: Context) {
     var cp1252RepairDone: Boolean
         get() = prefs.getBoolean(KEY_CP1252_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_CP1252_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: the system provider's own copy of an MMS caption may still
+     * carry the mojibake repaired only in this app's database (#696), so other
+     * apps and backup tools keep reading the broken text until it is rewritten.
+     */
+    var providerMojibakeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_PROVIDER_MOJIBAKE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_PROVIDER_MOJIBAKE_REPAIR_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""

@@ -45,6 +45,50 @@ query also used `subject` and always failed.
   `scripts/test-mms-subject-column.sh` seeds a subject-only MMS and asserts it
   imports (fails 2/2 before the fix, passes after).
 
+## #696 Provider copies still garbled after the display fix (2026-12-26)
+
+The reporter confirmed the on-screen repair worked, then found that a backup
+tool or another SMS app still read `Ã§` and garbled emojis (#696 comment
+8075324552). The real cause was in our inbound MMS store: the downloaded PDU's
+UTF-8 caption bytes were written into the provider TEXT column as an
+ISO-8859-1 string (`new String(bytes, ISO_8859_1)`), so `ç` became `Ã§` in the
+system provider that other apps and backups read. The old display repair then
+unwound that mojibake only in this app.
+
+- `TelephonyMmsStore` now decodes text parts using the part's declared charset
+  and writes real Unicode into the provider TEXT columns; encoded headers,
+  addresses and loaded part bytes follow the same convention.
+- Inbound SMS bodies are written back to `content://sms` during sync and on the
+  live receiver insert; MMS text parts (both `text` column and data-file backed)
+  and the `subject` fallback are rewritten as UTF-8. Best-effort, so a
+  non-default handler keeps its local repair.
+- A new one-shot `providerMojibakeRepairDone` pass rewrites MMS rows already
+  stored before this change (complete rows are skipped by the import); newly
+  imported MMS are repaired as they arrive.
+- Tests: `TelephonyMmsStoreTest.nonAsciiTextIsStoredDecodedNotAsLatin1Bytes`,
+  `ProviderMojibakeRepairTest` covers sync wiring, the SMS body column, MMS
+  part/subject write-back, targeted new-MMS write-back and the SmsReceiver
+  insert. Regression: `scripts/test-issue-696-provider-repair.sh` asserts both
+  provider rows read clean and local bodies still match.
+
+## #720 Provider mojibake repair corrupts clean cp1252 SMS (2026-12-27)
+
+Clean cp1252 punctuation beside an accented letter can spell valid UTF-8 for a
+CJK character: `é` (0xE9) followed by `…` (0x85) and `”` (0x94) decodes as
+U+9154 (`酔`). `Mojibake.repair` accepted that as mojibake and the new provider
+write-back persisted `café…”` as `caf酔` into both `content://sms` and the local
+database.
+
+- `Mojibake.repairRun` now rejects a non-Latin decode when the run contains
+  printable cp1252 replacements and no C1 control — the same rule
+  `repairWindows1252` already used — so clean Western text stays untouched.
+- `MojibakeTest.leavesCleanCp1252TextThatLooksLikeUtf8Alone` pins the exact
+  `café…”` case and idempotence.
+- Regression: `scripts/test-provider-mojibake-clean.sh` seeds a clean
+  `café…”` SMS and a genuinely mangled SMS; fails 3 checks on the pre-fix
+  build, passes 7/0 after. Verified on emulator-5556 with provider and local
+  rows both still `café…”` and mangled `Déjà vu ça 😀` repaired.
+
 ## #669 gallery: swipe between pictures, keep scroll position (2026-12-25)
 
 Following up alekksander's report on the per-contact gallery: opening a
