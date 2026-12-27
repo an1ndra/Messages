@@ -1081,6 +1081,24 @@ fun ChatScreen(
     // OEM that overstates the inset would otherwise hand the tray a slot the
     // size of the window.
     val imeBottom = imeBottomDp()
+    // A keyboard open/resize repositions every chat row. Placement and fade
+    // animations on LazyColumn items then start from the old, now-clipped
+    // offsets, leaving the thread blank until the spring settles; snap instead
+    // while the IME is up and briefly after it closes.
+    val imeOpen = imeBottom > 0.dp
+    var imeRecentlyOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(imeOpen) {
+        if (imeOpen) {
+            imeRecentlyOpen = true
+        } else if (imeRecentlyOpen) {
+            delay(450)
+            imeRecentlyOpen = false
+        }
+    }
+    val animateItemPlacement = ChatScrollFollow.shouldAnimateItemPlacement(
+        imeOpen = imeOpen,
+        imeRecentlyOpen = imeRecentlyOpen
+    )
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The keyboard's inset already covers the navigation bar's strip, and the
     // bar's own column pads that separately: without taking one out, the
@@ -2460,7 +2478,13 @@ fun ChatScreen(
                         Modifier
                             .fillMaxWidth()
                             .animateItem(
-                                placementSpec = motionSpring<IntOffset>(LocalReduceMotion.current)
+                                fadeInSpec = null,
+                                placementSpec = if (animateItemPlacement) {
+                                    motionSpring<IntOffset>(LocalReduceMotion.current)
+                                } else {
+                                    null
+                                },
+                                fadeOutSpec = null
                             )
                     ) {
                         if (groupStart) {

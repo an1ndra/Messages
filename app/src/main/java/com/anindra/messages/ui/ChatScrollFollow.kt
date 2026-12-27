@@ -44,6 +44,19 @@ object ChatScrollFollow {
         atBottomBeforeIme && imeHeightPx > 0
 
     /**
+     * Whether chat rows may run their placement animation.
+     *
+     * Opening the keyboard shrinks the list viewport and moves every row; a
+     * placement animation starts them from their old offsets, which are now
+     * clipped below the shortened viewport, so the chat looks blank or faded
+     * for the spring's duration. Snap while the keyboard is up and while it
+     * is settling after closing, keeping placement motion for actual message
+     * arrivals.
+     */
+    fun shouldAnimateItemPlacement(imeOpen: Boolean, imeRecentlyOpen: Boolean): Boolean =
+        !imeOpen && !imeRecentlyOpen
+
+    /**
      * Whether the bottom-follow effect may move the list to the newest row.
      *
      * A search hit the chat has jumped to is a deliberate place to read, not
