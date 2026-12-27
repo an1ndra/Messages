@@ -246,10 +246,10 @@ internal val DarkHighContrastColors = darkColorScheme(
 )
 
 /**
- * The launcher mark's own blue (ic_launcher_background). The one colour that
- * must not follow the theme: About draws the same mark, so a wallpaper palette
- * cannot repaint the app's own icon. Kept here so the drawable and the screen
- * cannot drift apart.
+ * The app mark's brand blue, used by the About screen plate around the white
+ * bubble. The launcher plate paints a periwinkle-to-deep-blue gradient of the
+ * same family (ic_launcher_background), but the mark itself must not follow
+ * the theme: a wallpaper palette cannot repaint the app's own icon.
  */
 val AppMarkBlue = Color(0xFF0B57D0)
 
