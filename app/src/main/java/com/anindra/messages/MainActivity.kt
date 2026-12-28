@@ -935,6 +935,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             repo.markMessageStatusSuspend(messageId, "sending")
+            // A deliberate retry supersedes any armed no-data re-send and
+            // starts a fresh budget for it (#717).
+            com.anindra.messages.sms.MmsSendRecheckScheduler.clear(getApplication(), messageId)
             val recipients = repo.conversationRecipients(msg.conversationId)
                 .filter { isPhoneNumber(it) }
                 .ifEmpty { listOf(convo.address) }
