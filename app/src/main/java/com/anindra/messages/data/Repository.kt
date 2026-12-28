@@ -6311,13 +6311,35 @@ class Repository(private val context: Context) {
             val providerUri = android.provider.Telephony.Sms.CONTENT_URI
 
             // One read of the live ids, instead of a per-row existence query.
+            // Also remember what the provider already holds by content: a
+            // restored backup carries old-device sys_ids, and a second restore
+            // of the same backup would otherwise insert a duplicate copy of
+            // every plain SMS into the system store even when the app DB deduped.
+            fun providerSmsKey(address: String, date: Long, type: Int, body: String): String =
+                "${address.length}:$address|$date|$type|$body"
             val live = HashSet<Long>()
+            val providerContent = HashMap<String, Long>()
             runCatching {
                 resolver.query(
-                    providerUri, arrayOf(android.provider.Telephony.Sms._ID),
+                    providerUri,
+                    arrayOf(
+                        android.provider.Telephony.Sms._ID,
+                        android.provider.Telephony.Sms.ADDRESS,
+                        android.provider.Telephony.Sms.DATE,
+                        android.provider.Telephony.Sms.TYPE,
+                        android.provider.Telephony.Sms.BODY
+                    ),
                     null, null, null
                 )?.use { c ->
-                    while (c.moveToNext()) live.add(c.getLong(0))
+                    while (c.moveToNext()) {
+                        val id = c.getLong(0)
+                        live.add(id)
+                        val address = c.getString(1) ?: continue
+                        val date = c.getLong(2)
+                        val type = c.getInt(3)
+                        val body = c.getString(4) ?: ""
+                        providerContent.putIfAbsent(providerSmsKey(address, date, type, body), id)
+                    }
                 }
             }.onFailure {
                 // Without a readable provider nothing can be written anyway, and
@@ -6341,18 +6363,28 @@ class Repository(private val context: Context) {
                     val address = c.getString(1) ?: continue
                     val body = c.getString(2) ?: continue
                     val isMe = c.getInt(4) == 1
+                    val date = c.getLong(3)
+                    val smsType = if (isMe) android.provider.Telephony.Sms.MESSAGE_TYPE_SENT
+                        else android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                    val existing = providerContent[providerSmsKey(address, date, smsType, body)]
+                    if (existing != null && live.contains(existing)) {
+                        // Already in the system store (e.g. a re-restore of a
+                        // cross-device backup): link it instead of duplicating.
+                        linked.add(localId to existing)
+                        if (linked.size >= MIRROR_FLUSH_EVERY) {
+                            writeBackSysIds(linked)
+                            linked.clear()
+                        }
+                        continue
+                    }
                     attempted++
                     val cv = ContentValues().apply {
                         put(android.provider.Telephony.Sms.ADDRESS, address)
                         put(android.provider.Telephony.Sms.BODY, body)
-                        put(android.provider.Telephony.Sms.DATE, c.getLong(3))
+                        put(android.provider.Telephony.Sms.DATE, date)
                         put(android.provider.Telephony.Sms.READ, 1)
                         put(android.provider.Telephony.Sms.SEEN, 1)
-                        put(
-                            android.provider.Telephony.Sms.TYPE,
-                            if (isMe) android.provider.Telephony.Sms.MESSAGE_TYPE_SENT
-                            else android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
-                        )
+                        put(android.provider.Telephony.Sms.TYPE, smsType)
                         val pStatus = when (c.getString(5)) {
                             "failed" -> android.provider.Telephony.Sms.STATUS_FAILED
                             "sent", "delivered" -> android.provider.Telephony.Sms.STATUS_COMPLETE
@@ -6365,6 +6397,7 @@ class Repository(private val context: Context) {
                     val sysId = resolver.insert(providerUri, cv)?.lastPathSegment?.toLongOrNull() ?: -1L
                     if (sysId > 0) {
                         live.add(sysId)
+                        providerContent.putIfAbsent(providerSmsKey(address, date, smsType, body), sysId)
                         linked.add(localId to sysId)
                     }
                     // Written back in batches: one transaction per few hundred
