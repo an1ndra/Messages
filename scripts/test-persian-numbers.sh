@@ -18,6 +18,11 @@ PASS=0; FAIL=0
 ok()  { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
 bad() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
 
+for p in READ_SMS RECEIVE_SMS READ_CONTACTS POST_NOTIFICATIONS READ_PHONE_STATE CALL_PHONE READ_PHONE_NUMBERS; do
+    adb_ shell pm grant "$PKG" "android.permission.$p" >/dev/null 2>&1 || true
+done
+adb_su "cmd role add-role-holder android.app.role.SMS $PKG" >/dev/null 2>&1 || true
+
 info "Seed RTL and LTR messages"
 adb_ emu sms send "$RTL_NUM" "شماره 0999 862 0453" >/dev/null 2>&1
 adb_ emu sms send "$LTR_NUM" "test 0999 862 0453" >/dev/null 2>&1

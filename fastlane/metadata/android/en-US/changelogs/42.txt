@@ -1,0 +1,8 @@
+New in 1.0.39:
+• Tap numbers and codes in messages for selection toolbar and dialler.
+• Per-contact gallery by date with swipe browsing and durations.
+• Restyled search, in-chat highlights and fast-scroll rails.
+• Archive Lock, mark read/unread and new empty states.
+• Backup keeps attachments, avatars, settings, groups and stars, safely even if interrupted or large.
+• MMS retries when data returns; reactions, OTP formats and garbled text fixed.
+• Notification and keyboard fixes.

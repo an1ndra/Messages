@@ -40,7 +40,7 @@ adb_ shell am force-stop "$PKG"; sleep 1
 adb_ shell am start -n "$ACT" >/dev/null 2>&1; sleep 5
 
 info "Open the thread"
-C=$(layout_center "$NAME") || { bad "seeded conversation not listed"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
+C=$(layout_center "reaction target message") || { bad "seeded conversation not listed"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
 adb_ shell input tap $C
 sleep 4
 

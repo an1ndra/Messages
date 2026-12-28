@@ -2,8 +2,9 @@
 
 How the app is built, how navigation works, and how to verify changes.
 For environment setup see [Developer.md](Developer.md). Agent rules live in the
-root `AGENTS.md`; the project task tracker lives in `scripts/TODO.md`,
-whose test scripts verify everything below.
+root `AGENTS.md`; the project task tracker lives on the Notion `TODO` page
+as `[x]`/`[ ]` checkboxes (updated through the Notion MCP; there is no text `TODO.md` file),
+and the test scripts verify everything below.
 
 ---
 
@@ -128,7 +129,7 @@ Gotchas learned the hard way:
 2. No dead controls — every visible icon must do something real.
 3. No comments unless genuinely non-obvious.
 4. After any change: build → install → run relevant `scripts/test-*.sh` →
-   track completion in `scripts/TODO.md`.
+   track completion in the Notion TODO page via the Notion MCP.
 
 ## 6. Regression guardrails
 

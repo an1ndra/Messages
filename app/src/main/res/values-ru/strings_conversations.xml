@@ -94,4 +94,5 @@
 
     <string name="search_category_places">Места</string>
     <string name="search_category_links">Ссылки</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d из %3$d</string>
 </resources>

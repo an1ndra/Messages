@@ -2,7 +2,7 @@
 
 How the test harness works, how to run tests, and how to add a new regression
 script. For deep internals see [Developer.md](Developer.md); for agent rules see
-the app repo's `../AGENTS.md`; for task status see [TODO.md](TODO.md).
+the app repo's `../AGENTS.md`; for task status see the Notion `TODO` page (`[x]`/`[ ]` checkboxes) through the Notion MCP (no text `TODO.md` file lives in this repo).
 
 ---
 

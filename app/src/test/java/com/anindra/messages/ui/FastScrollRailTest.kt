@@ -180,6 +180,13 @@ class FastScrollRailTest {
     }
 
     @Test
+    fun railDescriptionIsLocalized() {
+        val source = sourceOf("com/anindra/messages/ui/FastScrollRail.kt")
+        assertTrue(source.contains("R.string.fast_scroll_rail_description"))
+        assertFalse(source.contains(" of \$totalItems"))
+    }
+
+    @Test
     fun railLabelsShowDateWithoutTime() {
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.of(2026, 12, 27, 12, 0, 0, 0, zone).toInstant().toEpochMilli()

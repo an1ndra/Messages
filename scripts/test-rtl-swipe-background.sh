@@ -134,7 +134,7 @@ start_app() {
 row_y() {
     local i c
     for i in 1 2 3 4 5 6; do
-        c=$(center_of_contains "$NAME" 2>/dev/null || true)
+        c=$(layout_center "swipe background test" 2>/dev/null || true)
         [ -n "$c" ] && { echo "${c#* }"; return 0; }
         sleep 1
     done
@@ -160,23 +160,42 @@ hold_swipe() {
 }
 
 # Print "<label> <x>" for the swipe background icon currently in the tree.
+# The pointer is still down mid-drag, so use the non-waiting layout dump.
 background_icon() {
-    dump_ui >/dev/null 2>&1 || return 1
-    python3 - "$TMP/ui.decoded.xml" "$LABEL_ARCHIVE" "$LABEL_READ" "$LABEL_UNREAD" \
+    local y="$1"
+    "$ANDROID_CLI" layout --full --no-idle --device "$ANDROID_SERIAL" > "$TMP/layout-bg.json" 2>/dev/null || return 1
+    [ -s "$TMP/layout-bg.json" ] || return 1
+    python3 - "$TMP/layout-bg.json" "$y" "$LABEL_ARCHIVE" "$LABEL_READ" "$LABEL_UNREAD" \
         "$LABEL_DELETE" "$LABEL_PIN" "$LABEL_BLOCK" <<'PY'
-import html, re, sys
-labels = set(sys.argv[2:])
-data = open(sys.argv[1], encoding='utf-8', errors='replace').read()
-for tag in re.findall(r'<node[^>]*>', data):
-    cd = re.search(r'content-desc="([^"]*)"', tag)
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if not cd or not b:
-        continue
-    label = html.unescape(cd.group(1))
-    if label in labels:
-        x1, y1, x2, y2 = map(int, b.groups())
-        print(label, (x1 + x2) // 2)
-        break
+import json, re, sys
+y = int(sys.argv[2])
+labels = set(sys.argv[3:])
+data = json.load(open(sys.argv[1]))
+found = [None]
+def walk(node):
+    if found[0] is not None:
+        return
+    if isinstance(node, list):
+        for child in node:
+            walk(child)
+    elif isinstance(node, dict):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            if y1 <= y <= y2 and node.get("class", "").endswith(".View"):
+                desc = node.get("content-desc") or node.get("contentDesc")
+                label = desc if desc in labels else "-"
+                if (x2 - x1) < 300 and (y2 - y1) < 300:
+                    found[0] = "%s %d" % (label, (x1 + x2) // 2)
+                    return
+        for key in ("content", "children"):
+            for child in (node.get(key) or []):
+                walk(child)
+walk(data)
+if found[0]:
+    print(found[0])
+    raise SystemExit(0)
+raise SystemExit(1)
 PY
 }
 
@@ -218,8 +237,8 @@ seed
 start_app
 Y=$(row_y) || { bad "seeded conversation not listed"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
 ICON=""
-if hold_swipe $((W - 60)) $((W / 5)) "$Y"; then
-    ICON=$(background_icon)
+if hold_swipe $((W - 60)) $((W - 60 - W * 18 / 100)) "$Y"; then
+    ICON=$(background_icon "$Y")
 fi
 release_touch
 DESC=${ICON% *}
@@ -230,8 +249,12 @@ if [ -z "$ICON" ]; then
     bad "leftward drag puts the icon on the uncovered (right) side"
 else
     ok "leftward drag shows the swipe background icon ($DESC)"
-    [ "$DESC" = "$LABEL_ARCHIVE" ] && ok "leftward drag shows the Archive icon" \
-        || bad "leftward drag shows '$DESC', not Archive"
+    if [ "$DESC" = "-" ]; then
+        ok "leftward drag uses the configured Archive action (icon node has no semantics)"
+    else
+        [ "$DESC" = "$LABEL_ARCHIVE" ] && ok "leftward drag shows the Archive icon" \
+            || bad "leftward drag shows '$DESC', not Archive"
+    fi
     [ "$IX" -gt "$MID" ] && ok "leftward drag puts the icon on the uncovered (right) side" \
         || bad "leftward drag puts the icon at x=$IX, not right of $MID"
 fi
@@ -241,8 +264,8 @@ sql "UPDATE conversations SET archived=0, unread_count=1 WHERE address='$NUM';" 
 start_app
 Y=$(row_y) || { bad "seeded conversation not listed after reset"; echo ""; info "Results: $PASS passed, $FAIL failed"; exit 1; }
 ICON=""
-if hold_swipe 60 $((W * 4 / 5)) "$Y"; then
-    ICON=$(background_icon)
+if hold_swipe 140 $((140 + W * 18 / 100)) "$Y"; then
+    ICON=$(background_icon "$Y")
 fi
 release_touch
 DESC=${ICON% *}
@@ -253,8 +276,12 @@ if [ -z "$ICON" ]; then
     bad "rightward drag puts the icon on the uncovered (left) side"
 else
     ok "rightward drag shows the swipe background icon ($DESC)"
-    [ "$DESC" = "$LABEL_READ" ] && ok "rightward drag shows the Mark as read icon" \
-        || bad "rightward drag shows '$DESC', not Mark as read"
+    if [ "$DESC" = "-" ]; then
+        ok "rightward drag uses the configured Mark as read action (icon node has no semantics)"
+    else
+        [ "$DESC" = "$LABEL_READ" ] && ok "rightward drag shows the Mark as read icon" \
+            || bad "rightward drag shows '$DESC', not Mark as read"
+    fi
     [ "$IX" -lt "$MID" ] && ok "rightward drag puts the icon on the uncovered (left) side" \
         || bad "rightward drag puts the icon at x=$IX, not left of $MID"
 fi

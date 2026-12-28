@@ -83,27 +83,40 @@ class SmsStatusReceiver : BroadcastReceiver() {
         val deferForData = disposition ==
             com.anindra.messages.data.MmsRetry.SendDisposition.RETRY_WAIT_FOR_DATA
         val sent = disposition == com.anindra.messages.data.MmsRetry.SendDisposition.SENT
-        if (!deferForData) {
-            MmsPendingSends.rowOf(context, transactionId)?.let { row ->
-                runCatching {
-                    context.contentResolver.update(
-                        row,
-                        ContentValues().apply {
-                            put(
-                                Telephony.Mms.MESSAGE_BOX,
-                                if (sent) Telephony.Mms.MESSAGE_BOX_SENT
-                                else Telephony.Mms.MESSAGE_BOX_FAILED
-                            )
-                        }, null, null
-                    )
-                }.onFailure { MmsTrace.w("MmsSend", "could not move provider row to its final box", it) }
-            } ?: MmsTrace.w("MmsSend", "no provider row for trId=$transactionId")
-        }
+        // Always take the provider row out of the outbox. A deferred no-data
+        // result used to leave it there while the app row stayed "sending"
+        // forever (#717); the retry below hands over a fresh row instead.
+        MmsPendingSends.rowOf(context, transactionId)?.let { row ->
+            runCatching {
+                context.contentResolver.update(
+                    row,
+                    ContentValues().apply {
+                        put(
+                            Telephony.Mms.MESSAGE_BOX,
+                            if (sent) Telephony.Mms.MESSAGE_BOX_SENT
+                            else Telephony.Mms.MESSAGE_BOX_FAILED
+                        )
+                    }, null, null
+                )
+            }.onFailure { MmsTrace.w("MmsSend", "could not move provider row to its final box", it) }
+        } ?: MmsTrace.w("MmsSend", "no provider row for trId=$transactionId")
         val messageId = MmsPendingSends.take(context, transactionId) ?: return
         MmsTrace.i("MmsSend", "MMS result applied id=$messageId disposition=$disposition")
         when {
-            sent -> repo.markMessageStatusSuspend(messageId, "sent")
-            deferForData -> repo.markMessageStatusSuspend(messageId, "sending")
+            sent -> {
+                MmsSendRecheckScheduler.clear(context, messageId)
+                repo.markMessageStatusSuspend(messageId, "sent")
+            }
+            deferForData -> {
+                // Data is off: arm a bounded background re-send. If the budget
+                // is spent, settle as failed so the bubble offers Retry (#717)
+                // instead of sitting on "Sending…" forever.
+                if (MmsSendRecheckScheduler.start(context, messageId)) {
+                    repo.markMessageStatusSuspend(messageId, "sending")
+                } else {
+                    fail(repo, context, messageId)
+                }
+            }
             else -> fail(repo, context, messageId)
         }
     }
@@ -227,6 +240,7 @@ class SmsStatusReceiver : BroadcastReceiver() {
 
     private suspend fun fail(repo: Repository, context: Context, messageId: Long) {
         SendRecheckScheduler.clear(context, messageId)
+        MmsSendRecheckScheduler.clear(context, messageId)
         repo.markMessageStatusSuspend(messageId, "failed")
         val msg = repo.messageByIdSuspend(messageId) ?: return
         val convo = repo.conversationByIdSuspend(msg.conversationId) ?: return

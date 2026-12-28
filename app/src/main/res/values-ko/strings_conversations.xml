@@ -92,4 +92,5 @@
 
     <string name="search_category_places">장소</string>
     <string name="search_category_links">링크</string>
+    <string name="fast_scroll_rail_description">%1$s, %3$d개 중 %2$d번째</string>
 </resources>

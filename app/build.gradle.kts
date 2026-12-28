@@ -17,8 +17,8 @@ android {
         applicationId = "com.anindra.messages"
         minSdk = 29
         targetSdk = 36
-        versionCode = 41
-        versionName = "1.0.38"
+        versionCode = 42
+        versionName = "1.0.39"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -109,6 +109,7 @@ dependencies {
     debugImplementation(libs.androidx.glance.preview)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     // L11 deferred wiring: libs.androidx.compose.ui.test.junit4 is catalogued
     // (BOM-managed) but intentionally not wired yet. BOM 2026.11.01 maps it to
     // 1.13.0, which was not in the local Gradle cache at audit time (only

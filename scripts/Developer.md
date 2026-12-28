@@ -85,7 +85,7 @@ exit $((FAIL > 0))
    `env.sh` vars / `adb_`.
 3. Assert by uiautomator dump; screenshots (`shot`) only as evidence output.
 4. Comments only when genuinely non-obvious.
-5. Update `TODO.md` and check off completed tasks.
+5. Update the Notion `TODO` page (`[x]`/`[ ]` checkboxes) through the Notion MCP and check off completed tasks — never use a text `TODO.md` file.
 
 ## 6. Git workflow
 

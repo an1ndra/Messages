@@ -92,4 +92,5 @@
 
     <string name="search_category_places">مکان‌ها</string>
     <string name="search_category_links">پیوندها</string>
+    <string name="fast_scroll_rail_description">%1$s، %2$d از %3$d</string>
 </resources>

@@ -36,6 +36,9 @@ class SettingsStore(context: Context) {
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    /** Re-reads settings after a restore wrote the preferences directly. */
+    fun refresh() { _revision.value++ }
+
     companion object {
         private const val PREFS_NAME = "messages_settings"
 

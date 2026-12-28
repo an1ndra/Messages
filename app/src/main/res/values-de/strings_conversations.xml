@@ -89,4 +89,5 @@
     <string name="access_open_message">Nachricht öffnen</string>
     <string name="search_category_places">Orte</string>
     <string name="search_category_links">Links</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d von %3$d</string>
 </resources>

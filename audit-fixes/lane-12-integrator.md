@@ -308,7 +308,7 @@ Files per existing split (`strings_chat/settings/conversations.xml`), NOT
    L12-01 before W1/W2 and PASS after (break-the-fix check: revert W1's
    `firstTimeSender = true`, expect the promo check to fail, restore).
 3. Full `scripts/test-*.sh` sweep per AGENTS.md rule 4; track in
-   `scripts/TODO.md`.
+   the Notion TODO page via the Notion MCP.
 
 Lane 12 ran no gradle/emulator/screenshots (per task constraint) and staged
 and committed nothing.

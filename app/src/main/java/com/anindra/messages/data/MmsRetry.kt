@@ -58,8 +58,9 @@ object MmsRetry {
      *
      * - [SENT] — the carrier took it; settle the row as sent.
      * - [RETRY_WAIT_FOR_DATA] — mobile data is off. Nothing was attempted
-     *   against the carrier, so the provider row stays where a retry sweep
-     *   can find it and the app row is *not* failed at the user.
+     *   against the carrier; `SmsStatusReceiver` settles the provider row out
+     *   of the outbox and arms a bounded `MmsSendRecheckWorker` re-send, so the
+     *   app row is not failed at the user right away (#717).
      * - [RETRY_AUTO] — a transient carrier/HTTP failure; the row settles as
      *   failed but retryable within the same attempt budget downloads use.
      * - [RETRY_MANUAL] — an unrecognised code. It settles as failed and only

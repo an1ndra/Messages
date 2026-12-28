@@ -30,9 +30,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for p in READ_SMS RECEIVE_SMS READ_CONTACTS POST_NOTIFICATIONS; do
-    adb_ shell pm grant "$PKG" "android.permission.$p" >/dev/null 2>&1
+for p in READ_SMS RECEIVE_SMS READ_CONTACTS POST_NOTIFICATIONS READ_PHONE_STATE CALL_PHONE READ_PHONE_NUMBERS; do
+    adb_ shell pm grant "$PKG" "android.permission.$p" >/dev/null 2>&1 || true
 done
+adb_su "cmd role add-role-holder android.app.role.SMS $PKG" >/dev/null 2>&1 || true
 
 info "Seed the bank message"
 TS=$(date +%s000)
