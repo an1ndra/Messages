@@ -220,6 +220,25 @@ class BackupRoundTripTest {
             result is Repository.ImportResult.Success
         )
         assertRestored(context, mode)
+
+        if (mode == ImportMode.MERGE && encryptPin == null) {
+            // A second merge of the same backup must not duplicate messages
+            // whose attachment was rewritten to the restored copy.
+            fun count(path: String, table: String): Int =
+                SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                    db.rawQuery("SELECT COUNT(*) FROM $table", null).use { c ->
+                        c.moveToFirst(); c.getInt(0)
+                    }
+                }
+            val path = context.getDatabasePath("messages.db").path
+            val before = count(path, "messages")
+            val again = repo.importDatabase(context, Uri.fromFile(source), null, ImportMode.MERGE)
+            assertTrue(
+                "second merge failed: ${(again as? Repository.ImportResult.Error)?.message}",
+                again is Repository.ImportResult.Success
+            )
+            assertEquals("merging the same backup twice duplicated messages", before, count(path, "messages"))
+        }
     }
 
     @Test

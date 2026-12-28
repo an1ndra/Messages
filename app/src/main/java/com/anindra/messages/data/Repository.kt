@@ -2849,7 +2849,7 @@ class Repository(private val context: Context) {
         val snapshot = createSnapshot(dbFile)
             ?: return exportFailed("Could not snapshot the message database", format)
         try {
-            if (!isValidSqliteFile(snapshot)) {
+            if (!isValidSqliteFile(snapshot) || !isHealthySqliteFile(snapshot)) {
                 return exportFailed("Backup snapshot is not a valid database", format)
             }
             // Carry attachments, avatars and portable settings inside the
@@ -2920,7 +2920,17 @@ class Repository(private val context: Context) {
             val staleBefore = System.currentTimeMillis() - SNAPSHOT_TTL_MS
             dir.listFiles()?.forEach { if (it != target && it.lastModified() < staleBefore) it.delete() }
             runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
-            dbFile.copyTo(target, overwrite = true)
+            // Hold a transaction while copying so a concurrent message write
+            // cannot land in the file mid-copy and leave a torn or stale
+            // snapshot behind; no writes happen on this connection meanwhile.
+            val database = db.writableDatabase
+            database.beginTransaction()
+            try {
+                dbFile.copyTo(target, overwrite = true)
+                database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
             target
         } catch (_: Exception) {
             null
@@ -3375,7 +3385,13 @@ class Repository(private val context: Context) {
                             added++
                         } else {
                             parts.forEachIndexed { index, part ->
-                                val key = if (index == 0) baseKey else "$baseKey|part$index"
+                                val rowBody = if (index == 0) msg.body else ""
+                                val rowBaseKey = if (index == 0) {
+                                    baseKey
+                                } else {
+                                    messageKey(address, msg.timestamp, msg.isMe, rowBody, transport)
+                                }
+                                val key = if (index == 0) rowBaseKey else "$rowBaseKey|part$index"
                                 if (!known.add(key)) {
                                     skipped++
                                     conflicts.count(Conflict.ALREADY_PRESENT)
@@ -3383,7 +3399,7 @@ class Repository(private val context: Context) {
                                 }
                                 val row = database.insert("messages", null, ContentValues().apply {
                                     put("conversation_id", cid)
-                                    put("body", if (index == 0) msg.body else "")
+                                    put("body", rowBody)
                                     put("timestamp", msg.timestamp)
                                     put("is_me", if (msg.isMe) 1 else 0)
                                     put("status", msg.status)
@@ -3494,9 +3510,10 @@ class Repository(private val context: Context) {
         }
         for ((key, count) in counts) {
             keys += key
-            // Multi-attachment imports give the extra rows a deterministic
-            // "|partN" suffix; include those so a repeated import skips them.
-            for (i in 1 until count) keys += "$key|part$i"
+            // Multi-attachment imports give the extra rows (which share an
+            // empty body) a deterministic "|partN" suffix; include those so a
+            // repeated import skips them instead of duplicating every extra part.
+            for (i in 1..count) keys += "$key|part$i"
         }
         return keys
     }
@@ -3600,6 +3617,14 @@ class Repository(private val context: Context) {
                 )
                 return ImportResult.Error("Invalid or corrupted backup file", attempts)
             }
+            if (!isHealthySqliteFile(tempFile)) {
+                tempFile.delete()
+                recordTransfer(
+                    TransferOperation.IMPORT, format.name, mode.name, false,
+                    "Backup failed its integrity check", attempts = attempts
+                )
+                return ImportResult.Error("Invalid or corrupted backup file", attempts)
+            }
 
             // A backup can be older (SQLite upgrades it), the same, or newer.
             // A newer file must never be swapped in: SQLiteOpenHelper refuses to
@@ -3660,15 +3685,24 @@ class Repository(private val context: Context) {
 
             // Backup current DB in case swap fails
             onProgress(countMessages(tempFile))
-            dbFile.copyTo(backupFile, overwrite = true)
 
-            // Close the shared DB, swap files, and reopen
+            // Flush and close the live database before copying it aside: a copy
+            // taken while WAL held recent messages could roll back to a file
+            // missing them if the swap then failed.
+            runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
             db.close()
             try {
-                tempFile.renameTo(dbFile)
-                if (!dbFile.exists()) {
+                dbFile.copyTo(backupFile, overwrite = true)
+                var moved = tempFile.renameTo(dbFile)
+                if (!moved && tempFile.exists()) {
+                    // Some filesystems refuse rename-over-existing; the pre-import
+                    // copy is already on disk, so deleting the destination first is
+                    // recoverable by recoverInterruptedImport if the process dies.
+                    if (dbFile.delete()) moved = tempFile.renameTo(dbFile)
+                }
+                if (!moved || !dbFile.exists() || tempFile.exists()) {
                     // Restore from backup
-                    backupFile.renameTo(dbFile)
+                    if (backupFile.isFile) backupFile.copyTo(dbFile, overwrite = true)
                     db = Db(context)
                     recordTransfer(
                         TransferOperation.IMPORT, format.name, mode.name, false,
@@ -4042,13 +4076,34 @@ class Repository(private val context: Context) {
                                 }
                             }
                         } else {
+                            // Prefer a 1:1 thread when an address also names a
+                            // group (a group started from that chat shares its
+                            // address). Picking the group would file restored
+                            // private messages into the wrong thread.
                             val mergedId = if (existing.contains(address)) {
                                 target.rawQuery(
-                                    "SELECT id FROM conversations WHERE address=?",
+                                    """SELECT c.id FROM conversations c WHERE c.address=?
+                                       ORDER BY (SELECT COUNT(*) FROM conversation_recipients r
+                                                 WHERE r.conversation_id=c.id) ASC, c.id ASC
+                                       LIMIT 1""",
                                     arrayOf(address)
                                 ).use { q -> if (q.moveToFirst()) q.getLong(0) else -1L }
                             } else {
-                                matchConversationId(target, address) ?: -1L
+                                var found = -1L
+                                target.rawQuery(
+                                    """SELECT c.id, c.address FROM conversations c
+                                       ORDER BY (SELECT COUNT(*) FROM conversation_recipients r
+                                                 WHERE r.conversation_id=c.id) ASC, c.id ASC""",
+                                    null
+                                ).use { q ->
+                                    while (q.moveToNext()) {
+                                        if (samePerson(q.getString(1), address)) {
+                                            found = q.getLong(0)
+                                            break
+                                        }
+                                    }
+                                }
+                                found
                             }
                             if (mergedId > 0L) {
                                 conflicts.count(Conflict.CONVERSATION_MERGED)
@@ -4163,12 +4218,17 @@ class Repository(private val context: Context) {
                         val mediaUri = prepared?.mediaUris?.get(rawMedia) ?: rawMedia
                         val reactions = m.getString(LegacyBackupSchema.MERGE_REACTIONS) ?: ""
                         val transport = m.getString(LegacyBackupSchema.MERGE_TRANSPORT) ?: "sms"
+                        // Compare both the original reference and the restored
+                        // copy: an existing live message still points at the old
+                        // URI while a row restored earlier points at the restored
+                        // one, and a merge re-import must not duplicate either.
                         val dup = target.rawQuery(
                             """SELECT 1 FROM messages WHERE conversation_id=? AND timestamp=?
-                               AND is_me=? AND body=? AND transport=? AND media_type=? AND media_uri=?
+                               AND is_me=? AND body=? AND transport=? AND media_type=?
+                               AND (media_uri=? OR media_uri=?)
                                AND (?='sms' OR sys_id=?) LIMIT 1""",
                             arrayOf(tId.toString(), ts.toString(), isMe.toString(), body, transport,
-                                mediaType, mediaUri, transport,
+                                mediaType, mediaUri, rawMedia, transport,
                                 m.getLong(LegacyBackupSchema.MERGE_SYS_ID).toString())
                         ).use { q -> q.moveToFirst() }
                         if (dup) {
@@ -4185,8 +4245,8 @@ class Repository(private val context: Context) {
                         val sysId = if (carried in liveProviderIds) carried else 0L
                         if (sysId > 0) {
                             val dupSys = target.rawQuery(
-                                "SELECT 1 FROM messages WHERE transport=? AND sys_id=? AND media_uri=?",
-                                arrayOf(transport, sysId.toString(), mediaUri)
+                                "SELECT 1 FROM messages WHERE transport=? AND sys_id=? AND (media_uri=? OR media_uri=?)",
+                                arrayOf(transport, sysId.toString(), mediaUri, rawMedia)
                             ).use { q -> q.moveToFirst() }
                             if (dupSys) {
                                 conflicts.count(Conflict.PROVIDER_ID_TAKEN)
@@ -4436,6 +4496,15 @@ class Repository(private val context: Context) {
             false
         }
     }
+
+    /** A valid header is not enough: SQLite must be able to read the pages. */
+    private fun isHealthySqliteFile(file: File): Boolean = runCatching {
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("PRAGMA quick_check", null).use { c ->
+                c.moveToFirst() && c.getString(0).equals("ok", ignoreCase = true)
+            }
+        }
+    }.getOrDefault(false)
 
     /**
      * The newest voice note this account sent or received, for Diagnostics.

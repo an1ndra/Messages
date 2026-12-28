@@ -125,7 +125,7 @@ class BackupCompletenessTest {
         val body = bodyOf(repo, "mergeDatabase")
         assertTrue(
             "the provider-id duplicate check must include the media URI, or the second picture of an album is refused",
-            body.contains("SELECT 1 FROM messages WHERE transport=? AND sys_id=? AND media_uri=?")
+            body.contains("SELECT 1 FROM messages WHERE transport=? AND sys_id=? AND (media_uri=? OR media_uri=?)")
         )
     }
 

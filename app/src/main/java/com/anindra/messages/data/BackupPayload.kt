@@ -80,6 +80,10 @@ object BackupPayload {
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
             .take(8).joinToString("") { "%02x".format(it) }
 
+    private fun shortHashBytes(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .take(8).joinToString("") { "%02x".format(it) }
+
     /** One stored file found in a backup. */
     data class StoredFile(val ref: String, val kind: String, val name: String, val bytes: ByteArray)
 
@@ -240,14 +244,22 @@ object BackupPayload {
                     val bytes = c.getBlob(3) ?: continue
                     when (kind) {
                         KIND_MESSAGE -> {
-                            val target = writeUnique(context, IMPORT_DIR, "restored_${shortHash(ref)}_$name", bytes)
+                            // Include the content hash in the filename: the same
+                            // reference string from two different backups can carry
+                            // different bytes, and overwriting an earlier restored
+                            // file would silently corrupt messages already on this
+                            // device. Identical ref+bytes stay deterministic so a
+                            // repeated import still dedupes.
+                            val nameWithHash = "restored_${shortHash(ref)}_${shortHashBytes(bytes)}_$name"
+                            val target = writeUnique(context, IMPORT_DIR, nameWithHash, bytes)
                             if (target != null) {
                                 media[ref] = fileProviderUri(context, target)
                                 restored++
                             }
                         }
                         KIND_GROUP_AVATAR -> {
-                            val target = writeUnique(context, AVATAR_DIR, "restored_${shortHash(ref)}_$name", bytes)
+                            val nameWithHash = "restored_${shortHash(ref)}_${shortHashBytes(bytes)}_$name"
+                            val target = writeUnique(context, AVATAR_DIR, nameWithHash, bytes)
                             if (target != null) {
                                 avatars[ref] = target.absolutePath
                                 restored++
