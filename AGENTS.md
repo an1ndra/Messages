@@ -128,6 +128,21 @@ Previews live in **`app/src/debug/java/com/anindra/messages/ui/previews/`** (8 f
 - A **ViewModel-taking screen cannot be previewed.** 20 of them do. The fix is the state-hoisted overload the Compose docs describe (stateful wrapper + stateless composable taking plain values) — not a fake ViewModel, which drifts from the real one.
 - To preview a `private` composable, widen it to `internal`. The debug source set is a different directory but the **same Gradle module**, so `internal` is the narrowest visibility that reaches it.
 
+## Release notes (F-Droid + GitHub)
+
+Every release writes **two** note files before tagging:
+
+| File | Audience | Style |
+|---|---|---|
+| `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` | F-Droid / Play store | Short: ≤ 500 characters, ≤ 7 `•` bullets, no issue numbers |
+| `docs/releases/v<versionName>.md` | GitHub release | Detailed: `###` themed sections, every user-visible change with issue and PR links |
+
+- The AI agent (OpenCode, `release-notes` skill/command) generates both from the commits since the last stable tag. Never invent a change that is not in the diff.
+- `docs/releases/v<versionName>.md` must start with `### New in <versionName>` (or `### Fixes since <versionName>`) and include links like `([#717](https://github.com/an1ndra/Messages/issues/717), [PR #766](https://github.com/an1ndra/Messages/pull/766))`.
+- Do **not** put the toolchain block, `**Full Changelog**` link, or VirusTotal report in that file. The `Release` workflow requires the file at tag time, prepends the toolchain block, wraps the notes in markers and appends the comparison link.
+- After release, editing `docs/releases/v<versionName>.md` on `Develop` auto-updates the matching GitHub release through `Sync GitHub release notes` (only the marked notes block changes; toolchain/compare/VirusTotal are preserved). `workflow_dispatch` can sync a tag manually.
+- See `docs/releases/README.md` and `scripts/test-release-notes.sh`.
+
 ## Hard rules
 
 1. M3 color roles only — no hex colors outside `Theme.kt` seeds + GM avatar palette.

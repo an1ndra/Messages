@@ -1,0 +1,69 @@
+name: Sync GitHub release notes
+
+on:
+  push:
+    branches: [Develop]
+    paths:
+      - "docs/releases/v*.md"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to update (e.g. v1.0.39)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-notes-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Update published release notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Replace notes in the matching GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=()
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ inputs.tag }}"
+            f="docs/releases/${tag}.md"
+            if [ ! -s "$f" ]; then
+              echo "::error::$f is missing"
+              exit 1
+            fi
+            files+=("$f")
+          else
+            while IFS= read -r f; do
+              [ -n "$f" ] && [ -s "$f" ] && files+=("$f")
+            done < <(git diff --name-only HEAD^ HEAD -- 'docs/releases/v*.md')
+          fi
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No release note files changed"
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            tag=$(basename "$f" .md)
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              echo "Skip $tag: no published release yet"
+              continue
+            fi
+            gh release view "$tag" --json body --jq .body > /tmp/current-release-body.md
+            python3 scripts/update-release-notes.py \
+              --body /tmp/current-release-body.md \
+              --notes "$f" \
+              --out /tmp/updated-release-body.md
+            gh release edit "$tag" --notes-file /tmp/updated-release-body.md
+            echo "Updated GitHub release $tag from $f"
+          done
