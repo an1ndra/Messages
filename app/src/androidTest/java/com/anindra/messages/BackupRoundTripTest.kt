@@ -177,7 +177,7 @@ class BackupRoundTripTest {
         assertEquals(3, File(ownerPath!!).readBytes().size)
     }
 
-    private fun runMode(mode: ImportMode) {
+    private fun runMode(mode: ImportMode, encryptPin: String? = null) {
         val dir = File(base.cacheDir, "backup-roundtrip-${mode.name}-${System.nanoTime()}").apply { mkdirs() }
         val context = ctxFor(dir)
         val ownerPath = File(File(base.filesDir, "owner").apply { mkdirs() }, "avatar")
@@ -188,6 +188,16 @@ class BackupRoundTripTest {
         copyLiveToBackup(live, backup)
         val captured = BackupPayload.capture(context, backup)
         assertTrue("payload captured media/avatars/settings", captured >= 2)
+        var source = backup
+        if (encryptPin != null) {
+            val encrypted = File(dir, "backup.enc")
+            backup.inputStream().use { input ->
+                encrypted.outputStream().use { output ->
+                    com.anindra.messages.data.BackupCrypto.encryptWithPin(input, output, encryptPin)
+                }
+            }
+            source = encrypted
+        }
 
         // Simulate the original app data being gone before restoring.
         for (suffix in listOf("", "-wal", "-shm")) File(live.path + suffix).delete()
@@ -204,7 +214,7 @@ class BackupRoundTripTest {
         // The app always has a live database file open; make sure the test's
         // fresh empty one exists before the replace path copies it aside.
         repo.scheduledMessagesBlocking()
-        val result = repo.importDatabase(context, Uri.fromFile(backup), null, mode)
+        val result = repo.importDatabase(context, Uri.fromFile(source), encryptPin, mode)
         assertTrue(
             "import ${mode.name} failed: ${(result as? Repository.ImportResult.Error)?.message}",
             result is Repository.ImportResult.Success
@@ -220,5 +230,10 @@ class BackupRoundTripTest {
     @Test
     fun replaceRestoreKeepsEverything() {
         runMode(ImportMode.REPLACE)
+    }
+
+    @Test
+    fun pinEncryptedRestoreKeepsEverything() {
+        runMode(ImportMode.REPLACE, encryptPin = "123456")
     }
 }
