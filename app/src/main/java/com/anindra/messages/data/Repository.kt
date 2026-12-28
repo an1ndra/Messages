@@ -2812,7 +2812,7 @@ class Repository(private val context: Context) {
                 resolver.query(
                     MediaStore.Files.getContentUri("external"),
                     arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING}=0",
                     arrayOf(Environment.DIRECTORY_DOCUMENTS + "/Messages%"),
                     null
                 )?.use { c ->
@@ -2862,12 +2862,16 @@ class Repository(private val context: Context) {
             }
             val stamp = System.currentTimeMillis()
             val name = "messages_backup_${stamp}$extension"
-            val tempName = "messages_backup_${stamp}$extension.partial"
-            // Write under a .partial name and rename only after the stream is
-            // complete, so a process killed mid-backup never leaves a truncated
-            // file that looks like a real backup (or rotation counts as one).
-            val target = createBackupTarget(context, tempName) ?: return exportFailed(
-                if (settings.backupTreeUri.isNotEmpty()) "Cannot write to the chosen backup folder"
+            // For a SAF tree write a hidden-in-name .partial and rename after;
+            // for MediaStore write the final name with IS_PENDING=1 so a kill
+            // mid-write leaves an invisible pending row, published only once
+            // complete (MediaStore refuses a pending display-name rename on 10).
+            val customTree = settings.backupTreeUri.isNotEmpty()
+            val tempName = "messages_backup_${stamp}.partial"
+            val target = createBackupTarget(
+                context, if (customTree) tempName else name
+            ) ?: return exportFailed(
+                if (customTree) "Cannot write to the chosen backup folder"
                 else "Cannot write to Documents/Messages",
                 format
             )
@@ -2887,7 +2891,7 @@ class Repository(private val context: Context) {
                     if (written <= 0L) {
                         context.contentResolver.delete(target, null, null)
                         exportFailed("Backup file was written empty", format, outcome.attempts)
-                    } else if (!finalizeBackupTarget(context, target, name)) {
+                    } else if (!finalizeBackupTarget(context, target, if (customTree) name else null)) {
                         context.contentResolver.delete(target, null, null)
                         exportFailed("Could not finalize the backup file", format, outcome.attempts)
                     } else {
@@ -2976,20 +2980,18 @@ class Repository(private val context: Context) {
         }
     }
 
-    /** Publishes the completed temp document under its real backup name. */
+    /** Publishes the completed document (SAF rename, or MediaStore pending off). */
     private fun finalizeBackupTarget(
         context: Context,
         target: android.net.Uri,
-        finalName: String
+        finalName: String?
     ): Boolean = runCatching {
         val resolver = context.contentResolver
-        val custom = settings.backupTreeUri.takeIf { it.isNotEmpty() }
-        if (custom != null) {
+        if (finalName != null) {
             android.provider.DocumentsContract.renameDocument(resolver, target, finalName) != null
         } else {
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, finalName)
-                runCatching { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
             resolver.update(target, values, null, null) > 0
         }

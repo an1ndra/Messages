@@ -12,7 +12,7 @@ set -euo pipefail
 #   → in-app PIN backup    → wipe provider + pm clear app (fresh phone) →
 #   in-app import (Restore replace all) → provider must regain 2 rows →
 #   AOSP Messaging shows the thread → SMS Import/Export exports "2 SMS(s)".
-# PIN="${PIN:-1234}" overrides the test PIN.
+# PIN="${PIN:-123456}" overrides the test PIN.
 export ADB="${ADB:-$HOME/android/platform-tools/adb}"
 source "$(dirname "$0")/env.sh"
 
@@ -46,7 +46,7 @@ greps_ui() { grep -F -q "$1" "$TMP/ui.xml"; }
 
 PROVDB=/data/data/com.android.providers.telephony/databases/mmssms.db
 BACKDIR="storage/emulated/0/Documents/Messages"
-PIN="${PIN:-1234}"
+PIN="${PIN:-123456}"
 ADDR="+15551234566"
 
 provider_count() { adb_ shell "sqlite3 $PROVDB 'SELECT COUNT(*) FROM sms;'" 2>/dev/null | tr -dc '0-9'; }
@@ -57,13 +57,11 @@ adb_ root >/dev/null 2>&1 || true
 sleep 1
 [ "$(adb_ shell echo ok)" = "ok" ] || { echo "[fail] device not reachable"; exit 1; }
 adb_ shell pm clear "$PKG" >/dev/null 2>&1 || true
-for p in READ_SMS RECEIVE_SMS SEND_SMS READ_CONTACTS POST_NOTIFICATIONS; do
-  adb_ shell pm grant "$PKG" android.permission.$p 2>/dev/null || true
-done
+bash "$(dirname "$0")/grant-permissions.sh" >/dev/null 2>&1 || true
 
 # 1. Fresh provider + seed 2 inbound SMS through the emulator radio.
 echo "== Step 1: seed baseline (provider 2 / local 2) =="
-adb_ shell "sqlite3 $PROVDB 'DELETE FROM canonical_addresses; DELETE FROM threads; DELETE FROM sms;'" 2>/dev/null || true
+adb_ shell "sqlite3 $PROVDB 'DELETE FROM part; DELETE FROM addr; DELETE FROM pdu; DELETE FROM threads; DELETE FROM sms; DELETE FROM canonical_addresses; DELETE FROM attachments;'" 2>/dev/null || true
 [ "$(provider_count)" = "0" ] || { echo "[fail] provider not empty"; exit 1; }
 adb_ emu sms send "$ADDR" "Mirror test message one"
 adb_ emu sms send "$ADDR" "Mirror test message two"
@@ -100,12 +98,10 @@ echo "[ok] newest backup: $NEWEST"
 
 # 3. Wipe BOTH the provider and the app → "fresh phone" state.
 echo "== Step 3: simulate fresh phone (wipe provider + app) =="
-adb_ shell "sqlite3 $PROVDB 'DELETE FROM canonical_addresses; DELETE FROM threads; DELETE FROM sms;'" 2>/dev/null || true
+adb_ shell "sqlite3 $PROVDB 'DELETE FROM part; DELETE FROM addr; DELETE FROM pdu; DELETE FROM threads; DELETE FROM sms; DELETE FROM canonical_addresses; DELETE FROM attachments;'" 2>/dev/null || true
 [ "$(provider_count)" = "0" ] || { echo "[fail] provider still has rows"; exit 1; }
 adb_ shell pm clear "$PKG" >/dev/null 2>&1
-for p in READ_SMS RECEIVE_SMS SEND_SMS READ_CONTACTS POST_NOTIFICATIONS; do
-  adb_ shell pm grant "$PKG" android.permission.$p 2>/dev/null || true
-done
+bash "$(dirname "$0")/grant-permissions.sh" >/dev/null 2>&1 || true
 adb_ shell cmd role add-role-holder android.app.role.SMS "$PKG" >/dev/null 2>&1 || true
 
 # 4. Import the backup (Restore replace all). This is the code path that must mirror.
