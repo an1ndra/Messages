@@ -4225,11 +4225,9 @@ class Repository(private val context: Context) {
                         val dup = target.rawQuery(
                             """SELECT 1 FROM messages WHERE conversation_id=? AND timestamp=?
                                AND is_me=? AND body=? AND transport=? AND media_type=?
-                               AND (media_uri=? OR media_uri=?)
-                               AND (?='sms' OR sys_id=?) LIMIT 1""",
+                               AND (media_uri=? OR media_uri=?) LIMIT 1""",
                             arrayOf(tId.toString(), ts.toString(), isMe.toString(), body, transport,
-                                mediaType, mediaUri, rawMedia, transport,
-                                m.getLong(LegacyBackupSchema.MERGE_SYS_ID).toString())
+                                mediaType, mediaUri, rawMedia)
                         ).use { q -> q.moveToFirst() }
                         if (dup) {
                             conflicts.count(Conflict.ALREADY_PRESENT)

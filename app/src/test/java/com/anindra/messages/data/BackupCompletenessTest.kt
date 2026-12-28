@@ -85,7 +85,7 @@ class BackupCompletenessTest {
     @Test
     fun restoreExtractsAndRewritesThePayload() {
         val prepare = bodyOf(payload, "prepare")
-        assertTrue("files are extracted into app storage", prepare.contains("writeUnique(context, IMPORT_DIR"))
+        assertTrue("files are extracted into app storage", prepare.contains("extractBlob(") && payload.contains("IMPORT_DIR"))
         assertTrue("media and avatars are rewritten by reference", payload.contains("rewriteSwappedDatabase"))
         val mergeBody = bodyOf(repo, "mergeDatabase")
         assertTrue("merged rows point at the restored media", mergeBody.contains("prepared?.mediaUris?.get(rawMedia) ?: rawMedia"))

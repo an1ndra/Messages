@@ -108,6 +108,10 @@ object BackupPayload {
             // it in rollback-journal mode so the extra rows live in the copied
             // file itself, not in a sidecar -wal the caller would not carry.
             runCatching { database.rawQuery("PRAGMA journal_mode=DELETE", null).use { it.moveToFirst() } }
+            // One transaction for all the BLOB inserts: 1200 individual
+            // auto-commits would fsync the snapshot once per attachment.
+            database.beginTransaction()
+            try {
             database.execSQL("DROP TABLE IF EXISTS $FILES_TABLE")
             database.execSQL("DROP TABLE IF EXISTS $META_TABLE")
             database.execSQL(
@@ -188,6 +192,10 @@ object BackupPayload {
                 SQLiteDatabase.CONFLICT_REPLACE
             )
             totalFiles = files
+            database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
         }
         return totalFiles
     }
@@ -236,36 +244,37 @@ object BackupPayload {
         }
 
         SQLiteDatabase.openDatabase(backupDb.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-            db.rawQuery("SELECT ref, kind, name, bytes FROM $FILES_TABLE", null).use { c ->
+            // Do not SELECT the BLOB column itself: Android's CursorWindow is
+            // ~2MB and a single photo/video row over that throws
+            // SQLiteBlobTooBigException. Read row metadata, then stream each
+            // blob in bounded substr() chunks straight to its file.
+            db.rawQuery("SELECT ref, kind, name, length(bytes) FROM $FILES_TABLE", null).use { c ->
                 while (c.moveToNext()) {
                     val ref = c.getString(0) ?: continue
                     val kind = c.getString(1) ?: continue
                     val name = c.getString(2) ?: "file"
-                    val bytes = c.getBlob(3) ?: continue
+                    val size = c.getLong(3)
+                    if (size <= 0L) continue
                     when (kind) {
                         KIND_MESSAGE -> {
-                            // Include the content hash in the filename: the same
-                            // reference string from two different backups can carry
-                            // different bytes, and overwriting an earlier restored
-                            // file would silently corrupt messages already on this
-                            // device. Identical ref+bytes stay deterministic so a
-                            // repeated import still dedupes.
-                            val nameWithHash = "restored_${shortHash(ref)}_${shortHashBytes(bytes)}_$name"
-                            val target = writeUnique(context, IMPORT_DIR, nameWithHash, bytes)
+                            val target = extractBlob(
+                                db, context, IMPORT_DIR, ref, name, size
+                            )
                             if (target != null) {
                                 media[ref] = fileProviderUri(context, target)
                                 restored++
                             }
                         }
                         KIND_GROUP_AVATAR -> {
-                            val nameWithHash = "restored_${shortHash(ref)}_${shortHashBytes(bytes)}_$name"
-                            val target = writeUnique(context, AVATAR_DIR, nameWithHash, bytes)
+                            val target = extractBlob(
+                                db, context, AVATAR_DIR, ref, name, size
+                            )
                             if (target != null) {
                                 avatars[ref] = target.absolutePath
                                 restored++
                             }
                         }
-                        KIND_OWNER_AVATAR -> ownerBytes = bytes
+                        KIND_OWNER_AVATAR -> ownerBytes = readBlobBytes(db, ref, size)
                     }
                 }
             }
@@ -280,18 +289,76 @@ object BackupPayload {
         }
     }.getOrNull()
 
-    private fun writeUnique(context: Context, dirName: String, fileName: String, bytes: ByteArray): File? {
-        val safe = safeFileName(fileName)
+    private const val BLOB_CHUNK_BYTES = 256 * 1024
+
+    /** One bounded slice of a stored blob; keeps every CursorWindow row small. */
+    private fun readBlobChunk(db: SQLiteDatabase, ref: String, offset: Long, size: Long): ByteArray? {
+        val take = minOf(BLOB_CHUNK_BYTES.toLong(), size - offset).toInt()
+        if (take <= 0) return ByteArray(0)
+        return db.rawQuery(
+            "SELECT substr(bytes,?,?) FROM $FILES_TABLE WHERE ref=?",
+            arrayOf((offset + 1).toString(), take.toString(), ref)
+        ).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
+    }
+
+    private fun readBlobBytes(db: SQLiteDatabase, ref: String, size: Long): ByteArray? = runCatching {
+        val out = java.io.ByteArrayOutputStream(size.coerceAtMost(16L * 1024 * 1024).toInt())
+        var offset = 0L
+        while (offset < size) {
+            val chunk = readBlobChunk(db, ref, offset, size) ?: return null
+            if (chunk.isEmpty()) return null
+            out.write(chunk)
+            offset += chunk.size
+        }
+        out.toByteArray()
+    }.getOrNull()
+
+    /**
+     * Streams one stored blob into a restored file and names it by reference +
+     * content hash. Content in the name stops a second backup reusing the same
+     * reference string from overwriting an earlier message's restored picture.
+     */
+    private fun extractBlob(
+        db: SQLiteDatabase,
+        context: Context,
+        dirName: String,
+        ref: String,
+        name: String,
+        size: Long
+    ): File? {
         val dir = File(context.filesDir, dirName).apply { mkdirs() }
-        val target = File(dir, safe)
+        val tmp = File.createTempFile("restore-", ".tmp", dir)
         return try {
-            // Same deterministic name means a re-import overwrites its own copy
-            // instead of piling duplicates; it never collides with a live file
-            // because restored files are prefixed "restored_".
-            target.outputStream().use { it.write(bytes) }
-            target
+            val digest = MessageDigest.getInstance("SHA-256")
+            var offset = 0L
+            tmp.outputStream().use { out ->
+                while (offset < size) {
+                    val chunk = readBlobChunk(db, ref, offset, size)
+                        ?: throw java.io.IOException("stored blob $ref truncated at $offset/$size")
+                    if (chunk.isEmpty()) throw java.io.IOException("empty chunk for $ref")
+                    out.write(chunk)
+                    digest.update(chunk)
+                    offset += chunk.size
+                }
+            }
+            val contentTag = digest.digest().take(8).joinToString("") { "%02x".format(it) }
+            val target = File(
+                dir,
+                safeFileName("restored_${shortHash(ref)}_${contentTag}_$name")
+            )
+            if (target.isFile && target.length() == size) {
+                tmp.delete()
+                target
+            } else {
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                }
+                target
+            }
         } catch (t: Throwable) {
-            Log.w(TAG, "could not write restored file $target", t)
+            tmp.delete()
+            Log.w(TAG, "could not write restored file for $ref", t)
             null
         }
     }
@@ -352,18 +419,60 @@ object BackupPayload {
 
     /** Replaces references in a directly swapped database with restored ones. */
     fun rewriteSwappedDatabase(db: SQLiteDatabase, prepared: Prepared) {
-        for ((old, new) in prepared.mediaUris) {
-            db.execSQL("UPDATE messages SET media_uri=? WHERE media_uri=?", arrayOf(new, old))
-        }
-        for ((old, new) in prepared.avatarPaths) {
-            db.execSQL("UPDATE conversations SET group_avatar=? WHERE group_avatar=?", arrayOf(new, old))
+        if (prepared.mediaUris.isEmpty() && prepared.avatarPaths.isEmpty()) return
+        db.beginTransaction()
+        try {
+            if (prepared.mediaUris.isNotEmpty()) {
+                val updates = ArrayList<Pair<Long, String>>()
+                db.rawQuery(
+                    "SELECT id, media_uri FROM messages WHERE media_uri IS NOT NULL AND media_uri != ''",
+                    null
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val newUri = prepared.mediaUris[c.getString(1)] ?: continue
+                        updates += c.getLong(0) to newUri
+                    }
+                }
+                for ((id, newUri) in updates) {
+                    db.execSQL(
+                        "UPDATE messages SET media_uri=? WHERE id=?",
+                        arrayOf<Any?>(newUri, id)
+                    )
+                }
+            }
+            if (prepared.avatarPaths.isNotEmpty()) {
+                val updates = ArrayList<Pair<Long, String>>()
+                db.rawQuery(
+                    "SELECT id, group_avatar FROM conversations WHERE group_avatar IS NOT NULL AND group_avatar != ''",
+                    null
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val newPath = prepared.avatarPaths[c.getString(1)] ?: continue
+                        updates += c.getLong(0) to newPath
+                    }
+                }
+                for ((id, newPath) in updates) {
+                    db.execSQL(
+                        "UPDATE conversations SET group_avatar=? WHERE id=?",
+                        arrayOf<Any?>(newPath, id)
+                    )
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
     }
 
     /** Drops the transport-only payload tables from the live database. */
     fun dropPayloadTables(db: SQLiteDatabase) {
-        runCatching { db.execSQL("DROP TABLE IF EXISTS $FILES_TABLE") }
-        runCatching { db.execSQL("DROP TABLE IF EXISTS $META_TABLE") }
+        var dropped = false
+        if (runCatching { db.execSQL("DROP TABLE IF EXISTS $FILES_TABLE") }.isSuccess) dropped = true
+        if (runCatching { db.execSQL("DROP TABLE IF EXISTS $META_TABLE") }.isSuccess) dropped = true
+        // Dropping a table with hundreds of MB of attachment BLOBs leaves the
+        // pages free inside a still-huge file; compact once so the live DB and
+        // every future backup snapshot are not permanently bloated.
+        if (dropped) runCatching { db.execSQL("VACUUM") }
     }
 
     private fun backupHasTable(dbFile: File, name: String): Boolean = runCatching {

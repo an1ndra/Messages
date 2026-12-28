@@ -44,7 +44,7 @@ class BackupRoundTripTest {
     private fun seed(context: Context, ownerPath: File) {
         val files = base.filesDir
         val photo = File(File(files, "mms-import").apply { mkdirs() }, "roundtrip-photo.jpg")
-        photo.writeBytes(byteArrayOf(1, 2, 3, 4))
+        photo.writeBytes(ByteArray(3 * 1024 * 1024) { (it % 251).toByte() })
         val voice = File(File(files, "mms-import").apply { mkdirs() }, "roundtrip-voice.m4a")
         voice.writeBytes(byteArrayOf(5, 6, 7))
         val avatar = File(File(files, "group-avatars").apply { mkdirs() }, "roundtrip-group.jpg")
@@ -74,7 +74,7 @@ class BackupRoundTripTest {
         )
         w.execSQL(
             """INSERT INTO messages(id,conversation_id,body,timestamp,is_me,status,media_type,media_uri,reactions,sys_id,transport,delivered_at,locked,sub_id,deleted_at,blocked_reason,starred,address)
-               VALUES(10,1,'pic',?,0,'received','image',?,'',0,'mms',?,0,-1,0,'',1,'+15550002222')""",
+               VALUES(10,1,'pic',?,0,'received','image',?,'',555,'mms',?,0,-1,0,'',1,'+15550002222')""",
             arrayOf<Any?>(now, photoUri, now + 10)
         )
         w.execSQL(
@@ -145,7 +145,9 @@ class BackupRoundTripTest {
                 assertEquals("pic", c.getString(0))
                 val picUri = c.getString(1)
                 assertTrue("media rewritten to restored copy: $picUri", picUri.contains("restored_"))
-                assertTrue("restored media resolves", base.contentResolver.openInputStream(Uri.parse(picUri))?.readBytes()?.size == 4)
+                val restoredPhoto = base.contentResolver.openInputStream(Uri.parse(picUri))?.readBytes()
+                assertEquals("large attachment restored byte-for-byte", 3 * 1024 * 1024, restoredPhoto?.size)
+                assertTrue("large attachment content matches", restoredPhoto!![0] == 0.toByte() && restoredPhoto[251] == 0.toByte())
                 assertEquals(1, c.getInt(2))
                 assertEquals("+15550002222", c.getString(3))
                 assertTrue(c.getLong(4) > 0)
