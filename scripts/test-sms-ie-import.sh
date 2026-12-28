@@ -119,7 +119,7 @@ MMS_ROW=$(db_sql "SELECT COUNT(*) FROM messages WHERE body='smsie mms $MARK' AND
 
 IMG=$(db_sql "SELECT media_uri FROM messages WHERE body='smsie mms $MARK';")
 case "$IMG" in
-    *fileprovider/mms/*) pass "MMS image copied into app storage ($IMG)" ;;
+    *fileprovider/mms/*|*fileprovider/mms-import/*) pass "MMS image copied into app storage ($IMG)" ;;
     *) fail "MMS image not stored (media_uri='$IMG')" ;;
 esac
 STORED=$(db_sql "SELECT COUNT(*) FROM messages WHERE body='smsie mms $MARK' AND media_type='image';")

@@ -2852,6 +2852,13 @@ class Repository(private val context: Context) {
             if (!isValidSqliteFile(snapshot)) {
                 return exportFailed("Backup snapshot is not a valid database", format)
             }
+            // Carry attachments, avatars and portable settings inside the
+            // snapshot so a restore does not leave broken media behind (#717
+            // follow-up). Older backups without these tables still import.
+            runCatching { BackupPayload.capture(context, snapshot) }.onFailure {
+                Log.w(TAG_IMPORT, "could not package backup payload", it)
+                return exportFailed("Could not package attachments into the backup", format)
+            }
             val name = "messages_backup_${System.currentTimeMillis()}$extension"
             val target = createBackupTarget(context, name) ?: return exportFailed(
                 if (settings.backupTreeUri.isNotEmpty()) "Cannot write to the chosen backup folder"
@@ -3056,14 +3063,26 @@ class Repository(private val context: Context) {
     }
 
     /** Copies an imported MMS attachment into app storage and returns its URI. */
-    private fun storeImportedImage(bytes: ByteArray, msg: SmsIeBackup.Message): String {
+    private fun storeImportedAttachment(
+        bytes: ByteArray,
+        mime: String,
+        name: String,
+        timestamp: Long,
+        index: Int
+    ): String {
         return try {
             val dir = File(context.filesDir, "mms-import").apply { mkdirs() }
-            val safeName = msg.imageName.ifBlank { "image.${SmsIeBackup.extensionFor(msg.imageMime)}" }
+            val fallback = "part_$index.${SmsIeBackup.extensionFor(mime)}"
+            val safeName = name.ifBlank { fallback }
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val file = File(dir, "${msg.timestamp}_$safeName")
+            val file = File(dir, "${timestamp}_${index}_$safeName")
             file.writeBytes(bytes)
-            "content://${context.packageName}.fileprovider/mms/${file.name}"
+            // FileProvider is the authoritative URI builder: the old hand-made
+            // path did not match the declared <files-path name="mms-import">,
+            // so imported pictures could not be read back after the import.
+            androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            ).toString()
         } catch (_: Exception) {
             ""
         }
@@ -3322,38 +3341,79 @@ class Repository(private val context: Context) {
                             threadKey?.let { groupIds[it] = cid }
                         }
                         val transport = if (msg.isMms) MmsSupport.TRANSPORT_MMS else MmsSupport.TRANSPORT_SMS
-                        val key = messageKey(address, msg.timestamp, msg.isMe, msg.body, transport)
-                        if (!known.add(key)) {
-                            skipped++
-                            conflicts.count(Conflict.ALREADY_PRESENT)
-                            continue
+                        val baseKey = messageKey(address, msg.timestamp, msg.isMe, msg.body, transport)
+                        val parts = msg.attachments.ifEmpty {
+                            msg.imageBytes?.let {
+                                listOf(SmsIeBackup.Attachment(it, msg.imageMime, msg.imageName))
+                            } ?: emptyList()
                         }
-                        val image = msg.imageBytes
-                        val row = database.insert("messages", null, ContentValues().apply {
-                            put("conversation_id", cid)
-                            put("body", msg.body)
-                            put("timestamp", msg.timestamp)
-                            put("is_me", if (msg.isMe) 1 else 0)
-                            put("status", msg.status)
-                            put("transport", transport)
-                            put("media_type", if (image != null) "image" else "text")
-                            put("media_uri", if (image != null) storeImportedImage(image, msg) else "")
-                            // In a group bubble the sender is what labels it.
-                            if (groupKey != null && !msg.isMe) put("address", msg.address)
-                        })
-                        if (row <= 0) {
-                            skipped++
-                            conflicts.count(Conflict.RECORD_UNREADABLE)
-                            continue
+                        var insertedAny = false
+                        if (parts.isEmpty()) {
+                            if (!known.add(baseKey)) {
+                                skipped++
+                                conflicts.count(Conflict.ALREADY_PRESENT)
+                                continue
+                            }
+                            val row = database.insert("messages", null, ContentValues().apply {
+                                put("conversation_id", cid)
+                                put("body", msg.body)
+                                put("timestamp", msg.timestamp)
+                                put("is_me", if (msg.isMe) 1 else 0)
+                                put("status", msg.status)
+                                put("transport", transport)
+                                put("media_type", "text")
+                                put("media_uri", "")
+                                // In a group bubble the sender is what labels it.
+                                if (groupKey != null && !msg.isMe) put("address", msg.address)
+                            })
+                            if (row <= 0) {
+                                skipped++
+                                conflicts.count(Conflict.RECORD_UNREADABLE)
+                                continue
+                            }
+                            insertedAny = true
+                            added++
+                        } else {
+                            parts.forEachIndexed { index, part ->
+                                val key = if (index == 0) baseKey else "$baseKey|part$index"
+                                if (!known.add(key)) {
+                                    skipped++
+                                    conflicts.count(Conflict.ALREADY_PRESENT)
+                                    return@forEachIndexed
+                                }
+                                val row = database.insert("messages", null, ContentValues().apply {
+                                    put("conversation_id", cid)
+                                    put("body", if (index == 0) msg.body else "")
+                                    put("timestamp", msg.timestamp)
+                                    put("is_me", if (msg.isMe) 1 else 0)
+                                    put("status", msg.status)
+                                    put("transport", transport)
+                                    put("media_type", MmsSupport.mediaKind(part.mime))
+                                    put(
+                                        "media_uri",
+                                        storeImportedAttachment(
+                                            part.bytes, part.mime, part.name,
+                                            msg.timestamp, index
+                                        )
+                                    )
+                                    if (groupKey != null && !msg.isMe) put("address", msg.address)
+                                })
+                                if (row <= 0) {
+                                    skipped++
+                                    conflicts.count(Conflict.RECORD_UNREADABLE)
+                                    return@forEachIndexed
+                                }
+                                insertedAny = true
+                                added++
+                            }
                         }
-                        if (!msg.isMe && !msg.read) {
+                        if (insertedAny && !msg.isMe && !msg.read) {
                             database.execSQL(
                                 "UPDATE conversations SET unread_count=unread_count+1 WHERE id=?",
                                 arrayOf(cid)
                             )
                         }
-                        upsertParticipant(database, address)
-                        added++
+                        if (insertedAny) upsertParticipant(database, address)
                     }
                     database.setTransactionSuccessful()
                 } finally {
@@ -3419,13 +3479,24 @@ class Repository(private val context: Context) {
         db.readableDatabase.rawQuery("SELECT id, address FROM conversations", null).use { c ->
             while (c.moveToNext()) addressByConvo[c.getLong(0)] = c.getString(1) ?: ""
         }
+        val counts = HashMap<String, Int>()
         db.readableDatabase.rawQuery(
             "SELECT conversation_id, timestamp, is_me, body, transport FROM messages", null
         ).use { c ->
             while (c.moveToNext()) {
                 val address = addressByConvo[c.getLong(0)] ?: continue
-                keys += messageKey(address, c.getLong(1), c.getInt(2) == 1, c.getString(3) ?: "", c.getString(4) ?: "")
+                val key = messageKey(
+                    address, c.getLong(1), c.getInt(2) == 1,
+                    c.getString(3) ?: "", c.getString(4) ?: ""
+                )
+                counts[key] = (counts[key] ?: 0) + 1
             }
+        }
+        for ((key, count) in counts) {
+            keys += key
+            // Multi-attachment imports give the extra rows a deterministic
+            // "|partN" suffix; include those so a repeated import skips them.
+            for (i in 1 until count) keys += "$key|part$i"
         }
         return keys
     }
@@ -3435,6 +3506,10 @@ class Repository(private val context: Context) {
         val database = db.writableDatabase
         database.beginTransaction()
         try {
+            // scheduled_messages has no foreign key to conversations, so it has
+            // to be cleared explicitly or a replace-import leaves orphan alarms.
+            database.execSQL("DELETE FROM scheduled_messages")
+            database.execSQL("DELETE FROM message_provider_ids")
             database.execSQL("DELETE FROM messages")
             database.execSQL("DELETE FROM conversations")
             database.execSQL("DELETE FROM participants")
@@ -3537,11 +3612,16 @@ class Repository(private val context: Context) {
                 TAG_IMPORT,
                 "backup schema v${backupVersion ?: "unknown"} app v$DB_VERSION ($relation)"
             )
+            // Extract attachments/avatars/settings before the DB work so the
+            // merge can point restored rows at this device's copies. The
+            // files live in new app-owned paths and never overwrite live data.
+            val prepared = BackupPayload.prepare(context, tempFile)
 
             if (mode == ImportMode.MERGE || !BackupSchema.importsDirectly(relation)) {
                 val clearFirst = SmsIeBackupPolicy.clearsExisting(mode)
                 when (val merge = TransferRetry.run {
-                    mergeDatabase(tempFile, onProgress, clearFirst)
+                    if (prepared == null) mergeDatabase(tempFile, onProgress, clearFirst)
+                    else mergeDatabase(tempFile, onProgress, clearFirst, prepared)
                 }) {
                     is TransferRetry.Result.Failure -> {
                         tempFile.delete()
@@ -3558,6 +3638,9 @@ class Repository(private val context: Context) {
                         tempFile.delete()
                         pushLocalMessagesToProvider()
                         reMigrateParticipants()
+                        BackupPayload.apply(context, prepared, replace = clearFirst)
+                        runCatching { ScheduledMessageSender.rescheduleAll(context) }
+                        runCatching { ScheduledNotifications.sync(context) }
                         notifyChanged()
                         val note = if (relation == BackupSchema.Relation.NEWER) {
                             "Restored ${merged.added} message(s) from a newer backup " +
@@ -3596,6 +3679,10 @@ class Repository(private val context: Context) {
                 db = Db(context)
                 // The swapped file carries its own blocklist.
                 blockedCache.clear()
+                // Point the restored rows at the copies extracted on this
+                // device, and keep the payload itself out of the live database.
+                BackupPayload.rewriteSwappedDatabase(db.writableDatabase, prepared)
+                BackupPayload.dropPayloadTables(db.writableDatabase)
                 // A restored backup should be fully visible: lift any
                 // conversations that were in the trash when the backup was made,
                 // and keep them out of the Archive for the same reason (#405).
@@ -3606,6 +3693,9 @@ class Repository(private val context: Context) {
                 // Mirror the restored history into the system SMS store.
                 pushLocalMessagesToProvider()
                 reMigrateParticipants()
+                BackupPayload.apply(context, prepared, replace = true)
+                runCatching { ScheduledMessageSender.rescheduleAll(context) }
+                runCatching { ScheduledNotifications.sync(context) }
                 // Clean up
                 tempFile.delete()
                 backupFile.delete()
@@ -3615,8 +3705,15 @@ class Repository(private val context: Context) {
                 )
                 return ImportResult.Success(null, attempts)
             } catch (e: Exception) {
-                // Restore backup on failure
-                if (!dbFile.exists()) backupFile.renameTo(dbFile)
+                // Restore the pre-import copy even if the new file already
+                // replaced the live path, so a failure half-way through the
+                // post-swap rewrite cannot lose the original history.
+                runCatching { db.close() }
+                if (backupFile.isFile) {
+                    runCatching { backupFile.copyTo(dbFile, overwrite = true) }
+                    File(dbFile.path + "-wal").delete()
+                    File(dbFile.path + "-shm").delete()
+                }
                 db = Db(context)
                 tempFile.delete()
                 val reason = "Database swap failed: ${e.message ?: e.javaClass.simpleName}"
@@ -3742,7 +3839,8 @@ class Repository(private val context: Context) {
     private fun mergeDatabase(
         backupFile: File,
         onProgress: (Int) -> Unit,
-        clearFirst: Boolean = false
+        clearFirst: Boolean = false,
+        prepared: BackupPayload.Prepared? = null
     ): MergeReport {
         val target = db.writableDatabase
         var added = 0
@@ -3765,9 +3863,8 @@ class Repository(private val context: Context) {
             }
             val adopted = LegacyBackupSchema.adoptProviderIds(carriedIds, liveProviderIds)
             val droppedIds = carriedIds.distinct().size - adopted.size
-            val conflicts = LinkedHashMap<String, Int>()
+            conflicts[Conflict.PROVIDER_ID_DROPPED] = droppedIds
             if (droppedIds > 0) {
-                conflicts[Conflict.PROVIDER_ID_DROPPED] = droppedIds
                 Log.i(
                     TAG_IMPORT,
                     "dropped $droppedIds provider id(s) from another device; ${adopted.size} kept"
@@ -3781,6 +3878,7 @@ class Repository(private val context: Context) {
                 }
             }
             val convoMap = HashMap<Long, Long>()
+            val backupConvoAddress = HashMap<Long, String>()
             // Newest message per live conversation, refreshed only when merged rows are newer
             val newest = HashMap<Long, Triple<Long, String, Int>>()
             // Merging rows into a conversation already on this device must not
@@ -3792,6 +3890,80 @@ class Repository(private val context: Context) {
             // Blocked conversations restored before the blocklist table existed
             // still have to show up on the Blocklist screen.
             val restoredBlocks = ArrayList<Pair<String, Long>>()
+
+            // Everything the old row-by-row merge left behind: group rosters,
+            // group titles/avatars, categories, stars, sender labels, scheduled
+            // messages, filing rules and provider links. Read them up front so
+            // one transaction restores a coherent backup.
+            val convExtras = HashMap<Long, LegacyBackupSchema.ConversationExtras>()
+            val conversationColumns = mutableSetOf<String>()
+            backup.rawQuery("PRAGMA table_info(conversations)", null).use { columns ->
+                while (columns.moveToNext()) conversationColumns.add(columns.getString(1))
+            }
+            if (conversationColumns.isNotEmpty()) {
+                runCatching {
+                    backup.rawQuery(
+                        LegacyBackupSchema.conversationExtrasQuery(conversationColumns), null
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            val id = c.getLong(0)
+                            val deletedReason = if (c.isNull(1)) "manual" else c.getString(1)
+                            val groupTitle = if (c.isNull(2)) "" else c.getString(2)
+                            val groupTitleCustom = c.getInt(3)
+                            val providerThreadId = c.getLong(4)
+                            val groupAvatar = if (c.isNull(5)) "" else c.getString(5)
+                            val category = if (c.isNull(6)) "" else c.getString(6)
+                            convExtras[id] = LegacyBackupSchema.ConversationExtras(
+                                deletedReason, groupTitle, groupTitleCustom,
+                                providerThreadId, groupAvatar, category
+                            )
+                        }
+                    }
+                }.onFailure { Log.w(TAG_IMPORT, "could not read extended conversation columns", it) }
+            }
+
+            val backupRecipients = HashMap<Long, MutableList<String>>()
+            if (backupHasTable(backup, "conversation_recipients")) {
+                backup.rawQuery(
+                    "SELECT conversation_id, address FROM conversation_recipients", null
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getLong(0)
+                        val address = c.getString(1) ?: continue
+                        backupRecipients.getOrPut(id) { mutableListOf() }.add(address)
+                    }
+                }
+            }
+
+            // Existing groups keyed by their participant set, so a merged group
+            // rejoins its own thread instead of colliding with another group
+            // that happens to share the primary address.
+            val liveGroupIds = HashMap<String, Long>()
+            run {
+                val byConversation = HashMap<Long, MutableList<String>>()
+                target.rawQuery(
+                    "SELECT conversation_id, address FROM conversation_recipients", null
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        byConversation.getOrPut(c.getLong(0)) { mutableListOf() } += c.getString(1)
+                    }
+                }
+                byConversation.forEach { (id, people) ->
+                    if (people.size > 1) liveGroupIds.putIfAbsent(ImportGroups.key(people), id)
+                }
+            }
+
+            fun providerThreadFor(desired: Long, excludeId: Long = 0L): Long {
+                if (desired <= 0L) return 0L
+                val taken = target.rawQuery(
+                    "SELECT 1 FROM conversations WHERE provider_thread_id=? AND id<>?",
+                    arrayOf(desired.toString(), excludeId.toString())
+                ).use { it.moveToFirst() }
+                return if (taken) 0L else desired
+            }
+
+            val messageMap = HashMap<Long, Long>()
+
             target.beginTransaction()
             try {
                 if (clearFirst) {
@@ -3799,72 +3971,174 @@ class Repository(private val context: Context) {
                     // in place. Inside the merge's own transaction: a failed
                     // import rolls back to the untouched history instead of
                     // leaving nothing behind.
+                    target.execSQL("DELETE FROM message_provider_ids")
+                    target.execSQL("DELETE FROM conversation_recipients")
+                    target.execSQL("DELETE FROM scheduled_messages")
+                    target.execSQL("DELETE FROM category_rules")
                     target.execSQL("DELETE FROM messages")
                     target.execSQL("DELETE FROM conversations")
                     target.execSQL("DELETE FROM participants")
-                    // Replace also owns the per-chat settings and the blocklist:
-                    // the backup's rows are what the restored database should
-                    // have, exactly as the file-swap path leaves them.
                     target.execSQL("DELETE FROM conversation_notifications")
                     target.execSQL("DELETE FROM blocked_numbers")
                 }
-                val conversationColumns = mutableSetOf<String>()
-                backup.rawQuery("PRAGMA table_info(conversations)", null).use { columns ->
-                    while (columns.moveToNext()) conversationColumns.add(columns.getString(1))
-                }
+
                 val conversationQuery = LegacyBackupSchema.conversationsQuery(conversationColumns)
                 backup.rawQuery(conversationQuery, null).use { c ->
                     while (c.moveToNext()) {
+                        val backupId = c.getLong(0)
                         val address = c.getString(1)
+                        val extras = convExtras[backupId] ?: LegacyBackupSchema.ConversationExtras(
+                            "manual", "", 0, 0L, "", ""
+                        )
+                        val mappedAvatar = prepared?.avatarPaths?.get(extras.groupAvatar)
+                            ?: extras.groupAvatar
                         val blocked = c.getInt(LegacyBackupSchema.BLOCKED_INDEX) == 1
                         val blockedAt = c.getLong(LegacyBackupSchema.BLOCKED_AT_INDEX)
                             .takeIf { it > 0 } ?: c.getLong(4)
+                        val deletedAt = c.getLong(11)
+                        val recipients = backupRecipients[backupId].orEmpty()
+                        val groupKey = if (recipients.size > 1) ImportGroups.key(recipients) else null
                         var isNew = false
-                        val tId: Long =
-                            if (existing.contains(address)) {
+                        var tId = -1L
+                        if (groupKey != null) {
+                            val matched = if (clearFirst) null else liveGroupIds[groupKey]
+                            if (matched != null) {
                                 conflicts.count(Conflict.CONVERSATION_MERGED)
-                                target.rawQuery("SELECT id FROM conversations WHERE address=?", arrayOf(address))
-                                    .use { q -> if (q.moveToFirst()) q.getLong(0) else -1L }
+                                existing.add(address)
+                                tId = matched
                             } else {
-                                val mergedId = matchConversationId(target, address)
-                                if (mergedId != null) {
-                                    conflicts.count(Conflict.CONVERSATION_MERGED)
+                                val inserted = target.insert(
+                                    "conversations", null,
+                                    ContentValues().apply {
+                                        put("address", address)
+                                        put("name", c.getString(2))
+                                        put("snippet", c.getString(3))
+                                        put("timestamp", c.getLong(4))
+                                        put("unread_count", c.getInt(5))
+                                        put("last_is_me", c.getInt(6))
+                                        put("archived", if (deletedAt > 0) 0 else c.getInt(7))
+                                        put("pinned", c.getInt(8))
+                                        put("draft", c.getString(9))
+                                        put("draft_date", c.getLong(10))
+                                        put("deleted_at", 0)
+                                        put("deleted_reason", extras.deletedReason)
+                                        put("group_title", extras.groupTitle)
+                                        put("group_title_custom", extras.groupTitleCustom)
+                                        put("provider_thread_id", providerThreadFor(extras.providerThreadId))
+                                        put("group_avatar", mappedAvatar)
+                                        put("category", extras.category)
+                                        put("blocked", if (blocked) 1 else 0)
+                                        put("blocked_at", if (blocked) blockedAt else 0L)
+                                    }
+                                )
+                                if (inserted > 0) {
+                                    isNew = true
+                                    tId = inserted
+                                    liveGroupIds[groupKey] = tId
                                     existing.add(address)
-                                    mergedId
                                 } else {
-                                    existing.add(address)
-                                    val inserted = target.insert(
-                                        "conversations", null,
-                                        ContentValues().apply {
-                                            put("address", address)
-                                            put("name", c.getString(2))
-                                            put("snippet", c.getString(3))
-                                            put("timestamp", c.getLong(4))
-                                            put("unread_count", c.getInt(5))
-                                            put("last_is_me", c.getInt(6))
-                                            put("archived", c.getInt(7))
-                                            put("pinned", c.getInt(8))
-                                            put("draft", c.getString(9))
-                                            put("draft_date", c.getLong(10))
-                                            // 0: lift conversations trashed in the backup
-                                            put("deleted_at", 0)
-                                            // Same: a restored blocked sender belongs
-                                            // under Spam & blocked, not in the inbox.
-                                            put("blocked", if (blocked) 1 else 0)
-                                            put("blocked_at", if (blocked) blockedAt else 0L)
-                                        }
-                                    )
-                                    if (inserted > 0) isNew = true
-                                    inserted
+                                    conflicts.count(Conflict.CONVERSATION_UNRESOLVED)
+                                    continue
                                 }
                             }
+                        } else {
+                            val mergedId = if (existing.contains(address)) {
+                                target.rawQuery(
+                                    "SELECT id FROM conversations WHERE address=?",
+                                    arrayOf(address)
+                                ).use { q -> if (q.moveToFirst()) q.getLong(0) else -1L }
+                            } else {
+                                matchConversationId(target, address) ?: -1L
+                            }
+                            if (mergedId > 0L) {
+                                conflicts.count(Conflict.CONVERSATION_MERGED)
+                                existing.add(address)
+                                tId = mergedId
+                            } else {
+                                val inserted = target.insert(
+                                    "conversations", null,
+                                    ContentValues().apply {
+                                        put("address", address)
+                                        put("name", c.getString(2))
+                                        put("snippet", c.getString(3))
+                                        put("timestamp", c.getLong(4))
+                                        put("unread_count", c.getInt(5))
+                                        put("last_is_me", c.getInt(6))
+                                        put("archived", if (deletedAt > 0) 0 else c.getInt(7))
+                                        put("pinned", c.getInt(8))
+                                        put("draft", c.getString(9))
+                                        put("draft_date", c.getLong(10))
+                                        // 0: lift conversations trashed in the backup
+                                        put("deleted_at", 0)
+                                        put("deleted_reason", extras.deletedReason)
+                                        put("group_title", extras.groupTitle)
+                                        put("group_title_custom", extras.groupTitleCustom)
+                                        put("provider_thread_id", providerThreadFor(extras.providerThreadId))
+                                        put("group_avatar", mappedAvatar)
+                                        put("category", extras.category)
+                                        // Same: a restored blocked sender belongs
+                                        // under Spam & blocked, not in the inbox.
+                                        put("blocked", if (blocked) 1 else 0)
+                                        put("blocked_at", if (blocked) blockedAt else 0L)
+                                    }
+                                )
+                                if (inserted > 0) {
+                                    isNew = true
+                                    tId = inserted
+                                    existing.add(address)
+                                } else {
+                                    conflicts.count(Conflict.CONVERSATION_UNRESOLVED)
+                                    continue
+                                }
+                            }
+                        }
                         if (tId == -1L) continue
-                        convoMap[c.getLong(0)] = tId
+                        convoMap[backupId] = tId
+                        backupConvoAddress[backupId] = address
                         restoredUnread[tId] = c.getInt(5)
                         if (isNew) {
                             createdConversations.add(tId)
                             if (blocked) restoredBlocks.add(address to blockedAt)
+                        } else {
+                            // A matched thread keeps its live values, but a
+                            // field the live row lacks is filled from the backup
+                            // instead of silently discarding it.
+                            val prov = providerThreadFor(extras.providerThreadId, tId)
+                            target.execSQL(
+                                """UPDATE conversations SET
+                                   draft=CASE WHEN draft='' THEN ? ELSE draft END,
+                                   draft_date=CASE WHEN draft='' THEN ? ELSE draft_date END,
+                                   group_title=CASE WHEN (group_title='' OR (group_title_custom=0 AND ?=1)) THEN ? ELSE group_title END,
+                                   group_title_custom=CASE WHEN group_title_custom=0 THEN ? ELSE group_title_custom END,
+                                   group_avatar=CASE WHEN group_avatar='' THEN ? ELSE group_avatar END,
+                                   category=CASE WHEN category='' THEN ? ELSE category END,
+                                   provider_thread_id=CASE WHEN provider_thread_id=0 THEN ? ELSE provider_thread_id END,
+                                   blocked=CASE WHEN blocked=0 THEN ? ELSE blocked END,
+                                   blocked_at=CASE WHEN blocked_at=0 THEN ? ELSE blocked_at END
+                                   WHERE id=?""",
+                                arrayOf<Any?>(
+                                    c.getString(9), c.getLong(10),
+                                    extras.groupTitleCustom, extras.groupTitle,
+                                    extras.groupTitleCustom, mappedAvatar, extras.category,
+                                    prov, if (blocked) 1 else 0, if (blocked) blockedAt else 0L, tId
+                                )
+                            )
+                            if (blocked) restoredBlocks.add(address to blockedAt)
                         }
+                    }
+                }
+
+                // Group memberships and participant rows. Older backups predate
+                // conversation_recipients, so the primary address is used then.
+                for ((backupId, tId) in convoMap) {
+                    val people = backupRecipients[backupId].orEmpty()
+                        .ifEmpty { listOfNotNull(backupConvoAddress[backupId]) }
+                    for (person in people) {
+                        target.execSQL(
+                            "INSERT OR IGNORE INTO conversation_recipients(conversation_id, address) VALUES(?,?)",
+                            arrayOf<Any?>(tId, person)
+                        )
+                        upsertParticipant(target, person)
                     }
                 }
 
@@ -3872,23 +4146,30 @@ class Repository(private val context: Context) {
                 backup.rawQuery("PRAGMA table_info(messages)", null).use { columns ->
                     while (columns.moveToNext()) backupColumns.add(columns.getString(1))
                 }
-                val messageQuery = LegacyBackupSchema.messagesQuery(backupColumns)
+                val messageQuery = LegacyBackupSchema.messagesMergeQuery(backupColumns)
                 backup.rawQuery(messageQuery, null).use { m ->
                     while (m.moveToNext()) {
-                        val tId = convoMap[m.getLong(0)] ?: run {
+                        val oldMessageId = m.getLong(LegacyBackupSchema.MERGE_ID)
+                        val tId = convoMap[m.getLong(LegacyBackupSchema.MERGE_CONVERSATION_ID)] ?: run {
                             conflicts.count(Conflict.CONVERSATION_UNRESOLVED)
                             continue
                         }
-                        val body = m.getString(1)
-                        val ts = m.getLong(2)
-                        val isMe = m.getInt(3)
-                        val transport = m.getString(LegacyBackupSchema.TRANSPORT_INDEX)
+                        val body = m.getString(LegacyBackupSchema.MERGE_BODY)
+                        val ts = m.getLong(LegacyBackupSchema.MERGE_TIMESTAMP)
+                        val isMe = m.getInt(LegacyBackupSchema.MERGE_IS_ME)
+                        val status = m.getString(LegacyBackupSchema.MERGE_STATUS)
+                        val mediaType = m.getString(LegacyBackupSchema.MERGE_MEDIA_TYPE) ?: "text"
+                        val rawMedia = m.getString(LegacyBackupSchema.MERGE_MEDIA_URI) ?: ""
+                        val mediaUri = prepared?.mediaUris?.get(rawMedia) ?: rawMedia
+                        val reactions = m.getString(LegacyBackupSchema.MERGE_REACTIONS) ?: ""
+                        val transport = m.getString(LegacyBackupSchema.MERGE_TRANSPORT) ?: "sms"
                         val dup = target.rawQuery(
                             """SELECT 1 FROM messages WHERE conversation_id=? AND timestamp=?
                                AND is_me=? AND body=? AND transport=? AND media_type=? AND media_uri=?
                                AND (?='sms' OR sys_id=?) LIMIT 1""",
                             arrayOf(tId.toString(), ts.toString(), isMe.toString(), body, transport,
-                                m.getString(5), m.getString(6), transport, m.getLong(8).toString())
+                                mediaType, mediaUri, transport,
+                                m.getLong(LegacyBackupSchema.MERGE_SYS_ID).toString())
                         ).use { q -> q.moveToFirst() }
                         if (dup) {
                             conflicts.count(Conflict.ALREADY_PRESENT)
@@ -3900,12 +4181,12 @@ class Repository(private val context: Context) {
                         // next reconcile then deletes the import as though the
                         // messages had been removed. Kept only when this device's
                         // provider really has the row.
-                        val carried = m.getLong(8)
+                        val carried = m.getLong(LegacyBackupSchema.MERGE_SYS_ID)
                         val sysId = if (carried in liveProviderIds) carried else 0L
                         if (sysId > 0) {
                             val dupSys = target.rawQuery(
-                                "SELECT 1 FROM messages WHERE transport=? AND sys_id=?",
-                                arrayOf(transport, sysId.toString())
+                                "SELECT 1 FROM messages WHERE transport=? AND sys_id=? AND media_uri=?",
+                                arrayOf(transport, sysId.toString(), mediaUri)
                             ).use { q -> q.moveToFirst() }
                             if (dupSys) {
                                 conflicts.count(Conflict.PROVIDER_ID_TAKEN)
@@ -3919,28 +4200,42 @@ class Repository(private val context: Context) {
                                 put("body", body)
                                 put("timestamp", ts)
                                 put("is_me", isMe)
-                                put("status", m.getString(4))
-                                put("media_type", m.getString(5))
-                                put("media_uri", m.getString(6))
-                                put("reactions", m.getString(7))
+                                put("status", status)
+                                put("media_type", mediaType)
+                                put("media_uri", mediaUri)
+                                put("reactions", reactions)
                                 put("sys_id", sysId)
                                 put("transport", transport)
-                                put("locked", m.getInt(9))
-                                put("sub_id", m.getInt(10))
+                                put("delivered_at", m.getLong(LegacyBackupSchema.MERGE_DELIVERED_AT))
+                                put("locked", m.getInt(LegacyBackupSchema.MERGE_LOCKED))
+                                put("sub_id", m.getInt(LegacyBackupSchema.MERGE_SUB_ID))
+                                // Restored history is visible (matching the file-swap path).
+                                put("deleted_at", 0)
+                                put("blocked_reason", m.getString(LegacyBackupSchema.MERGE_BLOCKED_REASON) ?: "")
+                                put("starred", m.getInt(LegacyBackupSchema.MERGE_STARRED))
+                                put("address", m.getString(LegacyBackupSchema.MERGE_ADDRESS) ?: "")
                             }
                         )
-                        if (insertId <= 0) continue
+                        if (insertId <= 0) {
+                            // A refused insert (constraint, disk) is a lost message
+                            // and used to look exactly like a successful merge.
+                            conflicts.count(Conflict.RECORD_UNREADABLE)
+                            if (insertId <= 0) continue
+                        }
+                        messageMap[oldMessageId] = insertId
+                        if (sysId > 0) {
+                            target.execSQL(
+                                """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
+                                   VALUES(?,?,?)""",
+                                arrayOf<Any?>(insertId, transport, sysId)
+                            )
+                        }
                         added++
                         onProgress(added)
-                        // A refused insert (constraint, disk) is a lost message
-                        // and used to look exactly like a successful merge.
-                        if (insertId <= 0) {
-                            conflicts.count(Conflict.RECORD_UNREADABLE)
-                        }
                         if (isMe == 0) {
                             inboundAdded[tId] = (inboundAdded[tId] ?: 0) + 1
                         }
-                        val snippet = when (m.getString(5)) {
+                        val snippet = when (mediaType) {
                             "text" -> body
                             "image" -> "Photo"
                             "video" -> "Video"
@@ -3972,6 +4267,24 @@ class Repository(private val context: Context) {
                     )
                 }
 
+                if (backupHasTable(backup, "message_provider_ids")) {
+                    backup.rawQuery(
+                        "SELECT message_id, transport, sys_id FROM message_provider_ids", null
+                    ).use { p ->
+                        while (p.moveToNext()) {
+                            val newMessageId = messageMap[p.getLong(0)] ?: continue
+                            val transport = p.getString(1) ?: continue
+                            val sysId = p.getLong(2)
+                            if (sysId <= 0L || sysId !in liveProviderIds) continue
+                            target.execSQL(
+                                """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
+                                   VALUES(?,?,?)""",
+                                arrayOf<Any?>(newMessageId, transport, sysId)
+                            )
+                        }
+                    }
+                }
+
                 if (backupHasTable(backup, "blocked_numbers")) {
                     backup.rawQuery("SELECT number,timestamp FROM blocked_numbers", null).use { c ->
                         while (c.moveToNext()) {
@@ -3987,6 +4300,62 @@ class Repository(private val context: Context) {
                         "INSERT OR IGNORE INTO blocked_numbers(number,timestamp) VALUES(?,?)",
                         arrayOf<Any>(address, at)
                     )
+                }
+
+                if (backupHasTable(backup, "scheduled_messages")) {
+                    backup.rawQuery(
+                        "SELECT address,body,timestamp,conversation_id,sub_id FROM scheduled_messages",
+                        null
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            val address = c.getString(0) ?: continue
+                            val body = c.getString(1) ?: continue
+                            val timestamp = c.getLong(2)
+                            val mappedConv = convoMap[c.getLong(3)] ?: 0L
+                            val subId = c.getInt(4)
+                            val already = target.rawQuery(
+                                """SELECT 1 FROM scheduled_messages
+                                   WHERE address=? AND body=? AND timestamp=? AND sub_id=? LIMIT 1""",
+                                arrayOf(address, body, timestamp.toString(), subId.toString())
+                            ).use { it.moveToFirst() }
+                            if (already) continue
+                            target.insert(
+                                "scheduled_messages", null,
+                                ContentValues().apply {
+                                    put("address", address)
+                                    put("body", body)
+                                    put("timestamp", timestamp)
+                                    put("conversation_id", mappedConv)
+                                    put("sub_id", subId)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (backupHasTable(backup, "category_rules")) {
+                    backup.rawQuery(
+                        "SELECT kind,pattern,category FROM category_rules", null
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            val kind = c.getString(0) ?: continue
+                            val pattern = c.getString(1) ?: continue
+                            val category = c.getString(2) ?: continue
+                            val already = target.rawQuery(
+                                "SELECT 1 FROM category_rules WHERE kind=? AND pattern=? AND category=? LIMIT 1",
+                                arrayOf(kind, pattern, category)
+                            ).use { it.moveToFirst() }
+                            if (already) continue
+                            target.insert(
+                                "category_rules", null,
+                                ContentValues().apply {
+                                    put("kind", kind)
+                                    put("pattern", pattern)
+                                    put("category", category)
+                                }
+                            )
+                        }
+                    }
                 }
 
                 // conversation_notifications arrived after v8, so a backup from an

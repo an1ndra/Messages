@@ -141,6 +141,30 @@ class SmsIeBackupTest {
     }
 
     @Test
+    fun keepsEveryMediaPartNotOnlyTheFirstImage() {
+        val json = "{\"m_type\":132,\"msg_box\":1,\"date\":1700000000,\"read\":1," +
+            "\"__sender_address\":{\"address\":\"+15551230004\",\"type\":137}," +
+            "\"__parts\":[{\"ct\":\"text/plain\",\"text\":\"album\"}," +
+            "{\"ct\":\"image/jpeg\",\"_data\":\"/data/media/1/A.jpg\"}," +
+            "{\"ct\":\"image/png\",\"_data\":\"/data/media/1/B.png\"}," +
+            "{\"ct\":\"video/mp4\",\"_data\":\"/data/media/1/C.mp4\"}," +
+            "{\"ct\":\"audio/mp4\",\"_data\":\"/data/media/1/D.m4a\"}]}"
+        val parts = mapOf(
+            "A.jpg" to byteArrayOf(1),
+            "B.png" to byteArrayOf(2, 2),
+            "C.mp4" to byteArrayOf(3, 3, 3),
+            "D.m4a" to byteArrayOf(4, 4, 4, 4),
+        )
+        val mms = SmsIeBackup.parse(json) { parts[it] }.messages.single()
+        assertEquals(4, mms.attachments.size)
+        assertEquals(listOf("image/jpeg", "image/png", "video/mp4", "audio/mp4"), mms.attachments.map { it.mime })
+        assertEquals("album", mms.body)
+        // Legacy single-image fields still point at the first image.
+        assertEquals(1, mms.imageBytes!!.size)
+        assertEquals("A.jpg", mms.imageName)
+    }
+
+    @Test
     fun namesExtensionsFromMime() {
         assertEquals("png", SmsIeBackup.extensionFor("image/png"))
         assertEquals("jpg", SmsIeBackup.extensionFor("image/jpeg"))
