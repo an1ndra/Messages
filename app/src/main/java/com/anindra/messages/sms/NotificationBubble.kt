@@ -29,7 +29,7 @@ object NotificationBubble {
     internal const val CATEGORY = "com.anindra.messages.category.CONVERSATION"
 
     /** What a published shortcut currently shows, kept on the shortcut itself. */
-    private const val EXTRA_SIGNATURE = "conversation_icon"
+    internal const val EXTRA_SIGNATURE = "conversation_icon"
 
     private const val BUBBLE_HEIGHT_DP = 600
 

@@ -98,7 +98,10 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
         repository = Repository(this)
         // Widgets render outside the app, so nothing there subscribes to the
         // repository's flows: a change has to be pushed at them.
-        repository.onChanged = { com.anindra.messages.widget.WidgetRefresh.request(this) }
+        repository.onChanged = {
+            com.anindra.messages.widget.WidgetRefresh.request(this)
+            com.anindra.messages.sms.AppShortcuts.request(this)
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             repository.settings.revision.collect {
                 com.anindra.messages.widget.WidgetRefresh.request(this@MessagesApplication)
@@ -127,6 +130,7 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
         // Start the avatar pass while the launch splash is still up, so the
         // inbox opens with its contact photos instead of filling them in later.
         repository.prefetchContactPhotos()
+        com.anindra.messages.sms.AppShortcuts.request(this)
         val startupSettings = repository.settings
         PeriodicBackupScheduler.apply(
             this,
