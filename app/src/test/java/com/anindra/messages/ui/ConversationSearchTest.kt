@@ -1,5 +1,7 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.R
+import com.anindra.messages.data.ConversationAttachment
 import com.anindra.messages.data.Message
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,9 +10,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The 1:1 contact-details search: a GM-style pill search field, six category
- * pills in a two-column grid, and message/text search scoped to that chat.
- * Locked messages never surface and Hide links hides URL matches.
+ * The 1:1 contact-details search: a flat inbox-style search header, category
+ * chips, and message/text search scoped to that chat. Media chips keep the
+ * tile/voice view filtered by caption. Locked messages never surface and Hide
+ * links hides URL matches.
  */
 class ConversationSearchTest {
 
@@ -184,11 +187,81 @@ class ConversationSearchTest {
         assertTrue("result rows use the settings list group", search.contains("SettingsGroup("))
         assertTrue("result rows use grouped settings cards", search.contains("GroupedRowCard(position, containerColor = cs.background)"))
         assertTrue("result rows keep the settings row height", search.contains("SettingsLayout.rowMinHeight("))
-        assertTrue("search field matches the GM pill height", search.contains("RoundedCornerShape(28.dp)"))
-        assertTrue("category chips hide while typing a query", search.contains("if (trimmed.isEmpty())"))
+        assertTrue("search header uses the flat inbox header height", search.contains(".height(ConversationHeader.HEIGHT)"))
+        assertFalse("category chips stay visible while typing a query", search.contains("if (trimmed.isEmpty())"))
         val counter = read("res/values/strings_chat.xml")
         assertTrue(counter.contains("%1\$d/%2\$d results found"))
         assertTrue("search hint matches the GM screen", counter.contains("Search conversation"))
+    }
+
+    @Test
+    fun mediaCategoriesSearchCaptionsInTheMediaList() {
+        val attachments = listOf(
+            ConversationAttachment(1, "image", "content://mms/part/1", 10, false, "Beach holiday"),
+            ConversationAttachment(2, "image", "content://mms/part/2", 20, true, ""),
+            ConversationAttachment(3, "video", "content://mms/part/3", 30, false, "Beach clip"),
+            ConversationAttachment(4, "audio", "content://mms/part/4", 40, false, ""),
+            ConversationAttachment(5, "text", "", 50, false, "not media")
+        )
+        assertEquals(
+            listOf(1L),
+            ConversationSearch.media(attachments, "holiday", ConversationSearchCategory.IMAGES, false)
+                .map { it.messageId }
+        )
+        assertEquals(
+            listOf(1L, 2L),
+            ConversationSearch.media(attachments, "", ConversationSearchCategory.IMAGES, false)
+                .map { it.messageId }
+        )
+        assertEquals(
+            listOf(3L),
+            ConversationSearch.media(attachments, "beach", ConversationSearchCategory.VIDEOS, false)
+                .map { it.messageId }
+        )
+        assertTrue(
+            "uncaptioned voice notes have no text to match",
+            ConversationSearch.media(attachments, "beach", ConversationSearchCategory.SOUND, false).isEmpty()
+        )
+        assertEquals(
+            listOf(4L),
+            ConversationSearch.media(attachments, "", ConversationSearchCategory.SOUND, false)
+                .map { it.messageId }
+        )
+    }
+
+    @Test
+    fun categoryLabelsMatchTheMediaBrowserTerminology() {
+        assertEquals(R.string.contact_gallery_tab_photos, ConversationSearchCategory.IMAGES.labelRes)
+        assertEquals(R.string.contact_media_videos, ConversationSearchCategory.VIDEOS.labelRes)
+        assertEquals(R.string.contact_gallery_tab_audio, ConversationSearchCategory.SOUND.labelRes)
+    }
+
+    @Test
+    fun searchHeaderMatchesTheConversationSearchHeader() {
+        val search = read("java/com/anindra/messages/ui/ConversationSearchScreen.kt")
+        assertTrue(
+            "the search page must paint the same background role as the chat page",
+            search.contains("color = cs.background")
+        )
+        assertTrue(
+            "the in-chat search header must use the flat inbox-header height",
+            search.contains(".height(ConversationHeader.HEIGHT)")
+        )
+        assertFalse(
+            "the search header must not sit in a rounded pill surface",
+            search.contains("color = cs.inputPill") ||
+                Regex("""Surface\(\s*shape = RoundedCornerShape\(2[48]\.dp\)""")
+                    .containsMatchIn(search)
+        )
+        assertTrue(
+            "media category searches must keep rendering the media list",
+            search.contains("ConversationSearch.media(") &&
+                search.contains("SearchMediaGrid(mediaItems")
+        )
+        assertFalse(
+            "no hardcoded colours in the search screen",
+            Regex("""Color\(0x""").containsMatchIn(search)
+        )
     }
 
     @Test

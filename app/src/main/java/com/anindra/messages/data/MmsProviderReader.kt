@@ -25,9 +25,9 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
         val participants: List<String> = emptyList()
     )
 
-    fun read(skip: Set<Long>, consume: (Message) -> Unit) {
+    fun read(skip: Set<Long>, minId: Long = 0L, consume: (Message) -> Unit) {
         val threads = threadParticipants()
-        messageCursor()?.use { cursor ->
+        messageCursor(minId)?.use { cursor ->
             val subjectIndex = cursor.getColumnIndex("sub")
                 .let { if (it >= 0) it else cursor.getColumnIndex("subject") }
             while (cursor.moveToNext()) {
@@ -78,12 +78,14 @@ internal class MmsProviderReader(private val resolver: ContentResolver) {
      * subject is losing one handset's message text, losing the query is losing
      * every MMS on the provider.
      */
-    private fun messageCursor(): android.database.Cursor? {
+    private fun messageCursor(minId: Long): android.database.Cursor? {
         val base = arrayOf("_id", "thread_id", "date", "msg_box", "m_type", "read", "sub_id")
+        val selection = if (minId > 0) "(${MmsSupport.PROVIDER_SELECTION}) AND _id>?" else MmsSupport.PROVIDER_SELECTION
+        val args = if (minId > 0) arrayOf(minId.toString()) else null
         fun query(columns: Array<String>) = runCatching {
             resolver.query(
                 Telephony.Mms.CONTENT_URI, columns,
-                MmsSupport.PROVIDER_SELECTION, null, "date ASC, _id ASC"
+                selection, args, "date ASC, _id ASC"
             )
         }.getOrNull()
         return query(base + "sub") ?: query(base + "subject") ?: query(base)
