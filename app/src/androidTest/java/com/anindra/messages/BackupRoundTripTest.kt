@@ -257,4 +257,53 @@ class BackupRoundTripTest {
     fun pinEncryptedRestoreKeepsEverything() {
         runMode(ImportMode.REPLACE, encryptPin = "123456")
     }
+
+    @Test
+    fun interruptedReplaceFinishesOnNextStartup() {
+        val dir = File(base.cacheDir, "backup-interrupted-${System.nanoTime()}").apply { mkdirs() }
+        val context = ctxFor(dir)
+        val ownerPath = File(File(base.filesDir, "owner").apply { mkdirs() }, "avatar")
+        seed(context, ownerPath)
+        val live = context.getDatabasePath("messages.db")
+        val backup = File(dir, "backup.db")
+        copyLiveToBackup(live, backup)
+        assertTrue(BackupPayload.capture(context, backup) >= 2)
+        // Simulate the process dying after the payload files were extracted and
+        // the backup DB was renamed over the live DB, before post-processing.
+        BackupPayload.prepare(context, backup)
+        for (s in listOf("", "-wal", "-shm")) File(live.path + s).delete()
+        backup.copyTo(live, overwrite = true)
+        File(base.filesDir, "mms-import/roundtrip-photo.jpg").delete()
+        File(base.filesDir, "mms-import/roundtrip-voice.m4a").delete()
+        File(base.filesDir, "group-avatars/roundtrip-group.jpg").delete()
+        ownerPath.delete()
+        base.getSharedPreferences("messages_settings", Context.MODE_PRIVATE).edit()
+            .remove("test_backup_restore_marker").apply()
+
+        val repo = Repository(context)
+        repo.recoverInterruptedImport()
+
+        SQLiteDatabase.openDatabase(live.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('_backup_files','_backup_meta')", null).use { c ->
+                assertFalse("payload tables cleared by recovery", c.moveToFirst())
+            }
+            db.rawQuery("SELECT media_uri FROM messages WHERE body='pic'", null).use { c ->
+                assertTrue(c.moveToFirst())
+                val uri = c.getString(0)
+                assertTrue("media ref rewritten during recovery: $uri", uri.contains("restored_"))
+                val bytes = base.contentResolver.openInputStream(Uri.parse(uri))?.readBytes()
+                assertEquals(3 * 1024 * 1024, bytes?.size)
+            }
+            db.rawQuery("SELECT group_avatar FROM conversations WHERE id=1", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.getString(0).contains("restored_"))
+            }
+        }
+        assertEquals(
+            "kept",
+            base.getSharedPreferences("messages_settings", Context.MODE_PRIVATE)
+                .getString("test_backup_restore_marker", null)
+        )
+        assertEquals(3, File(ownerPath.absolutePath).takeIf { it.isFile }?.readBytes()?.size ?: 0)
+    }
 }

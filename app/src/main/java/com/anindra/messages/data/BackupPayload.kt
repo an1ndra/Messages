@@ -466,13 +466,51 @@ object BackupPayload {
 
     /** Drops the transport-only payload tables from the live database. */
     fun dropPayloadTables(db: SQLiteDatabase) {
+        // Both drops in one transaction so the completion marker (these tables
+        // still existing) disappears atomically; a kill during VACUUM afterwards
+        // leaves a complete database, only without page compaction.
         var dropped = false
-        if (runCatching { db.execSQL("DROP TABLE IF EXISTS $FILES_TABLE") }.isSuccess) dropped = true
-        if (runCatching { db.execSQL("DROP TABLE IF EXISTS $META_TABLE") }.isSuccess) dropped = true
-        // Dropping a table with hundreds of MB of attachment BLOBs leaves the
-        // pages free inside a still-huge file; compact once so the live DB and
-        // every future backup snapshot are not permanently bloated.
+        db.beginTransaction()
+        try {
+            if (runCatching { db.execSQL("DROP TABLE IF EXISTS $FILES_TABLE") }.isSuccess) dropped = true
+            if (runCatching { db.execSQL("DROP TABLE IF EXISTS $META_TABLE") }.isSuccess) dropped = true
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         if (dropped) runCatching { db.execSQL("VACUUM") }
+    }
+
+    /** True when a direct-swap restore reached the live DB but did not finish. */
+    fun hasPayloadTables(dbFile: File): Boolean = runCatching {
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name IN (?,?)",
+                arrayOf(FILES_TABLE, META_TABLE)
+            ).use { it.moveToFirst() }
+        }
+    }.getOrDefault(false)
+
+    /**
+     * Finishes a direct-swap restore interrupted after the file rename.
+     *
+     * Called at startup before the app opens its database. Every step is
+     * idempotent; the payload tables are the marker, and are dropped last.
+     */
+    fun finishInterruptedRestore(context: Context, dbFile: File): Boolean {
+        if (!hasPayloadTables(dbFile)) return false
+        val prepared = prepare(context, dbFile)
+        val db = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            rewriteSwappedDatabase(db, prepared)
+            db.execSQL("UPDATE conversations SET deleted_at=0,archived=0 WHERE deleted_at>0")
+            db.execSQL("UPDATE messages SET deleted_at=0")
+            apply(context, prepared, replace = true)
+            dropPayloadTables(db)
+        } finally {
+            db.close()
+        }
+        return true
     }
 
     private fun backupHasTable(dbFile: File, name: String): Boolean = runCatching {

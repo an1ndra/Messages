@@ -30,6 +30,7 @@ import java.io.IOException
 internal const val DB_NAME = "messages.db"
 private const val PRE_IMPORT_BACKUP_NAME = "pre_import_backup.db"
 private const val IMPORT_TEMP_NAME = "import_temp.db"
+private const val RESTORE_PENDING_NAME = "restore_pending"
 
 /** How long a backup snapshot may sit in the cache before it is swept. */
 private const val SNAPSHOT_TTL_MS = 60L * 60L * 1000L
@@ -2859,8 +2860,13 @@ class Repository(private val context: Context) {
                 Log.w(TAG_IMPORT, "could not package backup payload", it)
                 return exportFailed("Could not package attachments into the backup", format)
             }
-            val name = "messages_backup_${System.currentTimeMillis()}$extension"
-            val target = createBackupTarget(context, name) ?: return exportFailed(
+            val stamp = System.currentTimeMillis()
+            val name = "messages_backup_${stamp}$extension"
+            val tempName = "messages_backup_${stamp}$extension.partial"
+            // Write under a .partial name and rename only after the stream is
+            // complete, so a process killed mid-backup never leaves a truncated
+            // file that looks like a real backup (or rotation counts as one).
+            val target = createBackupTarget(context, tempName) ?: return exportFailed(
                 if (settings.backupTreeUri.isNotEmpty()) "Cannot write to the chosen backup folder"
                 else "Cannot write to Documents/Messages",
                 format
@@ -2881,6 +2887,9 @@ class Repository(private val context: Context) {
                     if (written <= 0L) {
                         context.contentResolver.delete(target, null, null)
                         exportFailed("Backup file was written empty", format, outcome.attempts)
+                    } else if (!finalizeBackupTarget(context, target, name)) {
+                        context.contentResolver.delete(target, null, null)
+                        exportFailed("Could not finalize the backup file", format, outcome.attempts)
                     } else {
                         recordTransfer(
                             TransferOperation.EXPORT, format, EXPORT_MODE, true,
@@ -2961,10 +2970,30 @@ class Repository(private val context: Context) {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Messages")
+                    runCatching { put(MediaStore.MediaColumns.IS_PENDING, 1) }
                 }
             )
         }
     }
+
+    /** Publishes the completed temp document under its real backup name. */
+    private fun finalizeBackupTarget(
+        context: Context,
+        target: android.net.Uri,
+        finalName: String
+    ): Boolean = runCatching {
+        val resolver = context.contentResolver
+        val custom = settings.backupTreeUri.takeIf { it.isNotEmpty() }
+        if (custom != null) {
+            android.provider.DocumentsContract.renameDocument(resolver, target, finalName) != null
+        } else {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, finalName)
+                runCatching { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            }
+            resolver.update(target, values, null, null) > 0
+        }
+    }.getOrDefault(false)
 
     private fun exportFailed(
         reason: String,
@@ -3691,8 +3720,10 @@ class Repository(private val context: Context) {
             // missing them if the swap then failed.
             runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
             db.close()
+            val pendingMarker = File(dbFile.parent, RESTORE_PENDING_NAME)
             try {
                 dbFile.copyTo(backupFile, overwrite = true)
+                runCatching { pendingMarker.writeText(format.name) }
                 var moved = tempFile.renameTo(dbFile)
                 if (!moved && tempFile.exists()) {
                     // Some filesystems refuse rename-over-existing; the pre-import
@@ -3703,6 +3734,7 @@ class Repository(private val context: Context) {
                 if (!moved || !dbFile.exists() || tempFile.exists()) {
                     // Restore from backup
                     if (backupFile.isFile) backupFile.copyTo(dbFile, overwrite = true)
+                    pendingMarker.delete()
                     db = Db(context)
                     recordTransfer(
                         TransferOperation.IMPORT, format.name, mode.name, false,
@@ -3716,7 +3748,6 @@ class Repository(private val context: Context) {
                 // Point the restored rows at the copies extracted on this
                 // device, and keep the payload itself out of the live database.
                 BackupPayload.rewriteSwappedDatabase(db.writableDatabase, prepared)
-                BackupPayload.dropPayloadTables(db.writableDatabase)
                 // A restored backup should be fully visible: lift any
                 // conversations that were in the trash when the backup was made,
                 // and keep them out of the Archive for the same reason (#405).
@@ -3724,12 +3755,18 @@ class Repository(private val context: Context) {
                     "UPDATE conversations SET deleted_at=0,archived=0 WHERE deleted_at>0"
                 )
                 db.writableDatabase.execSQL("UPDATE messages SET deleted_at=0")
+                // Apply settings/avatar before the payload marker is dropped;
+                // if the process dies earlier, startup recovery replays these
+                // idempotent steps from the payload tables.
+                BackupPayload.apply(context, prepared, replace = true)
                 // Mirror the restored history into the system SMS store.
                 pushLocalMessagesToProvider()
                 reMigrateParticipants()
-                BackupPayload.apply(context, prepared, replace = true)
                 runCatching { ScheduledMessageSender.rescheduleAll(context) }
                 runCatching { ScheduledNotifications.sync(context) }
+                // Completing marker: drop the payload tables LAST.
+                BackupPayload.dropPayloadTables(db.writableDatabase)
+                pendingMarker.delete()
                 // Clean up
                 tempFile.delete()
                 backupFile.delete()
@@ -3748,6 +3785,7 @@ class Repository(private val context: Context) {
                     File(dbFile.path + "-wal").delete()
                     File(dbFile.path + "-shm").delete()
                 }
+                pendingMarker.delete()
                 db = Db(context)
                 tempFile.delete()
                 val reason = "Database swap failed: ${e.message ?: e.javaClass.simpleName}"
@@ -3847,7 +3885,35 @@ class Repository(private val context: Context) {
         // Keep the pre-import copy if the live database is still broken, so the
         // next launch can try again rather than deleting the only history.
         val healthy = dbFile.isFile && dbFile.length() > 0L
+        val pendingMarker = File(dbFile.parent, RESTORE_PENDING_NAME)
         if (healthy) {
+            // A direct swap can die after the renamed live file is in place but
+            // before media refs/settings/cleanup finish. The payload tables are
+            // the completion marker; finish the same idempotent steps here.
+            var finishedPayload = false
+            if (BackupPayload.hasPayloadTables(dbFile)) {
+                finishedPayload = runCatching {
+                    BackupPayload.finishInterruptedRestore(context, dbFile)
+                }.getOrDefault(false)
+            }
+            val swappedOldFormat = pendingMarker.isFile && !temp.isFile
+            if (finishedPayload || swappedOldFormat) {
+                if (!finishedPayload) {
+                    runCatching {
+                        SQLiteDatabase.openDatabase(
+                            dbFile.path, null, SQLiteDatabase.OPEN_READWRITE
+                        ).use { live ->
+                            live.execSQL("UPDATE conversations SET deleted_at=0,archived=0 WHERE deleted_at>0")
+                            live.execSQL("UPDATE messages SET deleted_at=0")
+                        }
+                    }
+                }
+                recordTransfer(
+                    TransferOperation.IMPORT, BackupFormat.RAW.name, "replace", true,
+                    "Completed an interrupted restore", recovered = true
+                )
+            }
+            pendingMarker.delete()
             temp.delete()
             preImport.delete()
         } else if (temp.isFile && !isValidSqliteFile(temp)) {
