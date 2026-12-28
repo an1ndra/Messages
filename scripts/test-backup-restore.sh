@@ -11,7 +11,7 @@ set -euo pipefail
 #   "Enter backup PIN" dialog: enter the PIN → Import →
 #   confirm the live DB file was swapped (mtime changed) → restart →
 #   conversation list renders.
-# PIN="${PIN:-1234}" overrides the test PIN.
+# PIN="${PIN:-123456}" overrides the test PIN.
 export ADB="${ADB:-$HOME/android/platform-tools/adb}"
 source "$(dirname "$0")/env.sh"
 
@@ -77,7 +77,7 @@ grep -q 'Backup messages' "$TMP/ui.xml" || { echo "[fail] Settings backup rows n
 # 4. Backup → "Set backup PIN" dialog (two fields + Save) → new .enc in Documents/Messages.
 echo "== Step 1: Backup =="
 BACKDIR="storage/emulated/0/Documents/Messages"
-PIN="${PIN:-1234}"
+PIN="${PIN:-123456}"
 before=$(adb_ shell "ls $BACKDIR | grep -c '\.enc'" 2>/dev/null | tr -dc '0-9')
 tap_center "$(bounds_of 'Backup messages')"
 sleep 3

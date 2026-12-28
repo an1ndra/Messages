@@ -10,7 +10,7 @@ set -euo pipefail
 # into a freshly-cleared app so every row is new — the merge takes long
 # enough to observe the counter increasing.
 # Requires: python3 + cryptography  (apt: python3-cryptography)
-# PIN="${PIN:-1234}" overrides the test PIN.
+# PIN="${PIN:-123456}" overrides the test PIN.
 export ADB="${ADB:-$HOME/android/platform-tools/adb}"
 source "$(dirname "$0")/env.sh"
 
@@ -47,7 +47,7 @@ edits() {
 nth_edit() { edits | sed -n "${1}p"; }
 greps_ui() { grep -q "$1" "$TMP/ui.xml"; }
 
-PIN="${PIN:-1234}"
+PIN="${PIN:-123456}"
 BACKDIR="storage/emulated/0/Documents/Messages"
 ENC_NAME="big_import_probe.enc"
 TOTAL=10000

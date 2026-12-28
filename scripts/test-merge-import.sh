@@ -16,7 +16,7 @@ set -euo pipefail
 #   "Enter backup PIN" → PIN → Import →
 #   assert BOTH NUM_A and NUM_B are still on the home list — WITHOUT restart
 #   (merge writes in place and refreshes flows; replace would drop NUM_B).
-# PIN="${PIN:-1234}" overrides the test PIN.
+# PIN="${PIN:-123456}" overrides the test PIN.
 export ADB="${ADB:-$HOME/android/platform-tools/adb}"
 source "$(dirname "$0")/env.sh"
 
@@ -57,7 +57,7 @@ PREVIEW_A="merge source conversation"
 PREVIEW_B="live device only message"
 NUM_A="+15551234501"
 NUM_B="+15551234502"
-PIN="${PIN:-1234}"
+PIN="${PIN:-123456}"
 BACKDIR="storage/emulated/0/Documents/Messages"
 
 echo "== Step 0: seed conversations =="
