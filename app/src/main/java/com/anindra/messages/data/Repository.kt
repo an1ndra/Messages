@@ -3748,11 +3748,26 @@ class Repository(private val context: Context) {
             // Backup current DB in case swap fails
             onProgress(countMessages(tempFile))
 
+            if (!beginDatabaseSwap()) {
+                tempFile.delete()
+                val reason = "Background sync is still running; try restoring again"
+                recordTransfer(
+                    TransferOperation.IMPORT, format.name, mode.name, false, reason,
+                    attempts = attempts
+                )
+                return ImportResult.Error(reason, attempts, transient = true)
+            }
+            try {
             // Flush and close the live database before copying it aside: a copy
             // taken while WAL held recent messages could roll back to a file
             // missing them if the swap then failed.
             runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
             db.close()
+            // The old WAL/SHM belong to the old file; leaving them next to the
+            // new one makes SQLite apply a mismatched journal and report the
+            // database as corrupt, which makes Android delete it.
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
             val pendingMarker = File(dbFile.parent, RESTORE_PENDING_NAME)
             try {
                 dbFile.copyTo(backupFile, overwrite = true)
@@ -3767,6 +3782,8 @@ class Repository(private val context: Context) {
                 if (!moved || !dbFile.exists() || tempFile.exists()) {
                     // Restore from backup
                     if (backupFile.isFile) backupFile.copyTo(dbFile, overwrite = true)
+                    File(dbFile.path + "-wal").delete()
+                    File(dbFile.path + "-shm").delete()
                     pendingMarker.delete()
                     db = Db(context)
                     recordTransfer(
@@ -3827,6 +3844,9 @@ class Repository(private val context: Context) {
                     attempts = attempts
                 )
                 return ImportResult.Error(reason, attempts, TransferRetry.isTransient(e))
+            }
+            } finally {
+                endDatabaseSwap()
             }
         } catch (e: Exception) {
             tempFile.delete()
@@ -4931,7 +4951,48 @@ class Repository(private val context: Context) {
         }.start()
     }
 
-@Volatile private var syncRunning = false
+    @Volatile private var syncRunning = false
+    @Volatile private var databaseSwapInProgress = false
+
+    /**
+     * Stops a provider sync from starting and waits for any in-flight sync and
+     * queued DB work before the live database file is replaced. Without this,
+     * an open SQLite connection kept writing to the old WAL while the new file
+     * was swapped in, and the next open reported corruption and wiped the DB.
+     */
+    private fun beginDatabaseSwap(): Boolean {
+        databaseSwapInProgress = true
+        val deadline = System.currentTimeMillis() + 60_000L
+        while (syncRunning && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+        }
+        if (syncRunning) {
+            databaseSwapInProgress = false
+            return false
+        }
+        return try {
+            val syncBarrier = java.util.concurrent.CompletableFuture<Unit>()
+            syncExecutor.execute { syncBarrier.complete(Unit) }
+            syncBarrier.get(
+                (deadline - System.currentTimeMillis()).coerceAtLeast(1_000L),
+                java.util.concurrent.TimeUnit.MILLISECONDS
+            )
+            val dbBarrier = java.util.concurrent.CompletableFuture<Unit>()
+            dbExecutor.execute { dbBarrier.complete(Unit) }
+            dbBarrier.get(
+                (deadline - System.currentTimeMillis()).coerceAtLeast(1_000L),
+                java.util.concurrent.TimeUnit.MILLISECONDS
+            )
+            true
+        } catch (e: Exception) {
+            databaseSwapInProgress = false
+            false
+        }
+    }
+
+    private fun endDatabaseSwap() {
+        databaseSwapInProgress = false
+    }
 
     /** True until a sync that actually had SMS access completes. */
     val needsInitialImport: Boolean get() = !settings.firstImportDone
@@ -5251,7 +5312,7 @@ class Repository(private val context: Context) {
     }
 
     fun syncFromSystem() {
-        if (syncRunning) return
+        if (syncRunning || databaseSwapInProgress) return
         syncRunning = true
         syncExecutor.execute {
             try {
