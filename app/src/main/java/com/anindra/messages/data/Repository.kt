@@ -5483,7 +5483,9 @@ class Repository(private val context: Context) {
                 cursor.use { c ->
                     while (c.moveToNext()) {
                         val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-                        val body = c.getString(2) ?: continue
+                        // QUIK's restore can leave MMS entries as blank SMS rows
+                        // in the provider; importing them showed empty bubbles (#780).
+                        val body = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                         val sysId = c.getLong(0)
                         val repaired = Mojibake.repair(body)
                         if (repaired != body) providerSmsRepairs += sysId to repaired
@@ -5607,7 +5609,7 @@ class Repository(private val context: Context) {
         cursor.use { c ->
             while (c.moveToNext()) {
                 val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-                val body = c.getString(2) ?: continue
+                val body = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                 val sysId = c.getLong(0)
                 val repaired = Mojibake.repair(body)
                 if (repaired != body) repairs += sysId to repaired

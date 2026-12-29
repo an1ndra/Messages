@@ -65,6 +65,22 @@ class ProviderSyncCompletenessTest {
     }
 
     @Test
+    fun blankProviderSmsPlaceholdersAreNotImportedAsEmptyBubbles() {
+        val full = repository.substringAfter("fun syncFromSystem()")
+            .substringBefore("private data class ProviderSms")
+        val quick = repository.substringAfter("private fun catchUpRecentProviderSms()")
+            .substringBefore("private fun catchUpRecentProviderMms()")
+        assertTrue(
+            "the full provider walk must skip blank SMS rows",
+            full.contains("c.getString(2)?.takeIf { it.isNotBlank() } ?: continue")
+        )
+        assertTrue(
+            "the quick provider catch-up must skip blank SMS rows too",
+            quick.contains("c.getString(2)?.takeIf { it.isNotBlank() } ?: continue")
+        )
+    }
+
+    @Test
     fun onlyOutgoingGroupRowsMayJoinAnExistingMessage() {
         val importer = repository.substringAfter("private fun importProviderSmsBlocking(")
             .substringBefore("private fun repairAlphanumericSenders")

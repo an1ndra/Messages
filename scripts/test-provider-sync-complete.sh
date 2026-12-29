@@ -18,6 +18,7 @@ com.anindra.messages.data.GroupSendProviderIdTest"
 GUARDED="aSyncRequestedDuringARunningPassIsQueuedNotDropped
 requeryDuringASyncAlsoQueuesTheNextPass
 aDatabaseSwapResumesAnyPendingSync
+blankProviderSmsPlaceholdersAreNotImportedAsEmptyBubbles
 onlyOutgoingGroupRowsMayJoinAnExistingMessage"
 RESULTS="$PROJECT_DIR/app/build/test-results/testDebugUnitTest"
 LOG="$TMP/provider-sync-complete-gradle.log"
@@ -92,6 +93,10 @@ else
     fail "telephony provider DB not found (root required)"
     exit $((FAIL > 0))
 fi
+# QUIK's restore can leave blank-body MMS placeholders as SMS rows; seed one
+# so the sync must ignore it instead of rendering an empty bubble.
+NOW_MS=$(( $(date +%s) * 1000 ))
+adb_su "sqlite3 '$PROVDB' \"INSERT INTO sms(_id,thread_id,address,date,date_sent,protocol,read,status,type,reply_path_present,subject,body,service_center,locked,error_code,seen,sub_id) VALUES(1,1,'$NUM',$NOW_MS,$NOW_MS,0,1,0,1,0,'','','',0,0,1,1);\"" >/dev/null 2>&1 || true
 # Hand the role away first: otherwise our own SMS receiver writes the two rows
 # directly and the provider sync under test never has to import them.
 adb_ shell cmd role add-role-holder android.app.role.SMS com.google.android.apps.messaging >/dev/null 2>&1 || true
@@ -121,6 +126,9 @@ for _ in $(seq 1 30); do
 done
 [ "${GOT:-0}" = "2" ] && pass "both identical incoming SMS were imported" \
     || fail "imported ${GOT:-0} of 2 identical incoming SMS (second was collapsed into the first)"
+BLANKS=$(db_sql "SELECT COUNT(*) FROM messages WHERE trim(body)='';")
+[ "${BLANKS:-0}" = "0" ] && pass "blank provider placeholder was skipped (no empty bubble)" \
+    || fail "imported ${BLANKS:-0} blank provider message(s) as empty bubbles"
 
 ID1=$(db_sql "SELECT sys_id FROM messages WHERE body='$BODY' ORDER BY id ASC LIMIT 1;")
 ID2=$(db_sql "SELECT sys_id FROM messages WHERE body='$BODY' ORDER BY id DESC LIMIT 1;")
