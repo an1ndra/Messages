@@ -31,6 +31,7 @@ internal const val DB_NAME = "messages.db"
 private const val PRE_IMPORT_BACKUP_NAME = "pre_import_backup.db"
 private const val IMPORT_TEMP_NAME = "import_temp.db"
 private const val RESTORE_PENDING_NAME = "restore_pending"
+private const val REPLACE_PENDING_NAME = "replace_pending"
 
 /** How long a backup snapshot may sit in the cache before it is swept. */
 private const val SNAPSHOT_TTL_MS = 60L * 60L * 1000L
@@ -3256,7 +3257,8 @@ class Repository(private val context: Context) {
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportReport {
-        if (SmsIeBackupPolicy.clearsExisting(mode)) {
+        val replacing = SmsIeBackupPolicy.clearsExisting(mode)
+        if (replacing) {
             // A Replace import used to wipe the live history before checking
             // whether the file held a single readable record, so picking the
             // wrong file emptied the app (#780). Only clear once something
@@ -3276,8 +3278,19 @@ class Repository(private val context: Context) {
                     else mapOf(Conflict.PART_TOO_LARGE to staged.skippedParts.size)
                 )
             }
-            clearAllMessages()
         }
+        val replaceGuard = if (replacing) beginStagedReplaceGuard() else null
+        if (replacing && replaceGuard == null) {
+            return ImportReport(
+                added = 0,
+                seen = 0,
+                skipped = 0,
+                truncated = staged.skippedParts.isNotEmpty()
+            )
+        }
+        var replaceCompleted = false
+        try {
+        if (replacing) clearAllMessages()
 
         val database = db.writableDatabase
         val byAddress = HashMap<String, Long>()
@@ -3534,7 +3547,16 @@ class Repository(private val context: Context) {
         reMigrateParticipants()
         notifyChanged()
         onProgress?.invoke(seen, seen)
+        replaceCompleted = true
         return ImportReport(added, seen, skipped, truncated, conflicts)
+        } catch (t: Throwable) {
+            if (replaceGuard != null && !restoreStagedReplaceGuard(replaceGuard)) {
+                Log.w(TAG_IMPORT, "pre-import snapshot kept for recovery")
+            }
+            throw t
+        } finally {
+            if (replaceCompleted && replaceGuard != null) clearStagedReplaceGuard(replaceGuard)
+        }
     }
 
     /**
@@ -3578,6 +3600,61 @@ class Repository(private val context: Context) {
             for (i in 1..count) keys += "$key|part$i"
         }
         return keys
+    }
+
+    /**
+     * Snapshots the live database before a streaming Replace import clears it.
+     * If the process dies mid-import, [recoverInterruptedImport] restores this
+     * snapshot on the next launch instead of leaving a half-imported history.
+     */
+    private fun beginStagedReplaceGuard(): File? {
+        val dbFile = context.getDatabasePath(DB_NAME)
+        val backupFile = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
+        val marker = File(dbFile.parent, REPLACE_PENDING_NAME)
+        val snapshot = createSnapshot(dbFile) ?: return null
+        return try {
+            snapshot.copyTo(backupFile, overwrite = true)
+            marker.writeText("replace")
+            marker
+        } catch (e: Exception) {
+            backupFile.delete()
+            marker.delete()
+            null
+        } finally {
+            snapshot.delete()
+        }
+    }
+
+    private fun clearStagedReplaceGuard(marker: File?) {
+        if (marker == null) return
+        val dbFile = context.getDatabasePath(DB_NAME)
+        File(dbFile.parent, PRE_IMPORT_BACKUP_NAME).delete()
+        marker.delete()
+    }
+
+    /** Puts the pre-import snapshot back after a failed Replace import. */
+    private fun restoreStagedReplaceGuard(marker: File): Boolean {
+        val dbFile = context.getDatabasePath(DB_NAME)
+        val backupFile = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
+        if (!backupFile.isFile || !beginDatabaseSwap()) return false
+        return try {
+            runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
+            runCatching { db.close() }
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+            backupFile.copyTo(dbFile, overwrite = true)
+            db = Db(context)
+            blockedCache.clear()
+            marker.delete()
+            backupFile.delete()
+            notifyChanged()
+            true
+        } catch (e: Exception) {
+            Log.w(TAG_IMPORT, "could not restore pre-import snapshot: ${e.message}")
+            false
+        } finally {
+            endDatabaseSwap()
+        }
     }
 
     /** Drops every stored message and conversation, leaving settings intact. */
@@ -3904,6 +3981,25 @@ class Repository(private val context: Context) {
         val dbFile = context.getDatabasePath(DB_NAME)
         val preImport = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
         val temp = File(dbFile.parent, IMPORT_TEMP_NAME)
+        val replaceMarker = File(dbFile.parent, REPLACE_PENDING_NAME)
+        if (replaceMarker.isFile) {
+            val recovered = preImport.isFile && runCatching {
+                File(dbFile.path + "-wal").delete()
+                File(dbFile.path + "-shm").delete()
+                preImport.copyTo(dbFile, overwrite = true)
+                dbFile.isFile && dbFile.length() > 0L
+            }.getOrDefault(false)
+            if (recovered) {
+                Log.w(TAG_IMPORT, "recovered an interrupted Replace import from $PRE_IMPORT_BACKUP_NAME")
+                recordTransfer(
+                    TransferOperation.IMPORT, SMS_IE_FORMAT, "replace", true,
+                    "Recovered an interrupted Replace import", recovered = true
+                )
+            }
+            replaceMarker.delete()
+            preImport.delete()
+            return
+        }
         val liveExists = dbFile.isFile && dbFile.length() > 0L
         val action = ImportRecovery.decide(
             liveDatabaseExists = liveExists,

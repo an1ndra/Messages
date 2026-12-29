@@ -34,6 +34,27 @@ class BackupSwapSafetyTest {
     }
 
     @Test
+    fun replaceImportKeepsAPreImportSnapshotAndRecoversAfterAKill() {
+        assertTrue(
+            "streaming Replace must snapshot before clearing",
+            repository.contains("beginStagedReplaceGuard()") &&
+                repository.contains("clearStagedReplaceGuard(replaceGuard)")
+        )
+        assertTrue(
+            "a failed Replace must restore the pre-import snapshot",
+            repository.contains("restoreStagedReplaceGuard(replaceGuard)")
+        )
+        val recovery = repository.substringAfter("fun recoverInterruptedImport()")
+            .substringBefore("fun countMessages(")
+        val marker = recovery.indexOf("REPLACE_PENDING_NAME")
+        val restore = recovery.indexOf("preImport.copyTo(dbFile, overwrite = true)")
+        assertTrue(
+            "startup recovery must restore the pre-import snapshot before normal recovery",
+            marker in 0 until restore && recovery.contains("replaceMarker.delete()")
+        )
+    }
+
+    @Test
     fun oldWalAndShmAreDeletedBeforeTheNewDatabaseOpens() {
         val afterClose = repository.substringAfter("db.close()")
         val walDelete = afterClose.indexOf("File(dbFile.path + \"-wal\").delete()")
