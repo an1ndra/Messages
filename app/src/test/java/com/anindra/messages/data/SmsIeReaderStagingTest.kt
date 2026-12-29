@@ -78,6 +78,47 @@ class SmsIeReaderStagingTest {
     }
 
     @Test
+    fun aZipHoldingAV1PrettyPrintedJsonArrayYieldsEveryRecord() {
+        // #780: <2.0 backups are a JSON array; when one is wrapped in a ZIP the
+        // archive flag used to force line-by-line NDJSON parsing, so every line
+        // of a pretty-printed array became "record could not be read".
+        val pretty = """
+            [
+              {
+                "_id": "1",
+                "address": "+15551230001",
+                "date": "1790279506000",
+                "type": "1",
+                "body": "inbox {braces} and \"quotes\""
+              },
+              {
+                "_id": "2",
+                "address": "+15551230001",
+                "date": "1790279507000",
+                "type": "2",
+                "body": "sent line"
+              }
+            ]
+        """.trimIndent()
+        val f = zip("v1-in-zip.zip") { z ->
+            z.putNextEntry(ZipEntry("messages.json"))
+            z.write(pretty.toByteArray())
+            z.closeEntry()
+        }
+        SmsIeStager.stage(f, tmp)!!.use { staged ->
+            val seen = mutableListOf<String>()
+            SmsIeReader.forEachRecord(staged) { seen += it }
+            assertEquals("every object in the array must be yielded", 2, seen.size)
+            assertEquals(
+                "inbox",
+                "inbox {braces} and \"quotes\"",
+                SmsIeBackup.record(seen[0])?.body
+            )
+            assertEquals("sent", "sent line", SmsIeBackup.record(seen[1])?.body)
+        }
+    }
+
+    @Test
     fun recordsAreYieldedOneAtATime() {
         val records = (1..2500).map { record("+1555123%04d".format(it % 7), "body $it") }
         val f = zip("many.zip") { z ->
