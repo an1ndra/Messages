@@ -4689,6 +4689,11 @@ class Repository(private val context: Context) {
 
     private val contactRefreshRunning = java.util.concurrent.atomic.AtomicBoolean(false)
     private val contactRefreshPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val photoPrefetchStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val photoRefreshLock = Any()
+    private val pendingPhotoAddresses = LinkedHashSet<String>()
+    private val knownPhotoAddresses = HashSet<String>()
+    private var photoRefreshRunning = false
 
     @Volatile private var enterpriseDirectoryIds: List<Long>? = null
 
@@ -4700,6 +4705,10 @@ class Repository(private val context: Context) {
         contactCache.invalidate()
         ContactLookup.invalidateIndex()
         ContactPhotoStore.invalidate(context)
+        synchronized(photoRefreshLock) {
+            knownPhotoAddresses.clear()
+            pendingPhotoAddresses.clear()
+        }
     }
 
     private fun lookupContactName(address: String): String? {
@@ -4760,24 +4769,80 @@ class Repository(private val context: Context) {
     }
 
     /**
+     * Fills the avatar store for the cached conversations during the launch
+     * splash, before the first list frame. Runs once per process and only when
+     * the address book is readable; a warm resume keeps the in-process store
+     * and never re-queries Contacts.
+     */
+    fun prefetchContactPhotos() {
+        if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        if (!photoPrefetchStarted.compareAndSet(false, true)) return
+        val addresses = cachedAddresses()
+        if (addresses.isEmpty()) return
+        Log.d("ContactPhotos", "prefetch=${addresses.size}")
+        refreshContactPhotos(addresses)
+    }
+
+    private fun cachedAddresses(): List<String> =
+        cachedConversations().flatMap { listOf(it.address) + it.members }
+
+    /**
      * Fills the avatar store for [addresses] from the contact index in one pass.
      * The list screen calls this when its rows change, so no avatar in the list
      * has to run its own Contacts query while composing. It uses the same
      * resolver as an avatar composed on its own ([ContactLookup.photoFor]), so
      * the batch cannot store "no photo" for a number that resolves elsewhere.
+     *
+     * Only addresses this process has not already queued are resolved, and
+     * fresh store entries are not queried again: the cold-start prefetch has
+     * already covered the list, and a resume from the background keeps it.
      */
     fun refreshContactPhotos(addresses: List<String>) {
         if (addresses.isEmpty()) return
-        Thread({
-            val now = System.currentTimeMillis()
-            val values = LinkedHashMap<String, String>()
-            for (address in addresses.distinct()) {
-                val photo = ContactLookup.photoFor(context, address)
-                values[address] = ContactPhotoStore.encode(photo?.first, photo?.second, now)
+        if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        synchronized(photoRefreshLock) {
+            for (address in addresses) {
+                if (address.isNotBlank() && knownPhotoAddresses.add(address)) {
+                    pendingPhotoAddresses.add(address)
+                }
             }
-            ContactPhotoStore.putAll(context, values)
-            Log.d("ContactPhotos", "batch=${values.size}")
-        }, "contact-photos").start()
+            if (pendingPhotoAddresses.isEmpty() || photoRefreshRunning) return
+            photoRefreshRunning = true
+        }
+        Thread({ drainPhotoRefresh() }, "contact-photos").start()
+    }
+
+    private fun drainPhotoRefresh() {
+        try {
+            while (true) {
+                val batch = synchronized(photoRefreshLock) {
+                    if (pendingPhotoAddresses.isEmpty()) {
+                        photoRefreshRunning = false
+                        null
+                    } else {
+                        pendingPhotoAddresses.toList().also { pendingPhotoAddresses.clear() }
+                    }
+                } ?: break
+                val missing = batch.filter { ContactPhotoStore.get(context, it) == null }
+                if (missing.isEmpty()) continue
+                val now = System.currentTimeMillis()
+                val values = LinkedHashMap<String, String>()
+                for (address in missing) {
+                    val photo = ContactLookup.photoFor(context, address)
+                    values[address] = ContactPhotoStore.encode(photo?.first, photo?.second, now)
+                }
+                if (values.isEmpty()) continue
+                ContactPhotoStore.putAll(context, values)
+                Log.d("ContactPhotos", "batch=${values.size}")
+            }
+        } catch (t: Throwable) {
+            Log.w("ContactPhotos", "refresh failed: ${t.message}")
+            synchronized(photoRefreshLock) { photoRefreshRunning = false }
+        }
     }
 
     /** Re-resolves display names from ContactsContract for all conversations. */
@@ -4986,6 +5051,26 @@ class Repository(private val context: Context) {
     private var providerObserver: android.database.ContentObserver? = null
     private var providerHandler: android.os.Handler? = null
     private val resyncRunnable = Runnable { syncFromSystem() }
+    private val roleSyncHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * Called when this app regains the default SMS role. The other handler may
+     * have written messages while it owned the provider, so sync right away
+     * instead of waiting for the five-minute resume gate or the next provider
+     * notification.
+     */
+    fun onDefaultSmsRoleGranted(attempt: Int = 0) {
+        if (context.checkSelfPermission(android.Manifest.permission.READ_SMS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            if (attempt < 5) {
+                roleSyncHandler.postDelayed({ onDefaultSmsRoleGranted(attempt + 1) }, 200L)
+            }
+            return
+        }
+        observeProviderChanges()
+        syncFromSystem()
+    }
 
     private val PROVIDER_MESSAGE_SOURCES = listOf(
         Triple(
@@ -5148,6 +5233,26 @@ class Repository(private val context: Context) {
                 changed = changed || repairFabricatedAddresses()
                 android.util.Log.d("RepoSync", "Starting syncFromSystem")
                 linkStoredProviderIds()
+                if (!initial) {
+                    // A role change or resume after another SMS app held the
+                    // provider must surface what it wrote before the full
+                    // provider walk below finishes. Notifying here is the
+                    // difference between the new messages landing in ~1 s and
+                    // waiting for the whole reconciliation pass.
+                    try {
+                        val smsChanged = catchUpRecentProviderSms()
+                        val mmsChanged = catchUpRecentProviderMms()
+                        if (smsChanged || mmsChanged) {
+                            refreshConversationSnippets()
+                            notifyChanged()
+                            android.util.Log.d("RepoSync", "quick catch-up notified")
+                        }
+                    } catch (e: SecurityException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("RepoSync", "quick catch-up failed: ${e.message}", e)
+                    }
+                }
                 // Count first so the read phase (which can take a while on a phone
                 // with a large provider) shows a moving bar instead of an apparently
                 // frozen loading screen; the count is cheap and indexed.
@@ -5173,8 +5278,7 @@ class Repository(private val context: Context) {
                     android.provider.Telephony.Sms.DATE + " ASC"
                 ) ?: run { android.util.Log.e("RepoSync", "Cursor is null — READ_SMS not granted?"); return@execute }
 
-                data class SysSms(val sysId: Long, val body: String, val date: Long, val type: Int, val subId: Int)
-                val byAddress = LinkedHashMap<String, MutableList<SysSms>>()
+                val byAddress = LinkedHashMap<String, MutableList<ProviderSms>>()
                 val providerSmsRepairs = mutableListOf<Pair<Long, String>>()
                 var read = 0
                 cursor.use { c ->
@@ -5191,7 +5295,7 @@ class Repository(private val context: Context) {
                             type == android.provider.Telephony.Sms.MESSAGE_TYPE_OUTBOX
                         ) continue
                         byAddress.getOrPut(addr) { mutableListOf() }.add(
-                            SysSms(sysId, body, date, type, subId)
+                            ProviderSms(sysId, body, date, type, subId)
                         )
                         read++
                         if (initial && total > 0) {
@@ -5204,130 +5308,9 @@ class Repository(private val context: Context) {
                 // readable text back so every reader sees the same body.
                 if (repairProviderSmsBodies(providerSmsRepairs)) changed = true
 
-                val incomingSysIds = byAddress.values.flatMapTo(mutableSetOf()) { list -> list.map { it.sysId } }
-                val existing = mutableSetOf<Long>()
-                incomingSysIds.chunked(500).forEach { chunk ->
-                    val ph = chunk.joinToString(",") { "?" }
-                    // From the mapping table, not messages.sys_id: a group
-                    // message owns several provider rows and only one of them
-                    // is recorded in that column.
-                    db.readableDatabase.rawQuery(
-                        "SELECT sys_id FROM message_provider_ids WHERE transport=? AND sys_id IN ($ph)",
-                        arrayOf(MmsSupport.TRANSPORT_SMS) + chunk.map { it.toString() }
-                    ).use { c -> while (c.moveToNext()) existing.add(c.getLong(0)) }
-                }
+                if (importProviderSmsBlocking(byAddress, initial)) changed = true
 
-                val pending = byAddress.values.sumOf { list -> list.count { it.sysId !in existing } }
-                android.util.Log.d("RepoSync", "Loaded ${byAddress.size} addresses, $pending pending messages")
-                if (pending > 0) _initialSyncProgress.value = if (initial) SyncProgress.READ_END else 0f
-
-                var done = 0
-                val batchSize = 50
-                val pendingMessages = mutableListOf<Triple<String, Long, SysSms>>()
-                val addrsWithPending = byAddress.entries.filter { (_, msgs) ->
-                    msgs.any { it.sysId !in existing }
-                }
-                var resolved = 0
-                addrsWithPending.forEach { (addr, msgs) ->
-                    val cid = getOrCreateConversationBlocking(addr)
-                    msgs.filter { it.sysId !in existing }.forEach { m ->
-                        pendingMessages.add(Triple(addr, cid, m))
-                    }
-                    resolved++
-                    if (initial) {
-                        _initialSyncProgress.value = SyncProgress.resolve(resolved, addrsWithPending.size)
-                    }
-                }
-                pendingMessages.chunked(batchSize).forEach { batch ->
-                    db.writableDatabase.beginTransaction()
-                    try {
-                        for ((_, cid, m) in batch) {
-                            val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
-                            // Repaired before it is compared as well as before
-                            // it is stored: a row filed from a broken body has
-                            // to match the same body read again next sync.
-                            val body = MessageBody.inbound(m.body)
-                            var localId = -1L
-                            db.readableDatabase.rawQuery(
-                                """SELECT id FROM messages
-                                   WHERE conversation_id=? AND transport=? AND sys_id=0 AND body=? AND is_me=?
-                                     AND ABS(timestamp-?) < 86400000
-                                   ORDER BY ABS(timestamp-?) LIMIT 1""",
-                                arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body, if (isMe) "1" else "0",
-                                    m.date.toString(), m.date.toString())
-                            ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
-
-                            if (localId == -1L) {
-                                    // A group send puts one provider row per
-                                    // recipient on the wire, so by the time the
-                                    // second is reached the first has already
-                                    // claimed the only sys_id=0 row. Without this
-                                    // second lookup every member beyond the first
-                                    // arrived as a brand-new message, and one tap
-                                    // showed N bubbles. The window is tight
-                                    // because these rows are written in the same
-                                    // send loop; 24h would swallow a genuine
-                                    // repeat of the same text.
-                                    db.readableDatabase.rawQuery(
-                                        """SELECT id FROM messages
-                                           WHERE conversation_id=? AND transport=? AND body=? AND is_me=?
-                                             AND ABS(timestamp-?) < 120000
-                                           ORDER BY ABS(timestamp-?) LIMIT 1""",
-                                        arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body,
-                                            if (isMe) "1" else "0", m.date.toString(), m.date.toString())
-                                    ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
-                                }
-
-                                try {
-                                    if (localId != -1L) {
-                                        db.writableDatabase.execSQL(
-                                            """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
-                                               VALUES(?,?,?)""",
-                                            arrayOf(localId.toString(), MmsSupport.TRANSPORT_SMS, m.sysId.toString())
-                                        )
-                                        // messages.sys_id keeps only the primary
-                                        // row; the mapping table holds the rest.
-                                        db.writableDatabase.execSQL(
-                                            "UPDATE messages SET sys_id=? WHERE id=? AND sys_id=0",
-                                            arrayOf(m.sysId.toString(), localId.toString())
-                                        )
-                                    } else {
-                                        db.writableDatabase.execSQL(
-                                            """INSERT INTO messages(conversation_id,body,timestamp,is_me,status,sys_id,transport,sub_id)
-                                               VALUES(?,?,?,?,?,?,?,?)""",
-                                            arrayOf<Any?>(cid, body, MmsSupport.milliseconds(m.date) ?: m.date * 1000, if (isMe) 1 else 0,
-                                                when (m.type) {
-                                                    android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX -> "received"
-                                                    android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED -> "failed"
-                                                    else -> "sent"
-                                                },
-                                                m.sysId, MmsSupport.TRANSPORT_SMS, m.subId)
-                                        )
-                                        linkProviderId(db, m.sysId, MmsSupport.TRANSPORT_SMS)
-                                        // An inbound text that arrives while the
-                                        // app is not running is imported here,
-                                        // not through receiveMessage, so the
-                                        // unarchive rule has to hold on this
-                                        // path too (#468).
-                                        if (m.type == android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX) {
-                                            unarchiveForInbound(cid)
-                                        }
-                                    }
-                                } catch (e: android.database.sqlite.SQLiteException) {
-                                    android.util.Log.e("RepoSync", "INSERT failed: ${e.message}", e)
-                                }
-                            existing.add(m.sysId)
-                            done++
-                            _initialSyncProgress.value = SyncProgress.import(done, pending)
-                            changed = true
-                        }
-                        db.writableDatabase.setTransactionSuccessful()
-                    } finally {
-                        db.writableDatabase.endTransaction()
-                    }
-                }
-
-                if (importProviderMms().isNotEmpty()) changed = true
+                if (importProviderMmsRange(0L).changed) changed = true
                 // The provider still holds the broken caption this app only
                 // repaired locally; rewrite it once so other apps and backups
                 // read clean text too (#696).
@@ -5375,6 +5358,207 @@ class Repository(private val context: Context) {
                 syncRunning = false
             }
         }
+    }
+
+    private data class ProviderSms(
+        val sysId: Long,
+        val body: String,
+        val date: Long,
+        val type: Int,
+        val subId: Int
+    )
+
+    /**
+     * Imports only what another default SMS app wrote since this app last
+     * synced: provider rows above the highest stored provider id, or the newest
+     * page when there is no high-water mark yet. Runs before the full
+     * reconciliation so a role switch surfaces new messages immediately.
+     */
+    private fun catchUpRecentProviderSms(): Boolean {
+        val resolver = context.contentResolver
+        val maxKnown = db.readableDatabase.rawQuery(
+            "SELECT COALESCE(MAX(sys_id),0) FROM message_provider_ids WHERE transport=?",
+            arrayOf(MmsSupport.TRANSPORT_SMS)
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+        val columns = arrayOf(
+            android.provider.Telephony.Sms._ID,
+            android.provider.Telephony.Sms.ADDRESS,
+            android.provider.Telephony.Sms.BODY,
+            android.provider.Telephony.Sms.DATE,
+            android.provider.Telephony.Sms.TYPE,
+            android.provider.Telephony.Sms.SUBSCRIPTION_ID
+        )
+        val cursor = if (maxKnown > 0) {
+            resolver.query(
+                android.provider.Telephony.Sms.CONTENT_URI, columns,
+                "${android.provider.Telephony.Sms._ID}>?",
+                arrayOf(maxKnown.toString()),
+                android.provider.Telephony.Sms._ID + " ASC"
+            )
+        } else {
+            resolver.query(
+                android.provider.Telephony.Sms.CONTENT_URI, columns,
+                null, null,
+                android.provider.Telephony.Sms._ID + " DESC LIMIT 500"
+            )
+        } ?: return false
+        val byAddress = LinkedHashMap<String, MutableList<ProviderSms>>()
+        val repairs = mutableListOf<Pair<Long, String>>()
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                val body = c.getString(2) ?: continue
+                val sysId = c.getLong(0)
+                val repaired = Mojibake.repair(body)
+                if (repaired != body) repairs += sysId to repaired
+                val type = c.getInt(4)
+                if (type == android.provider.Telephony.Sms.MESSAGE_TYPE_DRAFT ||
+                    type == android.provider.Telephony.Sms.MESSAGE_TYPE_OUTBOX
+                ) continue
+                byAddress.getOrPut(addr) { mutableListOf() }.add(
+                    ProviderSms(sysId, body, c.getLong(3), type, c.getInt(5))
+                )
+            }
+        }
+        if (byAddress.isEmpty()) return false
+        val repaired = repairProviderSmsBodies(repairs)
+        val imported = importProviderSmsBlocking(byAddress, initial = false, reportProgress = false)
+        return repaired || imported
+    }
+
+    private fun catchUpRecentProviderMms(): Boolean {
+        val maxKnown = db.readableDatabase.rawQuery(
+            "SELECT COALESCE(MAX(sys_id),0) FROM message_provider_ids WHERE transport=?",
+            arrayOf(MmsSupport.TRANSPORT_MMS)
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+        if (maxKnown <= 0L) return false
+        return importProviderMmsRange(maxKnown).changed
+    }
+
+    private fun importProviderSmsBlocking(
+        byAddress: Map<String, List<ProviderSms>>,
+        initial: Boolean,
+        reportProgress: Boolean = true
+    ): Boolean {
+        val incomingSysIds = byAddress.values.flatMapTo(mutableSetOf()) { list -> list.map { it.sysId } }
+        val existing = mutableSetOf<Long>()
+        incomingSysIds.chunked(500).forEach { chunk ->
+            val ph = chunk.joinToString(",") { "?" }
+            // From the mapping table, not messages.sys_id: a group message
+            // owns several provider rows and only one of them is recorded in
+            // that column.
+            db.readableDatabase.rawQuery(
+                "SELECT sys_id FROM message_provider_ids WHERE transport=? AND sys_id IN ($ph)",
+                arrayOf(MmsSupport.TRANSPORT_SMS) + chunk.map { it.toString() }
+            ).use { c -> while (c.moveToNext()) existing.add(c.getLong(0)) }
+        }
+
+        val pending = byAddress.values.sumOf { list -> list.count { it.sysId !in existing } }
+        if (reportProgress) {
+            android.util.Log.d("RepoSync", "Loaded ${byAddress.size} addresses, $pending pending messages")
+            if (pending > 0) _initialSyncProgress.value = if (initial) SyncProgress.READ_END else 0f
+        }
+        if (pending == 0) return false
+
+        var done = 0
+        var changed = false
+        val batchSize = 50
+        val pendingMessages = mutableListOf<Triple<String, Long, ProviderSms>>()
+        val addrsWithPending = byAddress.entries.filter { (_, msgs) ->
+            msgs.any { it.sysId !in existing }
+        }
+        var resolved = 0
+        addrsWithPending.forEach { (addr, msgs) ->
+            val cid = getOrCreateConversationBlocking(addr)
+            msgs.filter { it.sysId !in existing }.forEach { m ->
+                pendingMessages.add(Triple(addr, cid, m))
+            }
+            resolved++
+            if (initial && reportProgress) {
+                _initialSyncProgress.value = SyncProgress.resolve(resolved, addrsWithPending.size)
+            }
+        }
+        pendingMessages.chunked(batchSize).forEach { batch ->
+            db.writableDatabase.beginTransaction()
+            try {
+                for ((_, cid, m) in batch) {
+                    val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                    // Repaired before it is compared as well as before it is
+                    // stored: a row filed from a broken body has to match the
+                    // same body read again next sync.
+                    val body = MessageBody.inbound(m.body)
+                    var localId = -1L
+                    db.readableDatabase.rawQuery(
+                        """SELECT id FROM messages
+                           WHERE conversation_id=? AND transport=? AND sys_id=0 AND body=? AND is_me=?
+                             AND ABS(timestamp-?) < 86400000
+                           ORDER BY ABS(timestamp-?) LIMIT 1""",
+                        arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body, if (isMe) "1" else "0",
+                            m.date.toString(), m.date.toString())
+                    ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
+
+                    if (localId == -1L) {
+                        // A group send puts one provider row per recipient on
+                        // the wire, so by the time the second is reached the
+                        // first has already claimed the only sys_id=0 row.
+                        db.readableDatabase.rawQuery(
+                            """SELECT id FROM messages
+                               WHERE conversation_id=? AND transport=? AND body=? AND is_me=?
+                                 AND ABS(timestamp-?) < 120000
+                               ORDER BY ABS(timestamp-?) LIMIT 1""",
+                            arrayOf(cid.toString(), MmsSupport.TRANSPORT_SMS, body,
+                                if (isMe) "1" else "0", m.date.toString(), m.date.toString())
+                        ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
+                    }
+
+                    try {
+                        if (localId != -1L) {
+                            db.writableDatabase.execSQL(
+                                """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
+                                   VALUES(?,?,?)""",
+                                arrayOf(localId.toString(), MmsSupport.TRANSPORT_SMS, m.sysId.toString())
+                            )
+                            // messages.sys_id keeps only the primary row; the
+                            // mapping table holds the rest.
+                            db.writableDatabase.execSQL(
+                                "UPDATE messages SET sys_id=? WHERE id=? AND sys_id=0",
+                                arrayOf(m.sysId.toString(), localId.toString())
+                            )
+                        } else {
+                            db.writableDatabase.execSQL(
+                                """INSERT INTO messages(conversation_id,body,timestamp,is_me,status,sys_id,transport,sub_id)
+                                   VALUES(?,?,?,?,?,?,?,?)""",
+                                arrayOf<Any?>(cid, body, MmsSupport.milliseconds(m.date) ?: m.date * 1000, if (isMe) 1 else 0,
+                                    when (m.type) {
+                                        android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX -> "received"
+                                        android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED -> "failed"
+                                        else -> "sent"
+                                    },
+                                    m.sysId, MmsSupport.TRANSPORT_SMS, m.subId)
+                            )
+                            linkProviderId(db, m.sysId, MmsSupport.TRANSPORT_SMS)
+                            // An inbound text that arrives while the app is not
+                            // running is imported here, not through
+                            // receiveMessage, so the unarchive rule has to hold
+                            // on this path too (#468).
+                            if (m.type == android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX) {
+                                unarchiveForInbound(cid)
+                            }
+                        }
+                    } catch (e: android.database.sqlite.SQLiteException) {
+                        android.util.Log.e("RepoSync", "INSERT failed: ${e.message}", e)
+                    }
+                    existing.add(m.sysId)
+                    done++
+                    if (reportProgress) _initialSyncProgress.value = SyncProgress.import(done, pending)
+                    changed = true
+                }
+                db.writableDatabase.setTransactionSuccessful()
+            } finally {
+                db.writableDatabase.endTransaction()
+            }
+        }
+        return changed
     }
 
     /** One-shot heal for conversations whose stored address was reduced to bare
@@ -5800,7 +5984,15 @@ class Repository(private val context: Context) {
         }
     }
 
-    private fun importProviderMmsOnce(): List<MmsSupport.InboundMms> {
+    internal data class MmsImportResult(
+        val imported: List<MmsSupport.InboundMms>,
+        val changed: Boolean
+    )
+
+    private fun importProviderMmsOnce(): List<MmsSupport.InboundMms> =
+        importProviderMmsRange(0L).imported
+
+    internal fun importProviderMmsRange(minId: Long): MmsImportResult {
         val storedParts = mutableMapOf<Long, MutableSet<String>>()
         val noticed = mutableSetOf<Long>()
         db.readableDatabase.rawQuery(
@@ -5821,6 +6013,7 @@ class Repository(private val context: Context) {
         // is that "offered" grew while "linked" did not.
         var offered = 0
         var linked = 0
+        var changed = false
         val refreshed = mutableSetOf<Long>()
         val providerTouched = mutableSetOf<Long>()
         val reader = MmsProviderReader(context.contentResolver)
@@ -5845,7 +6038,7 @@ class Repository(private val context: Context) {
             "MMS import: ${existing.size} provider row(s) linked, ${skip.size} complete"
         )
         try {
-            reader.read(skip) { message ->
+            reader.read(skip, minId = minId) { message ->
                 providerTouched += message.id
                 runOnIo {
                     offered++
@@ -5870,6 +6063,7 @@ class Repository(private val context: Context) {
                         }
                         val missing = mediaRows.filter { partUri(it.second) !in present }
                         if (missing.isNotEmpty()) {
+                            changed = true
                             val address = canonical(message.address).ifEmpty { message.address }
                             // The provider's own thread decides where a group MMS
                             // belongs, not its sender (#448). A 1:1 keeps the
@@ -5990,6 +6184,7 @@ class Repository(private val context: Context) {
                                 val refreshedBody =
                                     MmsSupport.refreshedBody(stored, freshBody, providerEmpty)
                                 if (refreshedBody != stored) {
+                                    changed = true
                                     database.execSQL(
                                         "UPDATE messages SET body=? WHERE id=?",
                                         arrayOf<Any>(refreshedBody, rowId)
@@ -6018,7 +6213,7 @@ class Repository(private val context: Context) {
         }
         refreshed.forEach { refreshConversationSnippetFor(it) }
         MmsTrace.i(TRACE, MmsSupport.importSummary(offered, imported.size, linked))
-        return imported
+        return MmsImportResult(imported, changed)
     }
 
     /** Imports MMS that finished downloading and returns the inbound messages

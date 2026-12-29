@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.libphone)
     implementation(libs.coil.compose)
+    implementation(libs.coil.gif)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.glance.preview)
     testImplementation(libs.junit)

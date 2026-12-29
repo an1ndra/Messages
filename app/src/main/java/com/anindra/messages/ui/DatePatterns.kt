@@ -18,6 +18,9 @@ enum class DateStyle(val skeleton: String) {
     /** Full month and day: "December 18" / "18 décembre". */
     DayLong("MMMMd"),
 
+    /** Full month, day and year: "December 18, 2024" / "18 décembre 2024". */
+    DayLongWithYear("yMMMMd"),
+
     /** Day, month, abbreviated weekday: "Tue, Mar 3" / "mar. 3 mars". */
     DayWithAbbrevWeekday("MMMEd"),
 

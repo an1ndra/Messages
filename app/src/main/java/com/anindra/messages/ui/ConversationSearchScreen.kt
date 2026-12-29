@@ -79,9 +79,9 @@ internal enum class ConversationSearchCategory(
     val icon: ImageVector
 ) {
     STARRED(R.string.search_scope_starred, Icons.Rounded.Star),
-    IMAGES(R.string.contact_media_images, Icons.Rounded.Image),
+    IMAGES(R.string.contact_gallery_tab_photos, Icons.Rounded.Image),
     VIDEOS(R.string.contact_media_videos, Icons.Rounded.Videocam),
-    SOUND(R.string.contact_media_sound, Icons.Rounded.Audiotrack),
+    SOUND(R.string.contact_gallery_tab_audio, Icons.Rounded.Audiotrack),
     PLACES(R.string.search_category_places, Icons.Rounded.LocationOn),
     LINKS(R.string.search_category_links, Icons.Rounded.Link)
 }
@@ -166,13 +166,40 @@ internal object ConversationSearch {
             matchedQuery && matchedCategory
         }
     }
+
+    /**
+     * The media grid/voice rows for a media category, filtered by the message
+     * caption when the search field has text. Media bytes carry no searchable
+     * text, so uncaptioned media only appears while the query is empty.
+     */
+    fun media(
+        attachments: List<ConversationAttachment>,
+        query: String,
+        category: ConversationSearchCategory,
+        hideLinks: Boolean
+    ): List<ConversationAttachment> {
+        val type = when (category) {
+            ConversationSearchCategory.IMAGES -> "image"
+            ConversationSearchCategory.VIDEOS -> "video"
+            ConversationSearchCategory.SOUND -> "audio"
+            else -> return emptyList()
+        }
+        val q = query.trim()
+        return attachments.filter { attachment ->
+            if (attachment.mediaType != type || attachment.mediaUri.isBlank()) return@filter false
+            if (q.isEmpty()) return@filter true
+            val caption = if (hideLinks) stripLinks(attachment.caption) else attachment.caption
+            caption.contains(q, ignoreCase = true)
+        }
+    }
 }
 
 /**
- * The Google Messages-style conversation search: a floating white search pill
- * at the top, a horizontally scrolling row of category chips with icons, and result cards
- * after selecting a chip or typing. Media categories reuse the existing tiles
- * and voice rows so viewing/playback works in place.
+ * The Google Messages-style conversation search: the same flat back-arrow
+ * header as the inbox search over the chat page background, a horizontally
+ * scrolling row of category chips with icons, and result cards after selecting
+ * a chip or typing. Media categories keep the tile/voice view and filter it by
+ * caption text, so viewing/playback works in place.
  */
 @Composable
 internal fun ConversationSearchScreen(
@@ -192,17 +219,21 @@ internal fun ConversationSearchScreen(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    val images = remember(attachments) { attachments.filter { it.mediaType == "image" } }
-    val videos = remember(attachments) { attachments.filter { it.mediaType == "video" } }
-    val sound = remember(attachments) { attachments.filter { it.mediaType == "audio" } }
     val trimmed = query.trim()
+    val activeCategory = category
+    val mediaItems = remember(attachments, trimmed, activeCategory, hideLinks) {
+        activeCategory?.let {
+            ConversationSearch.media(attachments, trimmed, it, hideLinks)
+        }.orEmpty()
+    }
     val results = remember(messages, trimmed, category, hideLinks) {
         ConversationSearch.results(messages, trimmed, category, hideLinks)
     }
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = cs.surfaceContainer
+        color = cs.background,
+        contentColor = cs.onBackground
     ) {
         Column(
             modifier = Modifier
@@ -211,106 +242,89 @@ internal fun ConversationSearchScreen(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = cs.surfaceContainerLowest,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .height(56.dp)
+                    .height(ConversationHeader.HEIGHT)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            stringResource(R.string.icon_close_search)
-                        )
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
-                        cursorBrush = SolidColor(cs.primary),
-                        decorationBox = { inner ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.chat_search_hint),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = cs.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 6.dp)
-                                    )
-                                }
-                                inner()
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focusRequester)
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        stringResource(R.string.icon_close_search)
                     )
-                    if (query.isNotBlank()) {
-                        IconButton(
-                            onClick = { query = "" },
-                            modifier = Modifier.size(40.dp)
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
+                    cursorBrush = SolidColor(cs.primary),
+                    decorationBox = { inner ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.chat_close))
-                        }
-                    }
-                }
-            }
-
-            if (trimmed.isEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ConversationSearchCategory.entries.forEach { item ->
-                        val isSelected = category == item
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { category = if (isSelected) null else item },
-                            label = {
+                            if (query.isEmpty()) {
                                 Text(
-                                    text = stringResource(item.labelRes),
-                                    maxLines = 1
+                                    text = stringResource(R.string.chat_search_hint),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = cs.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 6.dp)
                                 )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    item.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) cs.onSecondaryContainer else cs.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = cs.surfaceContainerLowest,
-                                labelColor = cs.onSurface,
-                                selectedContainerColor = cs.secondaryContainer,
-                                selectedLabelColor = cs.onSecondaryContainer
-                            ),
-                            border = if (isSelected) null else BorderStroke(1.dp, cs.outlineVariant)
-                        )
+                            }
+                            inner()
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester)
+                )
+                if (query.isNotBlank()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.chat_close))
                     }
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ConversationSearchCategory.entries.forEach { item ->
+                    val isSelected = category == item
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { category = if (isSelected) null else item },
+                        label = {
+                            Text(
+                                text = stringResource(item.labelRes),
+                                maxLines = 1
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                item.icon,
+                                contentDescription = null,
+                                tint = if (isSelected) cs.onSecondaryContainer else cs.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = cs.surfaceContainerLowest,
+                            labelColor = cs.onSurface,
+                            selectedContainerColor = cs.secondaryContainer,
+                            selectedLabelColor = cs.onSecondaryContainer
+                        ),
+                        border = if (isSelected) null else BorderStroke(1.dp, cs.outlineVariant)
+                    )
+                }
+            }
             if (trimmed.isNotEmpty() || category != null) {
                 Column(
                     modifier = Modifier
@@ -320,32 +334,22 @@ internal fun ConversationSearchScreen(
                         .padding(bottom = 24.dp)
                 ) {
                     when {
-                        trimmed.isEmpty() && category == ConversationSearchCategory.IMAGES -> {
-                            if (images.isEmpty()) {
+                        category == ConversationSearchCategory.IMAGES ||
+                            category == ConversationSearchCategory.VIDEOS ||
+                            category == ConversationSearchCategory.SOUND -> {
+                            if (mediaItems.isEmpty()) {
                                 SearchEmptyState()
-                            } else {
-                                SearchMediaGrid(images, onOpenAttachment)
-                            }
-                        }
-                        trimmed.isEmpty() && category == ConversationSearchCategory.VIDEOS -> {
-                            if (videos.isEmpty()) {
-                                SearchEmptyState()
-                            } else {
-                                SearchMediaGrid(videos, onOpenAttachment)
-                            }
-                        }
-                        trimmed.isEmpty() && category == ConversationSearchCategory.SOUND -> {
-                            if (sound.isEmpty()) {
-                                SearchEmptyState()
-                            } else {
+                            } else if (category == ConversationSearchCategory.SOUND) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    sound.forEach { attachment -> ContactVoiceRow(attachment) }
+                                    mediaItems.forEach { attachment -> ContactVoiceRow(attachment) }
                                 }
+                            } else {
+                                SearchMediaGrid(mediaItems, onOpenAttachment)
                             }
                         }
                         results.isEmpty() -> SearchEmptyState()

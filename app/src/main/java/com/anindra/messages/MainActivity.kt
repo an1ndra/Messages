@@ -1669,6 +1669,9 @@ open class MainActivity : FragmentActivity() {
             // The role dialog has just resolved, either way: whatever it did
             // not hand over silently is asked for now, and only that.
             requestMissingSmsPermissions()
+            if (smsRoleHeld()) {
+                (application as MessagesApplication).repository.onDefaultSmsRoleGranted()
+            }
         }
 
     private var navRoute by androidx.compose.runtime.mutableStateOf("list")
@@ -1715,6 +1718,7 @@ open class MainActivity : FragmentActivity() {
         ) == true
 
     private var lastResumeTime = 0L
+    private var lastDefaultSms: Boolean? = null
 
     @androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1947,6 +1951,9 @@ open class MainActivity : FragmentActivity() {
                 var addPeopleReturn by remember { mutableStateOf("details") }
                 var showDefaultSmsDialog by remember { mutableStateOf(false) }
                 var defaultSmsChecked by remember { mutableStateOf(false) }
+                var defaultSmsPromptHandled by androidx.compose.runtime.saveable.rememberSaveable {
+                    mutableStateOf(false)
+                }
                 // Hoisted above the AnimatedContent so every settings screen keeps
                 // its scroll position when navigating into a nested screen and
                 // back; inline remember* state would be rebuilt at 0 on re-entry.
@@ -1991,15 +1998,16 @@ open class MainActivity : FragmentActivity() {
                 }
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
-                    if (navRoute != "settings") {
+                    if (navRoute != "settings" && !defaultSmsPromptHandled) {
                         kotlinx.coroutines.delay(1500)
                         val roleManager = getSystemService(RoleManager::class.java)
                         val isDefaultSms = roleManager.isRoleHeld(RoleManager.ROLE_SMS) ||
                             Telephony.Sms.getDefaultSmsPackage(this@MainActivity) == packageName
-                        // Once per install: re-prompting on every cold launch
-                        // trains users to dismiss the role request outright.
-                        if (!isDefaultSms && !vm.settings.defaultSmsPromptSeen) {
-                            vm.settings.defaultSmsPromptSeen = true
+                        if (!isDefaultSms) {
+                            // Ask once per app session, not once per install:
+                            // switching to Google Messages and coming back has
+                            // to offer the role again.
+                            defaultSmsPromptHandled = true
                             showDefaultSmsDialog = true
                         }
                     }
@@ -2611,6 +2619,9 @@ onOpenAccessibility = { navRoute = "accessibility" },
         super.onResume()
         com.anindra.messages.sms.ForegroundTracker.setAppForeground(true)
         val repo = (application as MessagesApplication).repository
+        val isDefaultSms = smsRoleHeld()
+        val roleGained = lastDefaultSms == false && isDefaultSms
+        lastDefaultSms = isDefaultSms
         // import right away once SMS access appears (default-app role, dialog)
         if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
             repo.needsInitialImport
@@ -2621,6 +2632,12 @@ onOpenAccessibility = { navRoute = "accessibility" },
             // exist for those chats have to be matched up after the import, not
             // at Application.onCreate where the database was still empty (#339).
             com.anindra.messages.sms.NotificationHelper.reconcileAsync(this)
+        }
+        if (roleGained &&
+            checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            repo.observeProviderChanges()
+            repo.syncFromSystem()
         }
         val now = System.currentTimeMillis()
         if (now - lastResumeTime > 5 * 60_000L) {

@@ -32,4 +32,12 @@ class CodeDetectorTest {
     fun alnumReferenceWithEnoughDigits() {
         assertEquals(listOf("AB12CD3487"), found("Booking AB12CD3487 confirmed"))
     }
+
+    @Test
+    fun emptyShortAndDigitlessBodiesAreIgnored() {
+        assertTrue(found("").isEmpty())
+        assertTrue(found("12345").isEmpty())
+        assertTrue(found("ABCDEF").isEmpty())
+        assertTrue(found("Order 42").isEmpty())
+    }
 }

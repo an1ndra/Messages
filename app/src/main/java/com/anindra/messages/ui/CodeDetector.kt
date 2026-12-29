@@ -1,5 +1,7 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.data.BoundedCache
+
 /**
  * Generic code ranges in a message body (#702 follow-up): tracking
  * numbers, transaction/account references and similar digit-bearing
@@ -21,7 +23,14 @@ object CodeDetector {
     private val SPACED_DATE = Regex("""\d{1,2} \d{1,2} \d{4}""")
     private val CURRENCY = Regex("""₹|€|£|\$|Rs\.?|INR|\bUSD\b|\bEUR\b""", RegexOption.IGNORE_CASE)
 
+    private const val CACHE_ENTRIES = 512
+    private val cache = BoundedCache<String, List<IntRange>>(CACHE_ENTRIES)
+
     fun findRanges(body: String): List<IntRange> {
+        // Both shapes need a 6-character token containing digits, so shorter
+        // or digit-less bodies cannot match and skip both scans.
+        if (body.length < 6 || body.none { it.isDigit() }) return emptyList()
+        cache.get(body)?.let { return it }
         val out = mutableListOf<IntRange>()
         fun accept(range: IntRange) {
             if (out.any { range.first <= it.last && it.first <= range.last }) return
@@ -41,6 +50,6 @@ object CodeDetector {
             if (CURRENCY.containsMatchIn(body.substring(maxOf(0, m.range.first - 8), m.range.first))) continue
             accept(m.range)
         }
-        return out.sortedBy { it.first }
+        return out.sortedBy { it.first }.also { cache.put(body, it) }
     }
 }

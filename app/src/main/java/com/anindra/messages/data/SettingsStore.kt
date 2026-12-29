@@ -102,7 +102,6 @@ class SettingsStore(context: Context) {
         const val KEY_SUGGESTED_REPLIES = "suggested_replies_enabled"
         const val KEY_SHOW_SIM_INDICATOR = "show_sim_indicator"
         const val KEY_EMOJI_BUTTON = "emoji_button_enabled"
-        const val KEY_DEFAULT_SMS_PROMPT_SEEN = "default_sms_prompt_seen"
         const val KEY_SPAM_SCORING_ENABLED = "spam_scoring_enabled"
         const val KEY_EMOJI_RECENTS = "emoji_recents"
         const val KEY_MMS_ENABLED = "mms_enabled"
@@ -505,15 +504,6 @@ class SettingsStore(context: Context) {
     var emojiButtonEnabled: Boolean
         get() = prefs.getBoolean(KEY_EMOJI_BUTTON, DEFAULTS_EMOJI_BUTTON)
         set(v) { prefs.edit().putBoolean(KEY_EMOJI_BUTTON, v).apply(); _revision.value++ }
-
-    /**
-     * Whether the "make this the default SMS app" prompt has been shown.
-     * One-shot like the other seen-flags: the prompt still appears until the
-     * app holds the role, but only once, instead of on every launch.
-     */
-    var defaultSmsPromptSeen: Boolean
-        get() = prefs.getBoolean(KEY_DEFAULT_SMS_PROMPT_SEEN, false)
-        set(v) { prefs.edit().putBoolean(KEY_DEFAULT_SMS_PROMPT_SEEN, v).apply() }
 
     /**
      * Whether first-time promo senders are filed in the Spam tab by the

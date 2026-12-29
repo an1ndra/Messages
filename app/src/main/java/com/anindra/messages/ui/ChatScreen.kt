@@ -224,6 +224,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
+import com.anindra.messages.data.BoundedCache
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.Message
 import com.anindra.messages.data.MessageSearch
@@ -3535,6 +3536,36 @@ fun openUrl(context: android.content.Context, url: String): Boolean {
 internal fun BidiText.Direction.toTextDirection(): TextDirection =
     if (this == BidiText.Direction.RTL) TextDirection.Rtl else TextDirection.Ltr
 
+private const val HIGHLIGHT_CACHE_ENTRIES = 512
+
+private val linkSpanCache = BoundedCache<String, Map<IntRange, String>>(HIGHLIGHT_CACHE_ENTRIES)
+private val phoneRangeCache = BoundedCache<Pair<String, String>, List<IntRange>>(HIGHLIGHT_CACHE_ENTRIES)
+
+private fun urlSpans(body: String): Map<IntRange, String> {
+    linkSpanCache.get(body)?.let { return it }
+    val spanned = SpannableStringBuilder(body)
+    Linkify.addLinks(spanned, Linkify.WEB_URLS)
+    val spans = spanned.getSpans(0, spanned.length, URLSpan::class.java)
+        .associate {
+            (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
+        }
+    linkSpanCache.put(body, spans)
+    return spans
+}
+
+private fun phoneRanges(text: String, phoneRegion: String, enabled: Boolean): List<IntRange> {
+    if (!enabled) return emptyList()
+    val key = text to phoneRegion
+    phoneRangeCache.get(key)?.let { return it }
+    val ranges = PhoneNumberDetector.findRanges(text) { candidate ->
+        runCatching {
+            android.telephony.PhoneNumberUtils.formatNumberToE164(candidate, phoneRegion)
+        }.getOrNull() != null
+    }
+    phoneRangeCache.put(key, ranges)
+    return ranges
+}
+
 @Composable
 private fun rememberLinkedText(
     body: String,
@@ -3564,37 +3595,49 @@ private fun rememberLinkedText(
     val linkColor = if (highlight) textColor.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
     val searchBackground = MaterialTheme.colorScheme.tertiaryContainer
     val searchOnBackground = MaterialTheme.colorScheme.onTertiaryContainer
-    // produceState remembers its value WITHOUT keys, so an async redaction would
-    // keep painting the previous (unredacted) text and only swap it once the
-    // coroutine lands — every link bubble flashes its URL when the option is
-    // turned on. Hiding removes content, so resolve it before the first paint;
-    // hideUrls memoizes, so this is a cache hit on recomposition.
     val phoneRegion = remember { java.util.Locale.getDefault().country }
-    fun phonesIn(text: String): List<IntRange> =
-        if (onPhoneClick == null) emptyList() else PhoneNumberDetector.findRanges(text) { candidate ->
-            runCatching {
-                android.telephony.PhoneNumberUtils.formatNumberToE164(candidate, phoneRegion)
-            }.getOrNull() != null
-        }
-    val base = if (hide) {
-        remember(body, phoneRegion) {
-            val redacted = hideUrls(body)
-            styledBody(redacted, linkColor, emptyMap(), null, null, phonesIn(redacted), onPhoneClick)
+    val currentOnLinkClick = rememberUpdatedState(onLinkClick)
+    val currentOnOtpClick = rememberUpdatedState(effectiveOtpClick)
+    val currentOnPhoneClick = rememberUpdatedState(onPhoneClick)
+    val phoneClick: ((String) -> Unit)? = if (onPhoneClick != null) {
+        { number: String ->
+            val handler = currentOnPhoneClick.value
+            if (handler != null) handler(number)
         }
     } else {
-        produceState(AnnotatedString(body), body, highlight, textColor, linkColor) {
-            value = withContext(Dispatchers.Default) {
-                val urls = if (highlight) {
-                    val spanned = SpannableStringBuilder(body)
-                    Linkify.addLinks(spanned, Linkify.WEB_URLS)
-                    spanned.getSpans(0, spanned.length, URLSpan::class.java)
-                        .associate {
-                            (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
-                        }
-                } else emptyMap()
-                styledBody(body, linkColor, urls, onLinkClick, effectiveOtpClick, phonesIn(body), onPhoneClick)
-            }
-        }.value
+        null
+    }
+    val otpClick = { code: String -> currentOnOtpClick.value(code) }
+    // Resolve before the first paint, as hiding already does: an async resolve
+    // painted the plain body first and the OTP / tracking-code highlight popped
+    // in a frame or two later. Detection and URL spans are cached, so the
+    // composition thread pays only for the first sighting of a body.
+    val base = remember(
+        body, hide, highlight, textColor, linkColor, phoneRegion, onPhoneClick != null
+    ) {
+        if (hide) {
+            val redacted = hideUrls(body)
+            styledBody(
+                redacted,
+                linkColor,
+                emptyMap(),
+                null,
+                null,
+                phoneRanges(redacted, phoneRegion, onPhoneClick != null),
+                phoneClick
+            )
+        } else {
+            val urls = if (highlight) urlSpans(body) else emptyMap()
+            styledBody(
+                body,
+                linkColor,
+                urls,
+                onLinkClick = { url -> currentOnLinkClick.value(url) },
+                onOtpClick = otpClick,
+                phones = phoneRanges(body, phoneRegion, onPhoneClick != null),
+                onPhoneClick = phoneClick
+            )
+        }
     }
     if (searchQuery == null) return base
     // The search tint is layered on the finished text: it is the only style that
