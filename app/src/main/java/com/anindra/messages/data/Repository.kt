@@ -5047,6 +5047,8 @@ class Repository(private val context: Context) {
         }.start()
     }
 
+    private val syncLock = Any()
+    private val syncPending = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var syncRunning = false
     @Volatile private var databaseSwapInProgress = false
 
@@ -5057,7 +5059,7 @@ class Repository(private val context: Context) {
      * was swapped in, and the next open reported corruption and wiped the DB.
      */
     private fun beginDatabaseSwap(): Boolean {
-        databaseSwapInProgress = true
+        synchronized(syncLock) { databaseSwapInProgress = true }
         val deadline = System.currentTimeMillis() + 60_000L
         while (syncRunning && System.currentTimeMillis() < deadline) {
             Thread.sleep(50)
@@ -5081,13 +5083,14 @@ class Repository(private val context: Context) {
             )
             true
         } catch (e: Exception) {
-            databaseSwapInProgress = false
+            synchronized(syncLock) { databaseSwapInProgress = false }
             false
         }
     }
 
     private fun endDatabaseSwap() {
-        databaseSwapInProgress = false
+        synchronized(syncLock) { databaseSwapInProgress = false }
+        if (syncPending.getAndSet(false)) syncFromSystem()
     }
 
     /** True until a sync that actually had SMS access completes. */
@@ -5408,8 +5411,16 @@ class Repository(private val context: Context) {
     }
 
     fun syncFromSystem() {
-        if (syncRunning || databaseSwapInProgress) return
-        syncRunning = true
+        synchronized(syncLock) {
+            if (databaseSwapInProgress || syncRunning) {
+                // A provider restore or broadcast can land while a long pass is
+                // reading; remember it so the rows written after the read are
+                // picked up by another pass instead of waiting for a relaunch.
+                syncPending.set(true)
+                return
+            }
+            syncRunning = true
+        }
         syncExecutor.execute {
             try {
                 val resolver = context.contentResolver
@@ -5543,7 +5554,8 @@ class Repository(private val context: Context) {
             } finally {
                 _initialSyncProgress.value = null
                 _initialSyncDone.value = true
-                syncRunning = false
+                synchronized(syncLock) { syncRunning = false }
+                if (syncPending.getAndSet(false)) syncFromSystem()
             }
         }
     }
@@ -5685,10 +5697,13 @@ class Repository(private val context: Context) {
                             m.date.toString(), m.date.toString())
                     ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
 
-                    if (localId == -1L) {
+                    if (localId == -1L && isMe) {
                         // A group send puts one provider row per recipient on
                         // the wire, so by the time the second is reached the
                         // first has already claimed the only sys_id=0 row.
+                        // Incoming rows must never join an existing message:
+                        // two identical texts within two minutes are two
+                        // messages, not one (#780).
                         db.readableDatabase.rawQuery(
                             """SELECT id FROM messages
                                WHERE conversation_id=? AND transport=? AND body=? AND is_me=?
@@ -6419,8 +6434,12 @@ class Repository(private val context: Context) {
 
     /** Re-runs [syncFromSystem] with the loading UI active. */
     fun requeryFromSystem() {
-        if (syncRunning || !needsInitialImport) return
+        if (!needsInitialImport) return
         _initialSyncDone.value = false
+        if (syncRunning || databaseSwapInProgress) {
+            syncPending.set(true)
+            return
+        }
         syncFromSystem()
     }
 
