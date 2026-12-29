@@ -51,20 +51,35 @@ object ContactPhotoStore {
     @Synchronized
     fun put(context: Context, address: String, value: String?) {
         val encoded = value ?: ""
+        val existing = memory[address] ?: prefs(context).getString(address, null)
+        if (existing != null && samePhoto(existing, encoded)) {
+            memory[address] = existing
+            return
+        }
         memory[address] = encoded
         prefs(context).edit().putString(address, encoded).apply()
     }
 
     /**
      * One write for a whole list of conversations, so a batch resolve bumps the
-     * revision once instead of once per address.
+     * revision once instead of once per address. Entries whose URI and photo id
+     * did not change keep their old value: a timestamp bump alone used to bump
+     * the revision and reload every avatar on screen.
      */
     @Synchronized
     fun putAll(context: Context, values: Map<String, String>) {
         if (values.isEmpty()) return
-        memory.putAll(values)
-        prefs(context).edit().apply {
-            values.forEach { (address, value) -> putString(address, value) }
+        val changed = LinkedHashMap<String, String>()
+        val prefs = prefs(context)
+        for ((address, value) in values) {
+            val existing = memory[address] ?: prefs.getString(address, null)
+            if (existing != null && samePhoto(existing, value)) continue
+            changed[address] = value
+        }
+        if (changed.isEmpty()) return
+        memory.putAll(changed)
+        prefs.edit().apply {
+            changed.forEach { (address, value) -> putString(address, value) }
         }.apply()
         _revision.value++
     }
@@ -110,4 +125,8 @@ object ContactPhotoStore {
         val parts = value?.split('|') ?: return null
         return parts.getOrNull(1)?.takeIf { it.isNotBlank() }
     }
+
+    /** True when two persisted entries describe the same picture (ignoring `at`). */
+    internal fun samePhoto(a: String, b: String): Boolean =
+        uriOf(a) == uriOf(b) && versionOf(a) == versionOf(b)
 }

@@ -34,7 +34,31 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: android.content.Context): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(com.anindra.messages.data.MessageImageFetcher) }
+            .components {
+                add(com.anindra.messages.data.MessageImageFetcher)
+                // Animate GIFs (and animated WebP/HEIF) natively on API 28+;
+                // minSdk is 29, so AnimatedImageDecoder is always available.
+                add(coil3.gif.AnimatedImageDecoder.Factory())
+            }
+            .eventListener(object : coil3.EventListener() {
+                override fun onSuccess(
+                    request: coil3.request.ImageRequest,
+                    result: coil3.request.SuccessResult
+                ) {
+                    var drawable = (result.image as? coil3.DrawableImage)?.drawable
+                    while (drawable != null) {
+                        if (drawable is android.graphics.drawable.AnimatedImageDrawable) {
+                            android.util.Log.d("GifSupport", "animated=true")
+                            break
+                        }
+                        drawable = when (drawable) {
+                            is coil3.size.ScaleDrawable -> drawable.child
+                            is android.graphics.drawable.DrawableWrapper -> drawable.drawable
+                            else -> null
+                        }
+                    }
+                }
+            })
             .memoryCache {
                 MemoryCache.Builder().maxSizePercent(context, 0.25).build()
             }
@@ -100,6 +124,9 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
         // a reader that is about to open (and recreate) the live file.
         repository.recoverInterruptedImport()
         repository.warmConversationCache()
+        // Start the avatar pass while the launch splash is still up, so the
+        // inbox opens with its contact photos instead of filling them in later.
+        repository.prefetchContactPhotos()
         val startupSettings = repository.settings
         PeriodicBackupScheduler.apply(
             this,

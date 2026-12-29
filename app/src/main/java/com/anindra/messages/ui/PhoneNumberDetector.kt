@@ -16,6 +16,7 @@ object PhoneNumberDetector {
     private val CANDIDATE = Regex("""\+?\(?\d[\d .()/-]{5,}\d(?:\s*(?:ext\.?|x)\s*\d{1,5})?""", RegexOption.IGNORE_CASE)
     private val CARD = Regex("""\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}""")
     private val EXT_TAIL = Regex("""\s*(?:ext\.?|x)\s*\d{1,5}$""", RegexOption.IGNORE_CASE)
+    private val SEPARATORS = Regex("""[\s.\-]+""")
 
     fun digitsOf(candidate: String): String =
         (if (candidate.trimStart().startsWith("+")) "+" else "") +
@@ -46,16 +47,18 @@ object PhoneNumberDetector {
 
     private fun looksLikePhone(candidate: String, body: String, range: IntRange): Boolean {
         if (candidate.contains('/') || candidate.contains(':')) return false
-        if (CARD.matches(candidate.removeSuffix(EXT_TAIL.find(candidate)?.value ?: ""))) return false
-        val digitCount = candidate.filter { it.isDigit() }.let { all ->
-            val ext = EXT_TAIL.find(candidate)?.value?.filter { it.isDigit() }
-            if (ext.isNullOrEmpty()) all.length else all.length - ext.length
+        val extValue = EXT_TAIL.find(candidate)?.value
+        val extDigits = extValue?.filter { it.isDigit() }
+        val withoutExt = if (extValue == null) candidate else candidate.removeSuffix(extValue)
+        if (CARD.matches(withoutExt)) return false
+        val digitCount = candidate.count { it.isDigit() }.let { all ->
+            if (extDigits.isNullOrEmpty()) all else all - extDigits.length
         }
         if (digitCount !in 7..15) return false
         val hasPlus = candidate.startsWith("+")
         val hasParen = candidate.contains('(')
-        val groups = candidate.removeSuffix(EXT_TAIL.find(candidate)?.value ?: "")
-            .trim().removePrefix("+").split(Regex("""[\s.\-]+""")).filter { it.isNotEmpty() }
+        val groups = withoutExt
+            .trim().removePrefix("+").split(SEPARATORS).filter { it.isNotEmpty() }
         val grouped = groups.size >= 2 && groups.all { it.length in 2..5 || it.length == 1 }
         if (!hasPlus && !hasParen && !grouped && digitCount < 10) return false
         if (candidate.contains('.')) {

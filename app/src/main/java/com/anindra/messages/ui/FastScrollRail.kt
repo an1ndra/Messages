@@ -66,7 +66,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Date-only label for the rail bubble: today/yesterday words, otherwise the
- *  full weekday and date with no clock time. */
+ *  full date with year and no weekday or clock time. */
 internal fun railDateLabel(
     ts: Long,
     now: Long,
@@ -84,7 +84,7 @@ internal fun railDateLabel(
     if (day == Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1)) {
         return yesterday
     }
-    return renderDate(ts, DateStyle.DayWithFullWeekday, calendar)
+    return renderDate(ts, DateStyle.DayLongWithYear, calendar)
 }
 
 internal object FastScrollRailSpec {

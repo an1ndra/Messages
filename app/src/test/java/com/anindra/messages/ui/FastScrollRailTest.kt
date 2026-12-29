@@ -206,10 +206,10 @@ class FastScrollRailTest {
             older, now, "Today", "Yesterday", CalendarSystem.GREGORIAN
         ) { _, style, _ ->
             usedStyle = style
-            "Sunday, December 20"
+            "December 20, 2026"
         }
-        assertEquals(DateStyle.DayWithFullWeekday, usedStyle)
-        assertEquals("Sunday, December 20", oldLabel)
+        assertEquals(DateStyle.DayLongWithYear, usedStyle)
+        assertEquals("December 20, 2026", oldLabel)
         assertFalse("date label must not show clock time: $oldLabel", oldLabel.contains(":"))
         assertEquals("", railDateLabel(0L, now, "Today", "Yesterday", CalendarSystem.GREGORIAN))
     }

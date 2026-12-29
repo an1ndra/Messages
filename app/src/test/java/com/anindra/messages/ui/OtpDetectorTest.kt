@@ -88,4 +88,12 @@ class OtpDetectorTest {
         assertEquals(listOf("AB3D9F"), picked("Your verification code is AB3D9F"))
         assertEquals(listOf("341E9E"), picked("341E9E is your OTP"))
     }
+
+    @Test
+    fun keywordlessBodiesSkipDetectionAndRepeatedCallsAgree() {
+        val ordinary = "Tracking 1Z999AA10123456784 shipped on 28-12-2026"
+        assertEquals(emptyList<String>(), picked(ordinary))
+        assertEquals(OtpDetector.findRanges(ordinary), OtpDetector.findRanges(ordinary))
+        assertEquals(listOf("482913"), picked("Your OTP is 482913"))
+    }
 }

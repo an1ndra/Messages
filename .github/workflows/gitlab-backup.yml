@@ -1,12 +1,6 @@
 name: GitLab Backup
 
 on:
-  push:
-    branches:
-      - "**"
-    tags:
-      - "**"
-  delete:
   schedule:
     - cron: "23 3 * * *"
   workflow_dispatch:
