@@ -12,11 +12,12 @@ package com.anindra.messages.sms
  * when the message is sent, on every network that speaks SMS: the encoding
  * the draft needs is the encoding the phone will use.
  *
- * Showing the count is deliberately narrower than counting correctly. It
- * was asked for in #646 by a pay-per-message user on Vodafone UK, whose SIM
- * reports PLMN 23415 in GB (Lebara UK, on Vodafone's network), and the same
- * brand sells messaging differently in other countries, so the count is
- * shown only for that provider-and-country pair ([countEnabledFor]).
+ * Showing the count is deliberately narrower than counting correctly. It was
+ * asked for in #646 by a pay-per-message user on Vodafone UK (PLMN 23415 in
+ * GB, Lebara UK on Vodafone's network) and in #685/#769 by a Yemen Mobile
+ * user (PLMN 42111 in YE). The same brand sells messaging differently in
+ * other countries, so the count is shown only for these provider-and-country
+ * pairs ([countEnabledFor]).
  */
 object SmsSegments {
 
@@ -29,16 +30,18 @@ object SmsSegments {
      *  starts showing the count; past one segment it never hides again. */
     const val SHOW_REMAINING = 10
 
-    /** The provider-and-country pair the count is for (#646): the reporter's
-     *  PLMN (23415) in GB. Both halves must match — the same brand in another
-     *  country is a different product, and another provider in GB is not
-     *  the service this was asked for. */
-    const val COUNT_MCC_MNC = "23415"
-    const val COUNT_COUNTRY_ISO = "gb"
+    /** Provider-and-country pairs the count is for (#646, #769). Both halves
+     *  must match: the same PLMN in another country is a different product,
+     *  and another provider in that country is not the requested service. */
+    private val COUNT_PROVIDERS = setOf(
+        "23415" to "gb",
+        "42111" to "ye"
+    )
 
-    fun countEnabledFor(mccMnc: String?, countryIso: String?): Boolean =
-        mccMnc == COUNT_MCC_MNC &&
-            countryIso.equals(COUNT_COUNTRY_ISO, ignoreCase = true)
+    fun countEnabledFor(mccMnc: String?, countryIso: String?): Boolean {
+        val iso = countryIso?.lowercase(java.util.Locale.ROOT) ?: return false
+        return mccMnc != null && (mccMnc to iso) in COUNT_PROVIDERS
+    }
 
     data class Count(
         val segments: Int,

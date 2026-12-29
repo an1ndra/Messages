@@ -2692,13 +2692,17 @@ onOpenAccessibility = { navRoute = "accessibility" },
     }
 
     /** Debug builds only: `--ez fake_dual_sim true` makes the app see two fake
-     *  SIMs so the dual-SIM UI can be tested on the single-SIM emulator. */
+     *  SIMs so the dual-SIM UI can be tested on the single-SIM emulator; the
+     *  optional `fake_sim_mcc_mnc` / `fake_sim_country_iso` extras retune the
+     *  second SIM for provider-specific checks. */
     private fun applyFakeDualSim(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         com.anindra.messages.data.SimCards.setDebugOverride(
             intent.getBooleanExtra("fake_dual_sim", false),
-            debuggable
+            debuggable,
+            intent.getStringExtra("fake_sim_mcc_mnc"),
+            intent.getStringExtra("fake_sim_country_iso")
         )
     }
 

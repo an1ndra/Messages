@@ -81,15 +81,23 @@ class SmsSegmentsTest {
         // #646: the reporter's Vodafone UK SIM reports 23415/gb.
         assertTrue(SmsSegments.countEnabledFor("23415", "gb"))
         assertTrue(SmsSegments.countEnabledFor("23415", "GB"))
+        // #685/#769: Yemen Mobile reports 42111/ye (+967).
+        assertTrue(SmsSegments.countEnabledFor("42111", "ye"))
+        assertTrue(SmsSegments.countEnabledFor("42111", "YE"))
         // The same PLMN code in another country is not this product.
         assertFalse(SmsSegments.countEnabledFor("23415", "de"))
-        // Vodafone under its codes elsewhere, and other UK providers.
+        assertFalse(SmsSegments.countEnabledFor("42111", "gb"))
+        assertFalse(SmsSegments.countEnabledFor("23415", "ye"))
+        // Vodafone under its codes elsewhere, and other UK/Yemen providers.
         assertFalse(SmsSegments.countEnabledFor("26202", "de"))
         assertFalse(SmsSegments.countEnabledFor("26202", "gb"))
         assertFalse(SmsSegments.countEnabledFor("23410", "gb"))
+        assertFalse(SmsSegments.countEnabledFor("42110", "ye"))
         assertFalse(SmsSegments.countEnabledFor("310260", "us"))
         assertFalse(SmsSegments.countEnabledFor(null, "gb"))
         assertFalse(SmsSegments.countEnabledFor("23415", null))
+        assertFalse(SmsSegments.countEnabledFor("42111", null))
+        assertFalse(SmsSegments.countEnabledFor(null, "ye"))
         assertFalse(SmsSegments.countEnabledFor(null, null))
     }
 
@@ -114,5 +122,25 @@ class SmsSegmentsTest {
             "with no trailing button the draft also stops past the round edge",
             chat.contains("Spacer(Modifier.width(if (hasTrailingButton) 8.dp else 28.dp))")
         )
+    }
+
+    @Test
+    fun yemenMobileShowsTheComposerCountThroughTheSelectedSim() {
+        val count = SmsSegments.count("a".repeat(155))
+        assertTrue(SmsSegments.shouldShow(count))
+        assertEquals(1, count.segments)
+        assertEquals(5, count.remaining)
+
+        val app = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "app/src/main") }
+            .firstOrNull { it.isDirectory }
+            ?: error("app/src/main not found")
+        val chat = File(app, "java/com/anindra/messages/ui/ChatScreen.kt").readText()
+        assertTrue(
+            "the composer gate must read the selected SIM's PLMN and country",
+            Regex("""SmsSegments\.countEnabledFor\(\s*selectedSim\?\.mccMnc,\s*selectedSim\?\.countryIso\s*\)""")
+                .containsMatchIn(chat)
+        )
+        assertTrue(chat.contains("R.string.chat_segment_count_desc"))
     }
 }
