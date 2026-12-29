@@ -112,6 +112,11 @@ if [ -n "$P1" ] && [ -n "$P2" ] && [ "$P1" -lt "$P2" ]; then
 else
     bad "the notes step is missing or runs after publish ($P1/$P2)"
 fi
+if grep -q '"Compose GitHub release notes"' app/src/test/java/com/anindra/messages/ci/ReleaseNotesTest.kt; then
+    ok "the JUnit guard pins the same notes step as the workflow"
+else
+    bad "the JUnit guard still anchors on a stale notes step"
+fi
 
 info "Published release notes can auto-sync from the .md file"
 SYNC=.github/workflows/release-notes-sync.yml

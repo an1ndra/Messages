@@ -10,11 +10,11 @@ import org.junit.Test
  * listing of merged pull requests.
  *
  * v1.0.31 published that list: a wall of Crowdin and dependabot entries that
- * says nothing about what a user gets. `release.yml` now seeds the body from
- * `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` — the same
- * file F-Droid shows — keeps the toolchain block under it, and adds the compare
- * link itself. `generate_release_notes` must stay false, or GitHub appends its
- * own second changelog underneath.
+ * says nothing about what a user gets. `release.yml` now composes the body from
+ * `docs/releases/<tag>.md`, checks the short F-Droid store changelog selected
+ * by versionCode, keeps the toolchain block and compare link, and wraps the
+ * notes in markers for later edits. `generate_release_notes` must stay false,
+ * or GitHub appends its own second changelog underneath.
  *
  * Pinned at the source level because the workflow only runs on a tag push.
  */
@@ -67,7 +67,7 @@ class ReleaseNotesTest {
 
     @Test
     fun theNoteIsComposedBeforeTheReleaseIsPublished() {
-        val seeded = workflow.indexOf("Append the store changelog")
+        val seeded = workflow.indexOf("Compose GitHub release notes")
         val published = workflow.indexOf("Publish GitHub Release")
         assertTrue("release.yml must have the changelog step", seeded > 0)
         assertTrue("release.yml must publish the release", published > 0)
@@ -79,6 +79,11 @@ class ReleaseNotesTest {
             "the body must still name the toolchain and the APK digest",
             workflow.contains("Toolchain used for this build") &&
                 workflow.contains("APK SHA-256"),
+        )
+        assertTrue(
+            "the GitHub body must carry the markers the sync workflow edits",
+            workflow.contains("<!-- release-notes:start -->") &&
+                workflow.contains("<!-- release-notes:end -->"),
         )
     }
 
