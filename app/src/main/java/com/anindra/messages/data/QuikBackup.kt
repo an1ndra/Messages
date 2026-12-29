@@ -238,9 +238,14 @@ object QuikBackup {
         if (address.isEmpty()) return null
         val date = message.optLong("date", 0L)
         if (date <= 0L) return null
+        // QUIK's backup walks every Realm Message, including MMS rows whose
+        // text lives in parts it does not export; their body is empty. Skipping
+        // them avoids rendering a chat full of blank bubbles (#780).
+        val body = message.optString("body")
+        if (body.isBlank()) return null
         return JSONObject().apply {
             put("address", address)
-            put("body", message.optString("body"))
+            put("body", body)
             put("date", date)
             // QUIK stores read as a boolean; sms-ie uses 0/1.
             put("read", if (message.optBoolean("read", false)) 1 else 0)
