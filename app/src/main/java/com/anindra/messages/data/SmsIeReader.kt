@@ -216,32 +216,77 @@ object SmsIeReader {
     /**
      * Hands each message record to [onRecord] as raw JSON text, one at a time.
      *
-     * v2 is newline-delimited and streams. v1 is a single JSON array, so it has
-     * to be walked by index: splitting on newlines would not find any, and a
-     * 50k-record array is one enormous line.
+     * The layout is decided by the message list's first non-whitespace
+     * character, not by whether the backup came in a ZIP: an older v1 export
+     * can be a ZIP containing a pretty-printed `messages.json` array, whose
+     * lines are not JSON objects (#780). Both layouts stream: NDJSON a line at
+     * a time, a JSON array one top-level object at a time.
      *
      * Every non-blank line is handed on, including one that is not valid JSON.
      * Filtering malformed lines out here would hide them, and an import that
      * silently drops records is the thing this rework exists to stop.
      */
     fun forEachRecord(staged: Staged, onRecord: (String) -> Unit) {
-        if (staged.zip) {
-            staged.messageFile.bufferedReader().use { reader ->
+        val firstChar = staged.messageFile.bufferedReader().use { reader ->
+            var c: Int
+            do {
+                c = reader.read()
+            } while (c >= 0 && c.toChar().isWhitespace())
+            if (c < 0) return
+            c.toChar()
+        }
+        staged.messageFile.bufferedReader().use { reader ->
+            if (firstChar == '[') {
+                streamArrayObjects(reader, onRecord)
+            } else {
                 while (true) {
                     val line = reader.readLine() ?: break
                     val trimmed = line.trim()
                     if (trimmed.isNotEmpty()) onRecord(trimmed)
                 }
             }
-        } else {
-            val text = staged.messageFile.readText()
-            val array = runCatching { org.json.JSONArray(text) }.getOrNull()
-            if (array == null) {
-                Log.w(TAG, "v1 backup is not a JSON array")
-                return
+        }
+    }
+
+    /** Yields top-level objects of a JSON array without holding the array in memory. */
+    private fun streamArrayObjects(reader: java.io.Reader, onRecord: (String) -> Unit) {
+        val current = StringBuilder()
+        var depth = 0
+        var inString = false
+        var escaped = false
+        while (true) {
+            val ch = reader.read()
+            if (ch < 0) break
+            val c = ch.toChar()
+            if (inString) {
+                if (depth > 0) current.append(c)
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+                continue
             }
-            for (i in 0 until array.length()) {
-                array.optJSONObject(i)?.let { onRecord(it.toString()) }
+            when (c) {
+                '"' -> {
+                    inString = true
+                    if (depth > 0) current.append(c)
+                }
+                '{' -> {
+                    depth++
+                    current.append(c)
+                }
+                '}' -> {
+                    if (depth > 0) {
+                        current.append(c)
+                        depth--
+                        if (depth == 0) {
+                            onRecord(current.toString())
+                            current.setLength(0)
+                        }
+                    }
+                }
+                else -> if (depth > 0) current.append(c)
             }
         }
     }
