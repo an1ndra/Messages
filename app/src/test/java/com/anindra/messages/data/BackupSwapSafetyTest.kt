@@ -18,7 +18,8 @@ class BackupSwapSafetyTest {
     fun swapWaitsForBackgroundSyncAndBlocksNewOnes() {
         assertTrue(
             "sync must not start while a database swap is in progress",
-            repository.contains("if (syncRunning || databaseSwapInProgress) return")
+            repository.contains("if (databaseSwapInProgress || syncRunning)") &&
+                repository.contains("syncPending.set(true)")
         )
         val guard = repository.indexOf("beginDatabaseSwap()")
         val swap = repository.indexOf("dbFile.copyTo(backupFile")
