@@ -5643,16 +5643,61 @@ class Repository(private val context: Context) {
         reportProgress: Boolean = true
     ): Boolean {
         val incomingSysIds = byAddress.values.flatMapTo(mutableSetOf()) { list -> list.map { it.sysId } }
-        val existing = mutableSetOf<Long>()
+        // From the mapping table, not messages.sys_id: a group message owns
+        // several provider rows and only one of them is recorded in that
+        // column. Read the mapped row too: a restore by another app can reuse
+        // a provider id for a different message, and skipping on the bare id
+        // would hide that message forever (#780).
+        val linked = HashMap<Long, ProviderLinkage.Stored>()
         incomingSysIds.chunked(500).forEach { chunk ->
             val ph = chunk.joinToString(",") { "?" }
-            // From the mapping table, not messages.sys_id: a group message
-            // owns several provider rows and only one of them is recorded in
-            // that column.
             db.readableDatabase.rawQuery(
-                "SELECT sys_id FROM message_provider_ids WHERE transport=? AND sys_id IN ($ph)",
+                """SELECT p.sys_id, m.body, m.timestamp, m.is_me
+                   FROM message_provider_ids p JOIN messages m ON m.id=p.message_id
+                   WHERE p.transport=? AND p.sys_id IN ($ph)""",
                 arrayOf(MmsSupport.TRANSPORT_SMS) + chunk.map { it.toString() }
-            ).use { c -> while (c.moveToNext()) existing.add(c.getLong(0)) }
+            ).use { c ->
+                while (c.moveToNext()) linked[c.getLong(0)] = ProviderLinkage.Stored(
+                    body = c.getString(1).orEmpty(),
+                    timestamp = c.getLong(2),
+                    isMe = c.getInt(3) == 1
+                )
+            }
+        }
+        val existing = linked.keys.toMutableSet()
+        val stale = HashSet<Long>()
+        byAddress.values.forEach { list ->
+            for (m in list) {
+                val stored = linked[m.sysId] ?: continue
+                val body = MessageBody.inbound(m.body)
+                val timestamp = MmsSupport.milliseconds(m.date) ?: m.date * 1000
+                val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                if (ProviderLinkage.isStale(stored, body, timestamp, isMe)) {
+                    existing.remove(m.sysId)
+                    stale.add(m.sysId)
+                }
+            }
+        }
+        if (stale.isNotEmpty()) {
+            val database = db.writableDatabase
+            database.beginTransaction()
+            try {
+                for (sysId in stale) {
+                    database.execSQL(
+                        "DELETE FROM message_provider_ids WHERE transport=? AND sys_id=?",
+                        arrayOf(MmsSupport.TRANSPORT_SMS, sysId.toString())
+                    )
+                    // Keep the old local row as a local-only message, but free
+                    // the provider id so the real row can be imported with it.
+                    database.execSQL(
+                        "UPDATE messages SET sys_id=0 WHERE transport=? AND sys_id=?",
+                        arrayOf(MmsSupport.TRANSPORT_SMS, sysId.toString())
+                    )
+                }
+                database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
         }
 
         val pending = byAddress.values.sumOf { list -> list.count { it.sysId !in existing } }
