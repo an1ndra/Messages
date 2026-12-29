@@ -42,8 +42,6 @@ private const val EXPORT_MODE = "none"
 /** Format label for an SMS Import / Export archive, which has no BackupFormat. */
 private const val SMS_IE_FORMAT = "sms-ie"
 
-/** Cap on a QUIK backup read into memory; its files are plain message JSON. */
-private const val MAX_QUIK_BYTES = 64 * 1024 * 1024
 /**
  * How a backup file is encoded.
  *
@@ -3129,12 +3127,27 @@ class Repository(private val context: Context) {
         }
     }
 
+    private fun looksLikeQuikBackup(context: Context, uri: android.net.Uri): Boolean =
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val head = CharArray(8192)
+                val n = stream.bufferedReader(Charsets.UTF_8).read(head)
+                n > 0 && QuikBackup.looksLikeQuik(String(head, 0, n))
+            } ?: false
+        }.getOrDefault(false)
+
     fun importSmsIeFrom(
         context: Context,
         uri: android.net.Uri,
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportResult {
+        // QUIK backups are a single JSON object; if one was picked through the
+        // sms-ie entry, read it with the streaming QUIK importer instead of
+        // counting every pretty-printed line as an unreadable record (#780).
+        if (looksLikeQuikBackup(context, uri)) {
+            return importQuikFrom(context, uri, mode, onProgress)
+        }
         val staged = SmsIeReader.stage(context, uri, context.cacheDir)
             ?: run {
                 recordTransfer(
@@ -3191,41 +3204,38 @@ class Repository(private val context: Context) {
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportResult {
-        val objectJson = runCatching {
+        val staged = runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val text = stream.bufferedReader().readText()
-                if (text.length > MAX_QUIK_BYTES) null else org.json.JSONObject(text)
+                SmsIeReader.stageQuik(stream, context.cacheDir)
             }
         }.getOrNull()
-        if (objectJson == null) {
+        if (staged == null) {
             recordTransfer(
                 TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
                 "Cannot read that QUIK backup"
             )
             return ImportResult.Error("Cannot read that QUIK backup")
         }
-        val records = ArrayList<String>()
-        QuikBackup.toRecords(objectJson) { records.add(it) }
-        if (records.isEmpty()) {
-            recordTransfer(
-                TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
-                "No messages found in that backup"
-            )
-            return ImportResult.Error("No messages found in that backup")
-        }
-        val staged = SmsIeReader.stageRecords(records, context.cacheDir)
         return staged.use {
-            val report = importStaged(staged, mode, onProgress)
-            pushLocalMessagesToProvider()
-            recordTransfer(
-                TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, true,
-                "Imported ${report.added} of ${report.seen} message(s)",
-                added = report.added,
-                seen = report.seen,
-                skipped = report.skipped,
-                conflicts = report.conflicts
-            )
-            ImportResult.Success(report.added)
+            if (staged.messageFile.length() == 0L) {
+                recordTransfer(
+                    TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
+                    "No messages found in that backup"
+                )
+                ImportResult.Error("No messages found in that backup")
+            } else {
+                val report = importStaged(staged, mode, onProgress)
+                pushLocalMessagesToProvider()
+                recordTransfer(
+                    TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, true,
+                    "Imported ${report.added} of ${report.seen} message(s)",
+                    added = report.added,
+                    seen = report.seen,
+                    skipped = report.skipped,
+                    conflicts = report.conflicts
+                )
+                ImportResult.Success(report.added)
+            }
         }
     }
 
@@ -3246,7 +3256,28 @@ class Repository(private val context: Context) {
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportReport {
-        if (SmsIeBackupPolicy.clearsExisting(mode)) clearAllMessages()
+        if (SmsIeBackupPolicy.clearsExisting(mode)) {
+            // A Replace import used to wipe the live history before checking
+            // whether the file held a single readable record, so picking the
+            // wrong file emptied the app (#780). Only clear once something
+            // readable is actually present.
+            val hasReadable = SmsIeReader.anyRecord(staged) { json ->
+                SmsIeBackup.record(json) { name ->
+                    if (staged.wasSkipped(name)) null else staged.partBytes(name)
+                } != null
+            }
+            if (!hasReadable) {
+                return ImportReport(
+                    added = 0,
+                    seen = 0,
+                    skipped = 0,
+                    truncated = staged.skippedParts.isNotEmpty(),
+                    conflicts = if (staged.skippedParts.isEmpty()) emptyMap()
+                    else mapOf(Conflict.PART_TOO_LARGE to staged.skippedParts.size)
+                )
+            }
+            clearAllMessages()
+        }
 
         val database = db.writableDatabase
         val byAddress = HashMap<String, Long>()
