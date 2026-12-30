@@ -131,6 +131,7 @@ import com.anindra.messages.R
 import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.ConversationList
+import com.anindra.messages.data.ConversationSearchMatch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -409,7 +410,8 @@ fun ConversationsScreen(
         query, vm.settings.calendarSystem
     )
 
-    val messageMatchIds = com.anindra.messages.ui.rememberMessageMatchIds(vm, resolved)
+    val messageMatches = com.anindra.messages.ui.rememberMessageMatches(vm, resolved)
+    val messageMatchIds = messageMatches.keys
 
     val displayed = com.anindra.messages.ui.rememberSearchResults(
         conversations, archivedOpen, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds,
@@ -706,6 +708,7 @@ fun ConversationsScreen(
                                 sealed = com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
                                 selected = convo.id in selectedIds,
                                 selectionMode = selectionActive,
+                                searchMatch = if (searching) messageMatches[convo.id] else null,
                                 onClick = {
                                     if (com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) {
                                         if (!selectionActive) {
@@ -834,12 +837,13 @@ internal fun SwipeableConversationItem(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     selectionMode: Boolean = false,
-    sealed: Boolean = false
+    sealed: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null
 ) {
     if (swipeEnabled && !sealed) {
         SwipeConversationItem(
             context, settings, convo, workProfile, onClick, onDelete, onArchive, onLongClick,
-            modifier, selected, selectionMode
+            modifier, selected, selectionMode, searchMatch
         )
     } else {
         ConversationRow(
@@ -855,7 +859,8 @@ internal fun SwipeableConversationItem(
             onLongClick = onLongClick,
             selected = selected,
             selectionMode = selectionMode,
-            sealed = sealed
+            sealed = sealed,
+            searchMatch = searchMatch
         )
     }
 }
@@ -873,7 +878,8 @@ internal fun SwipeConversationItem(
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    selectionMode: Boolean = false
+    selectionMode: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null
 ) {
     var dismissStateRef: SwipeToDismissBoxState? = null
     val dismissState = rememberSwipeToDismissBoxState(
@@ -968,7 +974,8 @@ internal fun SwipeConversationItem(
             onArchive = onArchive,
             onLongClick = onLongClick,
             selected = selected,
-            selectionMode = selectionMode
+            selectionMode = selectionMode,
+            searchMatch = searchMatch
         )
     }
 
@@ -1004,7 +1011,8 @@ internal fun ConversationRow(
     onLongClick: () -> Unit = {},
     selected: Boolean = false,
     selectionMode: Boolean = false,
-    sealed: Boolean = false
+    sealed: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null
 ) {
     val now = LocalNowTick.current
     // A group is titled by its members, not by whoever it started with.
@@ -1015,18 +1023,27 @@ internal fun ConversationRow(
             convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
         )
     }
-    val hasDraft = !sealed && settings.draftsEnabled && convo.draft.isNotBlank()
+    val hasDraft = !sealed && searchMatch == null &&
+        settings.draftsEnabled && convo.draft.isNotBlank()
     val draftLabel = if (settings.hideLinks) hideUrls(convo.draft) else convo.draft
-    val snippetLabel = if (settings.hideLinks) hideUrls(convo.snippet) else convo.snippet
+    val rawSnippet = searchMatch?.body ?: convo.snippet
+    val snippetIsMe = searchMatch?.isMe ?: convo.isMe
+    val snippetLabel = if (settings.hideLinks) hideUrls(rawSnippet) else rawSnippet
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
     val previewLabel = if (sealed) {
         stringResource(R.string.convo_locked_archived_snippet)
     } else BidiText.isolateNumberRuns(
-        if (hasDraft) {
+        if (searchMatch != null) {
+            if (snippetIsMe && snippetLabel.isNotEmpty()) {
+                context.getString(R.string.convo_your_prefix) + snippetLabel
+            } else {
+                snippetLabel
+            }
+        } else if (hasDraft) {
             context.getString(R.string.chat_draft_prefix) + draftLabel
         } else if (!scheduledLabel.isNullOrBlank()) {
             context.getString(R.string.chat_scheduled_prefix) + scheduledLabel
-        } else if (convo.isMe && snippetLabel.isNotEmpty()) {
+        } else if (snippetIsMe && snippetLabel.isNotEmpty()) {
             context.getString(R.string.convo_your_prefix) + snippetLabel
         } else {
             snippetLabel

@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import com.anindra.messages.data.Conversation
+import com.anindra.messages.data.ConversationSearchMatch
 import com.anindra.messages.hideUrls
 
 /**
@@ -24,14 +25,22 @@ object ConversationPreview {
          * message, which is what the list looked like before the switch existed.
          */
         draftsShown: Boolean = true,
+        /** When the home search matched a message, its body replaces the
+         *  conversation's latest snippet (and any draft/schedule line) so the
+         *  row explains why the thread was found. */
+        searchMatch: ConversationSearchMatch? = null,
         redact: (String) -> String = ::hideUrls
     ): String {
-        val snippet = if (hideLinks) redact(conversation.snippet) else conversation.snippet
+        val rawSnippet = searchMatch?.body ?: conversation.snippet
+        val snippetIsMe = searchMatch?.isMe ?: conversation.isMe
+        val snippet = if (hideLinks) redact(rawSnippet) else rawSnippet
         val preview = when {
+            searchMatch != null ->
+                if (snippetIsMe && snippet.isNotEmpty()) yourPrefix + snippet else snippet
             draftsShown && conversation.draft.isNotBlank() ->
                 draftPrefix + if (hideLinks) redact(conversation.draft) else conversation.draft
             !scheduled.isNullOrBlank() -> scheduledPrefix + scheduled
-            conversation.isMe && snippet.isNotEmpty() -> yourPrefix + snippet
+            snippetIsMe && snippet.isNotEmpty() -> yourPrefix + snippet
             else -> snippet
         }
         return BidiText.isolateNumberRuns(preview).text

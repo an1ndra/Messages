@@ -482,7 +482,29 @@ class Repository(private val context: Context) {
         hideLinks: Boolean,
         filters: MessageSearchFilters? = null
     ): Flow<Set<Long>> = observe {
-        val out = mutableSetOf<Long>()
+        queryConversationMessageMatches(query, hideLinks, filters).keys
+    }
+
+    /**
+     * Per conversation, the newest message that satisfied the home search.
+     * Keys include filter-only matches whose body is locked (value null), so
+     * the thread still appears but its preview falls back to the masked
+     * conversation snippet instead of leaking the locked text.
+     */
+    fun conversationMessageMatches(
+        query: String,
+        hideLinks: Boolean,
+        filters: MessageSearchFilters? = null
+    ): Flow<Map<Long, ConversationSearchMatch?>> = observe {
+        queryConversationMessageMatches(query, hideLinks, filters)
+    }
+
+    private fun queryConversationMessageMatches(
+        query: String,
+        hideLinks: Boolean,
+        filters: MessageSearchFilters?
+    ): Map<Long, ConversationSearchMatch?> {
+        val out = LinkedHashMap<Long, ConversationSearchMatch?>()
         val filtersPresent = filters?.isPresent == true
         if (query.isNotBlank() || filtersPresent) {
             val clauses = mutableListOf("deleted_at=0")
@@ -493,7 +515,7 @@ class Repository(private val context: Context) {
                 // redacted text) lives in MessageSearch, so SQL cannot
                 // quietly disagree with it.
                 clauses += "body LIKE ? ESCAPE '\\'"
-                args += "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+                args += MessageSearch.likePattern(query)
             }
             filters?.let {
                 if (it.hasAttachment) clauses += "media_uri != ''"
@@ -501,22 +523,45 @@ class Repository(private val context: Context) {
                 it.afterStartMillis?.let { start -> clauses += "timestamp >= ?"; args += start.toString() }
             }
             db.readableDatabase.rawQuery(
-                "SELECT DISTINCT conversation_id, body, locked FROM messages WHERE " +
-                    clauses.joinToString(" AND "),
+                """SELECT conversation_id, id, body, is_me, locked, media_type
+                   FROM messages WHERE ${clauses.joinToString(" AND ")}
+                   ORDER BY id ASC""",
                 args.toTypedArray()
             ).use { c ->
                 while (c.moveToNext()) {
-                    // With no text to match the row stands as SQL narrowed it;
-                    // a locked body only matters when the text is what matched.
-                    if (query.isBlank() ||
-                        MessageSearch.matchesVisible(
-                            c.getString(1).orEmpty(), query, c.getInt(2) == 1, hideLinks
+                    val conversationId = c.getLong(0)
+                    val body = c.getString(2).orEmpty()
+                    val locked = c.getInt(4) == 1
+                    if (query.isBlank()) {
+                        if (locked) {
+                            if (conversationId !in out) out[conversationId] = null
+                        } else {
+                            out[conversationId] = ConversationSearchMatch(
+                                messageId = c.getLong(1),
+                                body = previewBody(body, c.getString(5).orEmpty()),
+                                isMe = c.getInt(3) == 1
+                            )
+                        }
+                    } else if (MessageSearch.matchesVisible(body, query, locked, hideLinks)) {
+                        out[conversationId] = ConversationSearchMatch(
+                            messageId = c.getLong(1),
+                            body = previewBody(body, c.getString(5).orEmpty()),
+                            isMe = c.getInt(3) == 1
                         )
-                    ) out += c.getLong(0)
+                    }
                 }
             }
         }
-        out
+        return out
+    }
+
+    private fun previewBody(body: String, mediaType: String): String = when {
+        body.isNotEmpty() -> body
+        mediaType == "image" -> "Photo"
+        mediaType == "video" -> "Video"
+        mediaType == "audio" -> "Voice message"
+        mediaType != "text" -> "Attachment"
+        else -> body
     }
 
     /** Ids of [conversationId]'s messages whose *visible* body matches, oldest

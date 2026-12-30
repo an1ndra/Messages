@@ -456,6 +456,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     ): Flow<Set<Long>> =
         repo.conversationIdsMatchingMessage(query, hideLinks, filters)
 
+    /** Per conversation, the newest matching message for the home search row. */
+    fun conversationMessageMatches(
+        query: String,
+        hideLinks: Boolean,
+        filters: MessageSearchFilters? = null
+    ): Flow<Map<Long, com.anindra.messages.data.ConversationSearchMatch?>> =
+        repo.conversationMessageMatches(query, hideLinks, filters)
+
     /** Ids of this conversation's messages a chat search can reach, oldest first. */
     fun messageIdsMatching(conversationId: Long, query: String, hideLinks: Boolean): Flow<List<Long>> =
         repo.messageIdsMatching(conversationId, query, hideLinks)

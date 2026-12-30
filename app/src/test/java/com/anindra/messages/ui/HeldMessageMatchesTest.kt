@@ -1,5 +1,6 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.data.ConversationSearchMatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,5 +64,26 @@ class HeldMessageMatchesTest {
         // outgoing ids, otherwise a narrowed query would keep showing rows.
         held.onResultArrived("abcd", emptySet())
         assertEquals(emptySet<Long>(), held.current())
+    }
+
+    @Test
+    fun matchingMessagePreviewsAreHeldWithTheirIds() {
+        val held = HeldMessageMatches()
+        val first = mapOf(
+            1L to ConversationSearchMatch(messageId = 11, body = "hit one", isMe = false),
+            2L to null
+        )
+        held.onQueryStarted("hit")
+        held.onResultArrived("hit", first)
+        assertEquals(setOf(1L, 2L), held.current())
+        assertEquals("hit one", held.currentAll()[1L]?.body)
+        assertEquals(null, held.currentAll()[2L])
+
+        held.onQueryStarted("hit two")
+        assertEquals(first, held.currentAll())
+        assertEquals(false, held.isSettledFor("hit two"))
+
+        held.onQueryStarted("")
+        assertEquals(emptyMap<Long, ConversationSearchMatch?>(), held.currentAll())
     }
 }
