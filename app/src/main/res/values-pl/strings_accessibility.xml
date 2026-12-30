@@ -4,7 +4,7 @@
     <string name="access_open_conversation">Otwórz rozmowę</string>
     <string name="access_conversation_options">Opcje rozmowy</string>
     <plurals name="access_unread">
-        <item quantity="one">%1$d nieprzeczytana</item>
+        <item quantity="one">%1$d nieprzeczytane</item>
         <item quantity="few">%1$d nieprzeczytane</item>
         <item quantity="many">%1$d nieprzeczytanych</item>
         <item quantity="other">%1$d nieprzeczytanych</item>
