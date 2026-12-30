@@ -403,7 +403,7 @@ internal fun SwipeActionDialog(
                                 selected = current == option,
                                 onClick = { onPick(option) }
                             )
-                            // 2.dp left the six options ~25dp apart, so each
+                            // 2.dp left the options ~25dp apart, so each
                             // row's touch target overlapped its neighbours and
                             // the list read as crowded. A choice row wants the
                             // standard minimum.

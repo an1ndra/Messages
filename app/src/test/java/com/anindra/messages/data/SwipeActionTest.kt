@@ -17,6 +17,7 @@ class SwipeActionTest {
         assertEquals(3, SwipeAction.MARK_READ_UNREAD.storageValue)
         assertEquals(4, SwipeAction.PIN.storageValue)
         assertEquals(5, SwipeAction.BLOCK.storageValue)
+        assertEquals(6, SwipeAction.CALL.storageValue)
     }
 
     @Test
