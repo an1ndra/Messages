@@ -77,19 +77,50 @@ class SmsSegmentsTest {
     }
 
     @Test
+    fun yemenMobileUsesItsShorterContinuationSegments() {
+        assertEquals(1, SmsSegments.count("a".repeat(160), "42111", "ye").segments)
+        val two = SmsSegments.count("a".repeat(161), "42111", "ye")
+        assertEquals(2, two.segments)
+        assertEquals(145, two.remaining)
+        assertEquals(2, SmsSegments.count("a".repeat(306), "42111", "YE").segments)
+        assertEquals(3, SmsSegments.count("a".repeat(307), "42111", "ye").segments)
+        assertEquals(144, SmsSegments.count("a".repeat(308), "42111", "ye").remaining)
+
+        val arabicTwo = SmsSegments.count("ع".repeat(71), "42111", "ye")
+        assertEquals(2, arabicTwo.segments)
+        assertEquals(63, arabicTwo.remaining)
+        assertEquals(2, SmsSegments.count("ع".repeat(134), "42111", "ye").segments)
+        assertEquals(3, SmsSegments.count("ع".repeat(135), "42111", "ye").segments)
+
+        // Other providers, and the same PLMN in another country, keep 153/67.
+        assertEquals(152, SmsSegments.count("a".repeat(161), "23415", "gb").remaining)
+        assertEquals(66, SmsSegments.count("ع".repeat(71), "23415", "gb").remaining)
+        assertEquals(152, SmsSegments.count("a".repeat(161), "42111", "gb").remaining)
+        assertEquals(152, SmsSegments.count("a".repeat(161)).remaining)
+    }
+
+    @Test
     fun theCountIsScopedToTheRequestedProviderAndCountry() {
         // #646: the reporter's Vodafone UK SIM reports 23415/gb.
         assertTrue(SmsSegments.countEnabledFor("23415", "gb"))
         assertTrue(SmsSegments.countEnabledFor("23415", "GB"))
+        // #685/#769: Yemen Mobile reports 42111/ye (+967).
+        assertTrue(SmsSegments.countEnabledFor("42111", "ye"))
+        assertTrue(SmsSegments.countEnabledFor("42111", "YE"))
         // The same PLMN code in another country is not this product.
         assertFalse(SmsSegments.countEnabledFor("23415", "de"))
-        // Vodafone under its codes elsewhere, and other UK providers.
+        assertFalse(SmsSegments.countEnabledFor("42111", "gb"))
+        assertFalse(SmsSegments.countEnabledFor("23415", "ye"))
+        // Vodafone under its codes elsewhere, and other UK/Yemen providers.
         assertFalse(SmsSegments.countEnabledFor("26202", "de"))
         assertFalse(SmsSegments.countEnabledFor("26202", "gb"))
         assertFalse(SmsSegments.countEnabledFor("23410", "gb"))
+        assertFalse(SmsSegments.countEnabledFor("42110", "ye"))
         assertFalse(SmsSegments.countEnabledFor("310260", "us"))
         assertFalse(SmsSegments.countEnabledFor(null, "gb"))
         assertFalse(SmsSegments.countEnabledFor("23415", null))
+        assertFalse(SmsSegments.countEnabledFor("42111", null))
+        assertFalse(SmsSegments.countEnabledFor(null, "ye"))
         assertFalse(SmsSegments.countEnabledFor(null, null))
     }
 
@@ -104,7 +135,13 @@ class SmsSegmentsTest {
             chat.contains("showSmsSegmentCount = !isGroupConversation &&") &&
                 chat.contains("SmsSegments.countEnabledFor(")
         )
-        assertTrue(chat.contains("SmsSegments.count(draft)"))
+        assertTrue(
+            "the composer reads the selected SIM's provider limits",
+            Regex("""SmsSegments\.count\(\s*draft,\s*segmentMccMnc,\s*segmentCountryIso\s*\)""")
+                .containsMatchIn(chat)
+        )
+        assertTrue(chat.contains("segmentMccMnc = selectedSim?.mccMnc"))
+        assertTrue(chat.contains("segmentCountryIso = selectedSim?.countryIso"))
         assertTrue(chat.contains("R.string.chat_segment_count_desc"))
         assertTrue(
             "the count sits above the pill, aligned with its left edge",
@@ -114,5 +151,25 @@ class SmsSegmentsTest {
             "with no trailing button the draft also stops past the round edge",
             chat.contains("Spacer(Modifier.width(if (hasTrailingButton) 8.dp else 28.dp))")
         )
+    }
+
+    @Test
+    fun yemenMobileShowsTheComposerCountThroughTheSelectedSim() {
+        val count = SmsSegments.count("a".repeat(155))
+        assertTrue(SmsSegments.shouldShow(count))
+        assertEquals(1, count.segments)
+        assertEquals(5, count.remaining)
+
+        val app = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "app/src/main") }
+            .firstOrNull { it.isDirectory }
+            ?: error("app/src/main not found")
+        val chat = File(app, "java/com/anindra/messages/ui/ChatScreen.kt").readText()
+        assertTrue(
+            "the composer gate must read the selected SIM's PLMN and country",
+            Regex("""SmsSegments\.countEnabledFor\(\s*selectedSim\?\.mccMnc,\s*selectedSim\?\.countryIso\s*\)""")
+                .containsMatchIn(chat)
+        )
+        assertTrue(chat.contains("R.string.chat_segment_count_desc"))
     }
 }

@@ -12,11 +12,12 @@ package com.anindra.messages.sms
  * when the message is sent, on every network that speaks SMS: the encoding
  * the draft needs is the encoding the phone will use.
  *
- * Showing the count is deliberately narrower than counting correctly. It
- * was asked for in #646 by a pay-per-message user on Vodafone UK, whose SIM
- * reports PLMN 23415 in GB (Lebara UK, on Vodafone's network), and the same
- * brand sells messaging differently in other countries, so the count is
- * shown only for that provider-and-country pair ([countEnabledFor]).
+ * Showing the count is deliberately narrower than counting correctly. It was
+ * asked for in #646 by a pay-per-message user on Vodafone UK (PLMN 23415 in
+ * GB, Lebara UK on Vodafone's network) and in #685/#769 by a Yemen Mobile
+ * user (PLMN 42111 in YE). The same brand sells messaging differently in
+ * other countries, so the count is shown only for these provider-and-country
+ * pairs ([countEnabledFor]).
  */
 object SmsSegments {
 
@@ -29,16 +30,18 @@ object SmsSegments {
      *  starts showing the count; past one segment it never hides again. */
     const val SHOW_REMAINING = 10
 
-    /** The provider-and-country pair the count is for (#646): the reporter's
-     *  PLMN (23415) in GB. Both halves must match — the same brand in another
-     *  country is a different product, and another provider in GB is not
-     *  the service this was asked for. */
-    const val COUNT_MCC_MNC = "23415"
-    const val COUNT_COUNTRY_ISO = "gb"
+    /** Provider-and-country pairs the count is for (#646, #769). Both halves
+     *  must match: the same PLMN in another country is a different product,
+     *  and another provider in that country is not the requested service. */
+    private val COUNT_PROVIDERS = setOf(
+        "23415" to "gb",
+        "42111" to "ye"
+    )
 
-    fun countEnabledFor(mccMnc: String?, countryIso: String?): Boolean =
-        mccMnc == COUNT_MCC_MNC &&
-            countryIso.equals(COUNT_COUNTRY_ISO, ignoreCase = true)
+    fun countEnabledFor(mccMnc: String?, countryIso: String?): Boolean {
+        val iso = countryIso?.lowercase(java.util.Locale.ROOT) ?: return false
+        return mccMnc != null && (mccMnc to iso) in COUNT_PROVIDERS
+    }
 
     data class Count(
         val segments: Int,
@@ -47,7 +50,31 @@ object SmsSegments {
         val gsm7Bit: Boolean
     )
 
-    fun count(text: String): Count {
+    /** Concatenated-segment capacities. The first segment stays standard
+     *  (160 GSM / 70 UCS-2); carriers that spend more than the usual six-byte
+     *  reassembly header get fewer characters in every continuation. */
+    data class Limits(
+        val gsmConcat: Int = GSM_CONCAT,
+        val ucs2Concat: Int = UCS2_CONCAT
+    )
+
+    private val PROVIDER_LIMITS = mapOf(
+        // #685: Yemen Mobile (42111/ye) bills 146 GSM / 64 UCS-2 per
+        // continuation instead of 153 / 67.
+        ("42111" to "ye") to Limits(gsmConcat = 146, ucs2Concat = 64)
+    )
+
+    fun limitsFor(mccMnc: String?, countryIso: String?): Limits {
+        val iso = countryIso?.lowercase(java.util.Locale.ROOT) ?: return Limits()
+        return mccMnc?.let { PROVIDER_LIMITS[it to iso] } ?: Limits()
+    }
+
+    fun count(
+        text: String,
+        mccMnc: String? = null,
+        countryIso: String? = null
+    ): Count {
+        val limits = limitsFor(mccMnc, countryIso)
         var septets = 0
         var gsm = true
         for (c in text) {
@@ -61,12 +88,22 @@ object SmsSegments {
             }
         }
         return if (gsm) {
-            val segments = segmentsFor(septets, GSM_SINGLE, GSM_CONCAT)
-            Count(segments, capacity(segments, GSM_SINGLE, GSM_CONCAT) - septets, septets, true)
+            val segments = segmentsFor(septets, GSM_SINGLE, limits.gsmConcat)
+            Count(
+                segments,
+                capacity(segments, GSM_SINGLE, limits.gsmConcat) - septets,
+                septets,
+                true
+            )
         } else {
             val units = text.length
-            val segments = segmentsFor(units, UCS2_SINGLE, UCS2_CONCAT)
-            Count(segments, capacity(segments, UCS2_SINGLE, UCS2_CONCAT) - units, units, false)
+            val segments = segmentsFor(units, UCS2_SINGLE, limits.ucs2Concat)
+            Count(
+                segments,
+                capacity(segments, UCS2_SINGLE, limits.ucs2Concat) - units,
+                units,
+                false
+            )
         }
     }
 
