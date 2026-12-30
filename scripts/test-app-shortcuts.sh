@@ -160,7 +160,8 @@ layout_json && grep -q "New conversation" "$TMP/layout.json" &&
 adb_ shell am force-stop "$PKG" >/dev/null 2>&1
 adb_ shell am start -n "$ACT" --el open_conversation_id "${IDS[0]}" >/dev/null 2>&1
 sleep 2
-layout_json && grep -q "1555900${RUN: -3}1" "$TMP/layout.json" &&
+layout_json && grep -qF "${MARK} Contact 1" "$TMP/layout.json" &&
+    grep -qF "Record voice message" "$TMP/layout.json" &&
     pass "conversation shortcut opens its chat" || fail "conversation shortcut did not open its chat"
 
 echo ""
