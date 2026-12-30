@@ -50,7 +50,31 @@ object SmsSegments {
         val gsm7Bit: Boolean
     )
 
-    fun count(text: String): Count {
+    /** Concatenated-segment capacities. The first segment stays standard
+     *  (160 GSM / 70 UCS-2); carriers that spend more than the usual six-byte
+     *  reassembly header get fewer characters in every continuation. */
+    data class Limits(
+        val gsmConcat: Int = GSM_CONCAT,
+        val ucs2Concat: Int = UCS2_CONCAT
+    )
+
+    private val PROVIDER_LIMITS = mapOf(
+        // #685: Yemen Mobile (42111/ye) bills 146 GSM / 64 UCS-2 per
+        // continuation instead of 153 / 67.
+        ("42111" to "ye") to Limits(gsmConcat = 146, ucs2Concat = 64)
+    )
+
+    fun limitsFor(mccMnc: String?, countryIso: String?): Limits {
+        val iso = countryIso?.lowercase(java.util.Locale.ROOT) ?: return Limits()
+        return mccMnc?.let { PROVIDER_LIMITS[it to iso] } ?: Limits()
+    }
+
+    fun count(
+        text: String,
+        mccMnc: String? = null,
+        countryIso: String? = null
+    ): Count {
+        val limits = limitsFor(mccMnc, countryIso)
         var septets = 0
         var gsm = true
         for (c in text) {
@@ -64,12 +88,22 @@ object SmsSegments {
             }
         }
         return if (gsm) {
-            val segments = segmentsFor(septets, GSM_SINGLE, GSM_CONCAT)
-            Count(segments, capacity(segments, GSM_SINGLE, GSM_CONCAT) - septets, septets, true)
+            val segments = segmentsFor(septets, GSM_SINGLE, limits.gsmConcat)
+            Count(
+                segments,
+                capacity(segments, GSM_SINGLE, limits.gsmConcat) - septets,
+                septets,
+                true
+            )
         } else {
             val units = text.length
-            val segments = segmentsFor(units, UCS2_SINGLE, UCS2_CONCAT)
-            Count(segments, capacity(segments, UCS2_SINGLE, UCS2_CONCAT) - units, units, false)
+            val segments = segmentsFor(units, UCS2_SINGLE, limits.ucs2Concat)
+            Count(
+                segments,
+                capacity(segments, UCS2_SINGLE, limits.ucs2Concat) - units,
+                units,
+                false
+            )
         }
     }
 

@@ -77,6 +77,29 @@ class SmsSegmentsTest {
     }
 
     @Test
+    fun yemenMobileUsesItsShorterContinuationSegments() {
+        assertEquals(1, SmsSegments.count("a".repeat(160), "42111", "ye").segments)
+        val two = SmsSegments.count("a".repeat(161), "42111", "ye")
+        assertEquals(2, two.segments)
+        assertEquals(145, two.remaining)
+        assertEquals(2, SmsSegments.count("a".repeat(306), "42111", "YE").segments)
+        assertEquals(3, SmsSegments.count("a".repeat(307), "42111", "ye").segments)
+        assertEquals(144, SmsSegments.count("a".repeat(308), "42111", "ye").remaining)
+
+        val arabicTwo = SmsSegments.count("ع".repeat(71), "42111", "ye")
+        assertEquals(2, arabicTwo.segments)
+        assertEquals(63, arabicTwo.remaining)
+        assertEquals(2, SmsSegments.count("ع".repeat(134), "42111", "ye").segments)
+        assertEquals(3, SmsSegments.count("ع".repeat(135), "42111", "ye").segments)
+
+        // Other providers, and the same PLMN in another country, keep 153/67.
+        assertEquals(152, SmsSegments.count("a".repeat(161), "23415", "gb").remaining)
+        assertEquals(66, SmsSegments.count("ع".repeat(71), "23415", "gb").remaining)
+        assertEquals(152, SmsSegments.count("a".repeat(161), "42111", "gb").remaining)
+        assertEquals(152, SmsSegments.count("a".repeat(161)).remaining)
+    }
+
+    @Test
     fun theCountIsScopedToTheRequestedProviderAndCountry() {
         // #646: the reporter's Vodafone UK SIM reports 23415/gb.
         assertTrue(SmsSegments.countEnabledFor("23415", "gb"))
@@ -112,7 +135,13 @@ class SmsSegmentsTest {
             chat.contains("showSmsSegmentCount = !isGroupConversation &&") &&
                 chat.contains("SmsSegments.countEnabledFor(")
         )
-        assertTrue(chat.contains("SmsSegments.count(draft)"))
+        assertTrue(
+            "the composer reads the selected SIM's provider limits",
+            Regex("""SmsSegments\.count\(\s*draft,\s*segmentMccMnc,\s*segmentCountryIso\s*\)""")
+                .containsMatchIn(chat)
+        )
+        assertTrue(chat.contains("segmentMccMnc = selectedSim?.mccMnc"))
+        assertTrue(chat.contains("segmentCountryIso = selectedSim?.countryIso"))
         assertTrue(chat.contains("R.string.chat_segment_count_desc"))
         assertTrue(
             "the count sits above the pill, aligned with its left edge",

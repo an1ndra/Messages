@@ -2316,6 +2316,8 @@ fun ChatScreen(
                                 selectedSim?.mccMnc,
                                 selectedSim?.countryIso
                             ),
+                        segmentMccMnc = selectedSim?.mccMnc,
+                        segmentCountryIso = selectedSim?.countryIso,
                         attachEnabled = vm.settings.mmsEnabled,
                         voiceEnabled = hasMicrophone && vm.settings.mmsEnabled,
                         voiceMaxSeconds = voiceMaxSeconds,
@@ -4460,6 +4462,9 @@ internal fun InputBar(
     /** False when the text leaves as MMS (a group thread): segment counts are
      *  an SMS billing question there, not a length limit. */
     showSmsSegmentCount: Boolean = true,
+    /** SIM provider whose continuation lengths apply to the segment count. */
+    segmentMccMnc: String? = null,
+    segmentCountryIso: String? = null,
     hasAttachments: Boolean = false,
     sims: List<SimCard> = emptyList(),
     currentSimId: Int = -1,
@@ -4483,7 +4488,8 @@ internal fun InputBar(
     // away from short texts; see SmsSegments for when it appears (#646).
     val visibleSegmentCount =
         if (showSmsSegmentCount && !hasAttachments && draft.isNotEmpty()) {
-            SmsSegments.count(draft).takeIf { SmsSegments.shouldShow(it) }
+            SmsSegments.count(draft, segmentMccMnc, segmentCountryIso)
+                .takeIf { SmsSegments.shouldShow(it) }
         } else {
             null
         }

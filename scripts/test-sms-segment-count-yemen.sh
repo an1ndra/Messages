@@ -17,6 +17,7 @@ info() { printf '\n=== %s ===\n' "$*"; }
 CLASSES="com.anindra.messages.sms.SmsSegmentsTest
 com.anindra.messages.data.SimCardsTest"
 GUARDED="theCountIsScopedToTheRequestedProviderAndCountry
+yemenMobileUsesItsShorterContinuationSegments
 yemenMobileShowsTheComposerCountThroughTheSelectedSim
 overrideCanRetuneTheSecondSimForProviderChecks"
 RESULTS="$PROJECT_DIR/app/build/test-results/testDebugUnitTest"
@@ -152,6 +153,18 @@ done
 [ "$GOT" = "5 · 1" ] && pass "the counter reads '5 · 1' on 42111/ye" || fail "expected '5 · 1', saw '${GOT:-nothing}'"
 grep -qF 'content-desc="5 characters remaining, 1 messages"' "$TMP/ui.decoded.xml" &&
     pass "the count carries its spoken description" || fail "no spoken description for the count"
+
+info "A Yemen Mobile multipart draft counts 146 per continuation"
+# 155 + 10 = 165: first segment 160, then one 146-char continuation, 141 left.
+adb_ shell input text "aaaaaaaaaa" >/dev/null 2>&1
+GOT=""
+for _ in $(seq 1 10); do
+    dump_ui >/dev/null 2>&1 || true
+    GOT=$(counter_text)
+    [ "$GOT" = "141 · 2" ] && break
+    sleep 1
+done
+[ "$GOT" = "141 · 2" ] && pass "the multipart counter reads '141 · 2' on 42111/ye" || fail "expected '141 · 2', saw '${GOT:-nothing}'"
 
 info "A US SIM still has no counter on the same draft"
 pref_set 1
