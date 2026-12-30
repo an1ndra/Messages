@@ -5741,6 +5741,12 @@ class Repository(private val context: Context) {
                 val body = MessageBody.inbound(m.body)
                 val timestamp = MmsSupport.milliseconds(m.date) ?: m.date * 1000
                 val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                // A consumed reaction row maps to the message it reacted to,
+                // so its body intentionally differs from the mapped row (#711).
+                val reaction = if (!isMe) ReactionFallback.parse(body) else null
+                if (reaction != null && ReactionFallback.matchesBody(stored.body, reaction.snippet)) {
+                    continue
+                }
                 if (ProviderLinkage.isStale(stored, body, timestamp, isMe)) {
                     existing.remove(m.sysId)
                     stale.add(m.sysId)
@@ -6254,7 +6260,13 @@ class Repository(private val context: Context) {
      * again. Runs once and leaves unmatched notices untouched.
      */
     private fun repairReactionNoticesBlocking(): Boolean {
-        if (settings.reactionNoticeRepairDone) return false
+        val needSms = !settings.reactionNoticeRepairDone
+        val needMms = !settings.reactionNoticeRepairV2Done
+        if (!needSms && !needMms) return false
+        val transports = buildList {
+            if (needSms) add(MmsSupport.TRANSPORT_SMS)
+            if (needMms) add(MmsSupport.TRANSPORT_MMS)
+        }
         data class Notice(
             val id: Long,
             val conversationId: Long,
@@ -6263,10 +6275,12 @@ class Repository(private val context: Context) {
             val added: Boolean
         )
         val notices = ArrayList<Notice>()
+        val placeholders = transports.joinToString(",") { "?" }
         db.readableDatabase.rawQuery(
             "SELECT id,conversation_id,body FROM messages " +
-                "WHERE is_me=0 AND transport=? AND body<>'' ORDER BY timestamp ASC, id ASC",
-            arrayOf(MmsSupport.TRANSPORT_SMS)
+                "WHERE is_me=0 AND transport IN ($placeholders) AND body<>'' " +
+                "ORDER BY timestamp ASC, id ASC",
+            transports.toTypedArray()
         ).use { c ->
             while (c.moveToNext()) {
                 val parsed = ReactionFallback.parse(c.getString(2).orEmpty()) ?: continue
@@ -6276,7 +6290,8 @@ class Repository(private val context: Context) {
             }
         }
         if (notices.isEmpty()) {
-            settings.reactionNoticeRepairDone = true
+            if (needSms) settings.reactionNoticeRepairDone = true
+            if (needMms) settings.reactionNoticeRepairV2Done = true
             return false
         }
         var repaired = false
@@ -6300,7 +6315,8 @@ class Repository(private val context: Context) {
         } finally {
             database.endTransaction()
         }
-        settings.reactionNoticeRepairDone = true
+        if (needSms) settings.reactionNoticeRepairDone = true
+        if (needMms) settings.reactionNoticeRepairV2Done = true
         return repaired
     }
 
@@ -6408,6 +6424,20 @@ class Repository(private val context: Context) {
                 if (MmsSupport.carriesNotice(cursor.getString(2).orEmpty())) noticed.add(sysId)
             }
         }
+        // Reaction MMS rows consumed into a target message are linked through
+        // message_provider_ids without a message row of their own; count them
+        // as complete so every sync does not apply the same notice again.
+        db.readableDatabase.rawQuery(
+            """SELECT p.sys_id FROM message_provider_ids p
+               WHERE p.transport=? AND NOT EXISTS (
+                   SELECT 1 FROM messages m WHERE m.transport=? AND m.sys_id=p.sys_id
+               )""",
+            arrayOf(MmsSupport.TRANSPORT_MMS, MmsSupport.TRANSPORT_MMS)
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                storedParts.getOrPut(cursor.getLong(0)) { mutableSetOf() }
+            }
+        }
         val existing: Set<Long> = storedParts.keys
         val imported = mutableListOf<MmsSupport.InboundMms>()
         // Counts of what the provider offered and what was taken, because the
@@ -6483,6 +6513,35 @@ class Repository(private val context: Context) {
                                 keywords = settings.blockedKeywords,
                                 keywordSenderAllowed = settings.isKeywordSenderAllowed(address)
                             )
+                            // Group chats are MMS threads, so Google Messages
+                            // reaction notices in a group arrive as a text-only
+                            // MMS (#711). Apply them to the quoted message
+                            // instead of storing another bubble.
+                            val reaction = if (!message.isMe && message.content.mediaRows().isEmpty()) {
+                                ReactionFallback.parse(MessageBody.inbound(message.content.body))
+                            } else null
+                            val reactionTarget = reaction?.let {
+                                applyReactionToConversationBlocking(
+                                    cid, it.emoji, it.snippet, it.added
+                                )
+                            } ?: -1L
+                            if (reactionTarget >= 0L) {
+                                database.execSQL(
+                                    """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
+                                       VALUES(?,?,?)""",
+                                    arrayOf(
+                                        reactionTarget.toString(),
+                                        MmsSupport.TRANSPORT_MMS,
+                                        message.id.toString()
+                                    )
+                                )
+                                refreshed.add(cid)
+                                MmsTrace.i(
+                                    TRACE,
+                                    "applied provider MMS reaction row=${message.id} " +
+                                        "to message=$reactionTarget"
+                                )
+                            } else {
                             mediaRows.forEachIndexed { index, (mediaType, partId) ->
                                 val uri = partUri(partId)
                                 if (uri in present) return@forEachIndexed
@@ -6561,6 +6620,7 @@ class Repository(private val context: Context) {
                                     "mine=${message.isMe} media=${message.content.mediaType} " +
                                     "parts=${mediaRows.size} sub=${message.subId} read=${message.read}"
                             )
+                            }
                         } else {
                             linked++
                             MmsTrace.i(TRACE, "provider MMS row=${message.id} already present, skipped")
