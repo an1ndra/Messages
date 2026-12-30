@@ -2221,34 +2221,55 @@ class Repository(private val context: Context) {
         added: Boolean
     ): Boolean = runOnIoAsync {
         val convoId = conversationIdForAddressBlocking(address) ?: return@runOnIoAsync false
+        val targetId = applyReactionToConversationBlocking(convoId, emoji, snippet, added)
+        if (targetId < 0L) return@runOnIoAsync false
+        notifyChanged()
+        true
+    }
+
+    /**
+     * Applies [emoji] to the newest message in [convoId] matching [snippet],
+     * excluding [excludeId] itself when repairing a stored notice. Returns the
+     * target message id, or -1 when nothing in the thread matches.
+     */
+    private fun applyReactionToConversationBlocking(
+        convoId: Long,
+        emoji: String,
+        snippet: String,
+        added: Boolean,
+        excludeId: Long = -1L
+    ): Long {
         // Normalised snippet + pure matcher: a curly-quoted iOS tapback must
         // match the body it quotes, newest first.
         val wanted = ReactionFallback.normalizedSnippet(snippet)
+        if (wanted.isBlank()) return -1L
         val like = MessageSearch.likeEscape(wanted) + "%"
         var targetId = -1L
         var current = ""
         db.readableDatabase.rawQuery(
             "SELECT id,body,reactions FROM messages WHERE conversation_id=? AND deleted_at=0 " +
-                "AND body LIKE ? ESCAPE '\\' ORDER BY timestamp DESC, id DESC",
-            arrayOf(convoId.toString(), like)
+                "AND id<>? AND body LIKE ? ESCAPE '\\' ORDER BY timestamp DESC, id DESC",
+            arrayOf(convoId.toString(), excludeId.toString(), like)
         ).use { c ->
             while (c.moveToNext()) {
-                if (targetId < 0 && ReactionFallback.matchesBody(c.getString(1).orEmpty(), wanted)) {
+                val candidate = c.getString(1).orEmpty()
+                if (ReactionFallback.parse(candidate) == null &&
+                    ReactionFallback.matchesBody(candidate, wanted)
+                ) {
                     targetId = c.getLong(0)
                     current = c.getString(2)
                     break
                 }
             }
         }
-        if (targetId < 0) return@runOnIoAsync false
+        if (targetId < 0L) return -1L
         val map = parseReactions(current).toMutableMap()
         if (added) map[emoji] = (map[emoji] ?: 0) + 1 else map.remove(emoji)
         db.writableDatabase.execSQL(
             "UPDATE messages SET reactions=? WHERE id=?",
             arrayOf<Any?>(serializeReactions(map), targetId)
         )
-        notifyChanged()
-        true
+        return targetId
     }
 
     fun markMessageStatusSuspend(messageId: Long, status: String) {
@@ -5322,6 +5343,9 @@ class Repository(private val context: Context) {
                 // A body that arrived read through the wrong table (#652, #666)
                 // is stored as it arrived; read those rows again once.
                 if (repairInboundMojibakeBlocking()) changed = true
+                // Provider-imported Google/iOS reaction notices used to be
+                // stored as bubbles before #711 handled the provider path.
+                if (repairReactionNoticesBlocking()) changed = true
 
                 val stale = db.readableDatabase.rawQuery(
                     """SELECT COUNT(*) FROM conversations
@@ -5487,6 +5511,33 @@ class Repository(private val context: Context) {
                     // stored: a row filed from a broken body has to match the
                     // same body read again next sync.
                     val body = MessageBody.inbound(m.body)
+                    // Google Messages is often the default SMS app and writes
+                    // reactions to the provider instead of broadcasting them to
+                    // us (#711). Apply them to the quoted message here too.
+                    if (!isMe && m.type == android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX) {
+                        val reaction = ReactionFallback.parse(body)
+                        if (reaction != null) {
+                            val targetId = applyReactionToConversationBlocking(
+                                cid, reaction.emoji, reaction.snippet, reaction.added
+                            )
+                            if (targetId >= 0L) {
+                                try {
+                                    db.writableDatabase.execSQL(
+                                        """INSERT OR IGNORE INTO message_provider_ids(message_id, transport, sys_id)
+                                           VALUES(?,?,?)""",
+                                        arrayOf(targetId.toString(), MmsSupport.TRANSPORT_SMS, m.sysId.toString())
+                                    )
+                                } catch (e: android.database.sqlite.SQLiteException) {
+                                    android.util.Log.e("RepoSync", "reaction link failed: ${e.message}", e)
+                                }
+                                existing.add(m.sysId)
+                                done++
+                                if (reportProgress) _initialSyncProgress.value = SyncProgress.import(done, pending)
+                                changed = true
+                                continue
+                            }
+                        }
+                    }
                     var localId = -1L
                     db.readableDatabase.rawQuery(
                         """SELECT id FROM messages
@@ -5899,6 +5950,63 @@ class Repository(private val context: Context) {
             Log.w(TRACE, "provider MMS subject scan failed: ${it.message}")
         }
         return changed
+    }
+
+    /**
+     * Folds reaction notices already stored as bubbles into their quoted
+     * message (#711). Provider rows stay in the system database; their local
+     * linkage moves to the target so the next sync does not import the notice
+     * again. Runs once and leaves unmatched notices untouched.
+     */
+    private fun repairReactionNoticesBlocking(): Boolean {
+        if (settings.reactionNoticeRepairDone) return false
+        data class Notice(
+            val id: Long,
+            val conversationId: Long,
+            val emoji: String,
+            val snippet: String,
+            val added: Boolean
+        )
+        val notices = ArrayList<Notice>()
+        db.readableDatabase.rawQuery(
+            "SELECT id,conversation_id,body FROM messages " +
+                "WHERE is_me=0 AND transport=? AND body<>'' ORDER BY timestamp ASC, id ASC",
+            arrayOf(MmsSupport.TRANSPORT_SMS)
+        ).use { c ->
+            while (c.moveToNext()) {
+                val parsed = ReactionFallback.parse(c.getString(2).orEmpty()) ?: continue
+                notices.add(
+                    Notice(c.getLong(0), c.getLong(1), parsed.emoji, parsed.snippet, parsed.added)
+                )
+            }
+        }
+        if (notices.isEmpty()) {
+            settings.reactionNoticeRepairDone = true
+            return false
+        }
+        var repaired = false
+        val database = db.writableDatabase
+        database.beginTransaction()
+        try {
+            for (notice in notices) {
+                val targetId = applyReactionToConversationBlocking(
+                    notice.conversationId, notice.emoji, notice.snippet, notice.added,
+                    excludeId = notice.id
+                )
+                if (targetId < 0L) continue
+                database.execSQL(
+                    "UPDATE message_provider_ids SET message_id=? WHERE message_id=?",
+                    arrayOf(targetId.toString(), notice.id.toString())
+                )
+                database.execSQL("DELETE FROM messages WHERE id=?", arrayOf(notice.id.toString()))
+                repaired = true
+            }
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+        settings.reactionNoticeRepairDone = true
+        return repaired
     }
 
     /**
