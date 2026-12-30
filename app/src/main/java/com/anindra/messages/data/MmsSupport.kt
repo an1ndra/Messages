@@ -312,12 +312,15 @@ object MmsSupport {
      * incoming message, or the recipient on one we sent, so the message can be
      * filed against the right conversation and labelled.
      *
-     * Types 137 and 151 are the PDU originator and destination;
-     * "insert-address-token" is the PDU's own placeholder, not a participant.
+     * Types 137 and 151 are the PDU originator and destination; 129 and 130
+     * are BCC and CC, which SMS Backup & Restore writes on incoming rows
+     * alongside the sender. Rejecting those rows as "unverified" skipped every
+     * incoming MMS from that backup (#780). "insert-address-token" is the
+     * PDU's own placeholder, not a participant.
      */
     fun peer(box: Int, addresses: List<Address>, threadRecipientCount: Int?): String? {
         if (box !in 1..2) return null
-        if (addresses.any { it.type !in setOf(137, 151) }) return null
+        if (addresses.any { it.type !in setOf(129, 130, 137, 151) }) return null
         val real = addresses.filter { it.value != "insert-address-token" }
         if (real.any { phoneAddress(it.value) == null }) return null
         return when (box) {

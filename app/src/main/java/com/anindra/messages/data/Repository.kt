@@ -31,6 +31,7 @@ internal const val DB_NAME = "messages.db"
 private const val PRE_IMPORT_BACKUP_NAME = "pre_import_backup.db"
 private const val IMPORT_TEMP_NAME = "import_temp.db"
 private const val RESTORE_PENDING_NAME = "restore_pending"
+private const val REPLACE_PENDING_NAME = "replace_pending"
 
 /** How long a backup snapshot may sit in the cache before it is swept. */
 private const val SNAPSHOT_TTL_MS = 60L * 60L * 1000L
@@ -42,8 +43,6 @@ private const val EXPORT_MODE = "none"
 /** Format label for an SMS Import / Export archive, which has no BackupFormat. */
 private const val SMS_IE_FORMAT = "sms-ie"
 
-/** Cap on a QUIK backup read into memory; its files are plain message JSON. */
-private const val MAX_QUIK_BYTES = 64 * 1024 * 1024
 /**
  * How a backup file is encoded.
  *
@@ -3129,12 +3128,27 @@ class Repository(private val context: Context) {
         }
     }
 
+    private fun looksLikeQuikBackup(context: Context, uri: android.net.Uri): Boolean =
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val head = CharArray(8192)
+                val n = stream.bufferedReader(Charsets.UTF_8).read(head)
+                n > 0 && QuikBackup.looksLikeQuik(String(head, 0, n))
+            } ?: false
+        }.getOrDefault(false)
+
     fun importSmsIeFrom(
         context: Context,
         uri: android.net.Uri,
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportResult {
+        // QUIK backups are a single JSON object; if one was picked through the
+        // sms-ie entry, read it with the streaming QUIK importer instead of
+        // counting every pretty-printed line as an unreadable record (#780).
+        if (looksLikeQuikBackup(context, uri)) {
+            return importQuikFrom(context, uri, mode, onProgress)
+        }
         val staged = SmsIeReader.stage(context, uri, context.cacheDir)
             ?: run {
                 recordTransfer(
@@ -3191,41 +3205,38 @@ class Repository(private val context: Context) {
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportResult {
-        val objectJson = runCatching {
+        val staged = runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val text = stream.bufferedReader().readText()
-                if (text.length > MAX_QUIK_BYTES) null else org.json.JSONObject(text)
+                SmsIeReader.stageQuik(stream, context.cacheDir)
             }
         }.getOrNull()
-        if (objectJson == null) {
+        if (staged == null) {
             recordTransfer(
                 TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
                 "Cannot read that QUIK backup"
             )
             return ImportResult.Error("Cannot read that QUIK backup")
         }
-        val records = ArrayList<String>()
-        QuikBackup.toRecords(objectJson) { records.add(it) }
-        if (records.isEmpty()) {
-            recordTransfer(
-                TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
-                "No messages found in that backup"
-            )
-            return ImportResult.Error("No messages found in that backup")
-        }
-        val staged = SmsIeReader.stageRecords(records, context.cacheDir)
         return staged.use {
-            val report = importStaged(staged, mode, onProgress)
-            pushLocalMessagesToProvider()
-            recordTransfer(
-                TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, true,
-                "Imported ${report.added} of ${report.seen} message(s)",
-                added = report.added,
-                seen = report.seen,
-                skipped = report.skipped,
-                conflicts = report.conflicts
-            )
-            ImportResult.Success(report.added)
+            if (staged.messageFile.length() == 0L) {
+                recordTransfer(
+                    TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, false,
+                    "No messages found in that backup"
+                )
+                ImportResult.Error("No messages found in that backup")
+            } else {
+                val report = importStaged(staged, mode, onProgress)
+                pushLocalMessagesToProvider()
+                recordTransfer(
+                    TransferOperation.IMPORT, QuikBackup.FORMAT, mode.name, true,
+                    "Imported ${report.added} of ${report.seen} message(s)",
+                    added = report.added,
+                    seen = report.seen,
+                    skipped = report.skipped,
+                    conflicts = report.conflicts
+                )
+                ImportResult.Success(report.added)
+            }
         }
     }
 
@@ -3246,7 +3257,40 @@ class Repository(private val context: Context) {
         mode: ImportMode = ImportMode.MERGE,
         onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): ImportReport {
-        if (SmsIeBackupPolicy.clearsExisting(mode)) clearAllMessages()
+        val replacing = SmsIeBackupPolicy.clearsExisting(mode)
+        if (replacing) {
+            // A Replace import used to wipe the live history before checking
+            // whether the file held a single readable record, so picking the
+            // wrong file emptied the app (#780). Only clear once something
+            // readable is actually present.
+            val hasReadable = SmsIeReader.anyRecord(staged) { json ->
+                SmsIeBackup.record(json) { name ->
+                    if (staged.wasSkipped(name)) null else staged.partBytes(name)
+                } != null
+            }
+            if (!hasReadable) {
+                return ImportReport(
+                    added = 0,
+                    seen = 0,
+                    skipped = 0,
+                    truncated = staged.skippedParts.isNotEmpty(),
+                    conflicts = if (staged.skippedParts.isEmpty()) emptyMap()
+                    else mapOf(Conflict.PART_TOO_LARGE to staged.skippedParts.size)
+                )
+            }
+        }
+        val replaceGuard = if (replacing) beginStagedReplaceGuard() else null
+        if (replacing && replaceGuard == null) {
+            return ImportReport(
+                added = 0,
+                seen = 0,
+                skipped = 0,
+                truncated = staged.skippedParts.isNotEmpty()
+            )
+        }
+        var replaceCompleted = false
+        try {
+        if (replacing) clearAllMessages()
 
         val database = db.writableDatabase
         val byAddress = HashMap<String, Long>()
@@ -3503,7 +3547,16 @@ class Repository(private val context: Context) {
         reMigrateParticipants()
         notifyChanged()
         onProgress?.invoke(seen, seen)
+        replaceCompleted = true
         return ImportReport(added, seen, skipped, truncated, conflicts)
+        } catch (t: Throwable) {
+            if (replaceGuard != null && !restoreStagedReplaceGuard(replaceGuard)) {
+                Log.w(TAG_IMPORT, "pre-import snapshot kept for recovery")
+            }
+            throw t
+        } finally {
+            if (replaceCompleted && replaceGuard != null) clearStagedReplaceGuard(replaceGuard)
+        }
     }
 
     /**
@@ -3547,6 +3600,61 @@ class Repository(private val context: Context) {
             for (i in 1..count) keys += "$key|part$i"
         }
         return keys
+    }
+
+    /**
+     * Snapshots the live database before a streaming Replace import clears it.
+     * If the process dies mid-import, [recoverInterruptedImport] restores this
+     * snapshot on the next launch instead of leaving a half-imported history.
+     */
+    private fun beginStagedReplaceGuard(): File? {
+        val dbFile = context.getDatabasePath(DB_NAME)
+        val backupFile = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
+        val marker = File(dbFile.parent, REPLACE_PENDING_NAME)
+        val snapshot = createSnapshot(dbFile) ?: return null
+        return try {
+            snapshot.copyTo(backupFile, overwrite = true)
+            marker.writeText("replace")
+            marker
+        } catch (e: Exception) {
+            backupFile.delete()
+            marker.delete()
+            null
+        } finally {
+            snapshot.delete()
+        }
+    }
+
+    private fun clearStagedReplaceGuard(marker: File?) {
+        if (marker == null) return
+        val dbFile = context.getDatabasePath(DB_NAME)
+        File(dbFile.parent, PRE_IMPORT_BACKUP_NAME).delete()
+        marker.delete()
+    }
+
+    /** Puts the pre-import snapshot back after a failed Replace import. */
+    private fun restoreStagedReplaceGuard(marker: File): Boolean {
+        val dbFile = context.getDatabasePath(DB_NAME)
+        val backupFile = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
+        if (!backupFile.isFile || !beginDatabaseSwap()) return false
+        return try {
+            runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
+            runCatching { db.close() }
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+            backupFile.copyTo(dbFile, overwrite = true)
+            db = Db(context)
+            blockedCache.clear()
+            marker.delete()
+            backupFile.delete()
+            notifyChanged()
+            true
+        } catch (e: Exception) {
+            Log.w(TAG_IMPORT, "could not restore pre-import snapshot: ${e.message}")
+            false
+        } finally {
+            endDatabaseSwap()
+        }
     }
 
     /** Drops every stored message and conversation, leaving settings intact. */
@@ -3717,11 +3825,26 @@ class Repository(private val context: Context) {
             // Backup current DB in case swap fails
             onProgress(countMessages(tempFile))
 
+            if (!beginDatabaseSwap()) {
+                tempFile.delete()
+                val reason = "Background sync is still running; try restoring again"
+                recordTransfer(
+                    TransferOperation.IMPORT, format.name, mode.name, false, reason,
+                    attempts = attempts
+                )
+                return ImportResult.Error(reason, attempts, transient = true)
+            }
+            try {
             // Flush and close the live database before copying it aside: a copy
             // taken while WAL held recent messages could roll back to a file
             // missing them if the swap then failed.
             runCatching { db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).close() }
             db.close()
+            // The old WAL/SHM belong to the old file; leaving them next to the
+            // new one makes SQLite apply a mismatched journal and report the
+            // database as corrupt, which makes Android delete it.
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
             val pendingMarker = File(dbFile.parent, RESTORE_PENDING_NAME)
             try {
                 dbFile.copyTo(backupFile, overwrite = true)
@@ -3736,6 +3859,8 @@ class Repository(private val context: Context) {
                 if (!moved || !dbFile.exists() || tempFile.exists()) {
                     // Restore from backup
                     if (backupFile.isFile) backupFile.copyTo(dbFile, overwrite = true)
+                    File(dbFile.path + "-wal").delete()
+                    File(dbFile.path + "-shm").delete()
                     pendingMarker.delete()
                     db = Db(context)
                     recordTransfer(
@@ -3797,6 +3922,9 @@ class Repository(private val context: Context) {
                 )
                 return ImportResult.Error(reason, attempts, TransferRetry.isTransient(e))
             }
+            } finally {
+                endDatabaseSwap()
+            }
         } catch (e: Exception) {
             tempFile.delete()
             val reason = "Import failed: ${e.message ?: e.javaClass.simpleName}"
@@ -3853,6 +3981,25 @@ class Repository(private val context: Context) {
         val dbFile = context.getDatabasePath(DB_NAME)
         val preImport = File(dbFile.parent, PRE_IMPORT_BACKUP_NAME)
         val temp = File(dbFile.parent, IMPORT_TEMP_NAME)
+        val replaceMarker = File(dbFile.parent, REPLACE_PENDING_NAME)
+        if (replaceMarker.isFile) {
+            val recovered = preImport.isFile && runCatching {
+                File(dbFile.path + "-wal").delete()
+                File(dbFile.path + "-shm").delete()
+                preImport.copyTo(dbFile, overwrite = true)
+                dbFile.isFile && dbFile.length() > 0L
+            }.getOrDefault(false)
+            if (recovered) {
+                Log.w(TAG_IMPORT, "recovered an interrupted Replace import from $PRE_IMPORT_BACKUP_NAME")
+                recordTransfer(
+                    TransferOperation.IMPORT, SMS_IE_FORMAT, "replace", true,
+                    "Recovered an interrupted Replace import", recovered = true
+                )
+            }
+            replaceMarker.delete()
+            preImport.delete()
+            return
+        }
         val liveExists = dbFile.isFile && dbFile.length() > 0L
         val action = ImportRecovery.decide(
             liveDatabaseExists = liveExists,
@@ -4900,7 +5047,51 @@ class Repository(private val context: Context) {
         }.start()
     }
 
-@Volatile private var syncRunning = false
+    private val syncLock = Any()
+    private val syncPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var syncRunning = false
+    @Volatile private var databaseSwapInProgress = false
+
+    /**
+     * Stops a provider sync from starting and waits for any in-flight sync and
+     * queued DB work before the live database file is replaced. Without this,
+     * an open SQLite connection kept writing to the old WAL while the new file
+     * was swapped in, and the next open reported corruption and wiped the DB.
+     */
+    private fun beginDatabaseSwap(): Boolean {
+        synchronized(syncLock) { databaseSwapInProgress = true }
+        val deadline = System.currentTimeMillis() + 60_000L
+        while (syncRunning && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+        }
+        if (syncRunning) {
+            databaseSwapInProgress = false
+            return false
+        }
+        return try {
+            val syncBarrier = java.util.concurrent.CompletableFuture<Unit>()
+            syncExecutor.execute { syncBarrier.complete(Unit) }
+            syncBarrier.get(
+                (deadline - System.currentTimeMillis()).coerceAtLeast(1_000L),
+                java.util.concurrent.TimeUnit.MILLISECONDS
+            )
+            val dbBarrier = java.util.concurrent.CompletableFuture<Unit>()
+            dbExecutor.execute { dbBarrier.complete(Unit) }
+            dbBarrier.get(
+                (deadline - System.currentTimeMillis()).coerceAtLeast(1_000L),
+                java.util.concurrent.TimeUnit.MILLISECONDS
+            )
+            true
+        } catch (e: Exception) {
+            synchronized(syncLock) { databaseSwapInProgress = false }
+            false
+        }
+    }
+
+    private fun endDatabaseSwap() {
+        synchronized(syncLock) { databaseSwapInProgress = false }
+        if (syncPending.getAndSet(false)) syncFromSystem()
+    }
 
     /** True until a sync that actually had SMS access completes. */
     val needsInitialImport: Boolean get() = !settings.firstImportDone
@@ -5220,8 +5411,16 @@ class Repository(private val context: Context) {
     }
 
     fun syncFromSystem() {
-        if (syncRunning) return
-        syncRunning = true
+        synchronized(syncLock) {
+            if (databaseSwapInProgress || syncRunning) {
+                // A provider restore or broadcast can land while a long pass is
+                // reading; remember it so the rows written after the read are
+                // picked up by another pass instead of waiting for a relaunch.
+                syncPending.set(true)
+                return
+            }
+            syncRunning = true
+        }
         syncExecutor.execute {
             try {
                 val resolver = context.contentResolver
@@ -5284,7 +5483,9 @@ class Repository(private val context: Context) {
                 cursor.use { c ->
                     while (c.moveToNext()) {
                         val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-                        val body = c.getString(2) ?: continue
+                        // QUIK's restore can leave MMS entries as blank SMS rows
+                        // in the provider; importing them showed empty bubbles (#780).
+                        val body = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                         val sysId = c.getLong(0)
                         val repaired = Mojibake.repair(body)
                         if (repaired != body) providerSmsRepairs += sysId to repaired
@@ -5355,7 +5556,8 @@ class Repository(private val context: Context) {
             } finally {
                 _initialSyncProgress.value = null
                 _initialSyncDone.value = true
-                syncRunning = false
+                synchronized(syncLock) { syncRunning = false }
+                if (syncPending.getAndSet(false)) syncFromSystem()
             }
         }
     }
@@ -5407,7 +5609,7 @@ class Repository(private val context: Context) {
         cursor.use { c ->
             while (c.moveToNext()) {
                 val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-                val body = c.getString(2) ?: continue
+                val body = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                 val sysId = c.getLong(0)
                 val repaired = Mojibake.repair(body)
                 if (repaired != body) repairs += sysId to repaired
@@ -5441,16 +5643,61 @@ class Repository(private val context: Context) {
         reportProgress: Boolean = true
     ): Boolean {
         val incomingSysIds = byAddress.values.flatMapTo(mutableSetOf()) { list -> list.map { it.sysId } }
-        val existing = mutableSetOf<Long>()
+        // From the mapping table, not messages.sys_id: a group message owns
+        // several provider rows and only one of them is recorded in that
+        // column. Read the mapped row too: a restore by another app can reuse
+        // a provider id for a different message, and skipping on the bare id
+        // would hide that message forever (#780).
+        val linked = HashMap<Long, ProviderLinkage.Stored>()
         incomingSysIds.chunked(500).forEach { chunk ->
             val ph = chunk.joinToString(",") { "?" }
-            // From the mapping table, not messages.sys_id: a group message
-            // owns several provider rows and only one of them is recorded in
-            // that column.
             db.readableDatabase.rawQuery(
-                "SELECT sys_id FROM message_provider_ids WHERE transport=? AND sys_id IN ($ph)",
+                """SELECT p.sys_id, m.body, m.timestamp, m.is_me
+                   FROM message_provider_ids p JOIN messages m ON m.id=p.message_id
+                   WHERE p.transport=? AND p.sys_id IN ($ph)""",
                 arrayOf(MmsSupport.TRANSPORT_SMS) + chunk.map { it.toString() }
-            ).use { c -> while (c.moveToNext()) existing.add(c.getLong(0)) }
+            ).use { c ->
+                while (c.moveToNext()) linked[c.getLong(0)] = ProviderLinkage.Stored(
+                    body = c.getString(1).orEmpty(),
+                    timestamp = c.getLong(2),
+                    isMe = c.getInt(3) == 1
+                )
+            }
+        }
+        val existing = linked.keys.toMutableSet()
+        val stale = HashSet<Long>()
+        byAddress.values.forEach { list ->
+            for (m in list) {
+                val stored = linked[m.sysId] ?: continue
+                val body = MessageBody.inbound(m.body)
+                val timestamp = MmsSupport.milliseconds(m.date) ?: m.date * 1000
+                val isMe = m.type != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX
+                if (ProviderLinkage.isStale(stored, body, timestamp, isMe)) {
+                    existing.remove(m.sysId)
+                    stale.add(m.sysId)
+                }
+            }
+        }
+        if (stale.isNotEmpty()) {
+            val database = db.writableDatabase
+            database.beginTransaction()
+            try {
+                for (sysId in stale) {
+                    database.execSQL(
+                        "DELETE FROM message_provider_ids WHERE transport=? AND sys_id=?",
+                        arrayOf(MmsSupport.TRANSPORT_SMS, sysId.toString())
+                    )
+                    // Keep the old local row as a local-only message, but free
+                    // the provider id so the real row can be imported with it.
+                    database.execSQL(
+                        "UPDATE messages SET sys_id=0 WHERE transport=? AND sys_id=?",
+                        arrayOf(MmsSupport.TRANSPORT_SMS, sysId.toString())
+                    )
+                }
+                database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
         }
 
         val pending = byAddress.values.sumOf { list -> list.count { it.sysId !in existing } }
@@ -5497,10 +5744,13 @@ class Repository(private val context: Context) {
                             m.date.toString(), m.date.toString())
                     ).use { c -> if (c.moveToFirst()) localId = c.getLong(0) }
 
-                    if (localId == -1L) {
+                    if (localId == -1L && isMe) {
                         // A group send puts one provider row per recipient on
                         // the wire, so by the time the second is reached the
                         // first has already claimed the only sys_id=0 row.
+                        // Incoming rows must never join an existing message:
+                        // two identical texts within two minutes are two
+                        // messages, not one (#780).
                         db.readableDatabase.rawQuery(
                             """SELECT id FROM messages
                                WHERE conversation_id=? AND transport=? AND body=? AND is_me=?
@@ -6231,8 +6481,12 @@ class Repository(private val context: Context) {
 
     /** Re-runs [syncFromSystem] with the loading UI active. */
     fun requeryFromSystem() {
-        if (syncRunning || !needsInitialImport) return
+        if (!needsInitialImport) return
         _initialSyncDone.value = false
+        if (syncRunning || databaseSwapInProgress) {
+            syncPending.set(true)
+            return
+        }
         syncFromSystem()
     }
 

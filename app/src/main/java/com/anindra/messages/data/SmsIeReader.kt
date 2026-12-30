@@ -201,16 +201,58 @@ object SmsIeReader {
     }
 
     /**
-     * Stages a message list we produced ourselves (a converted QUIK backup) in
-     * the v2 shape: newline-delimited records, no parts directory.
+     * Streams a QUIK backup straight into a staged NDJSON message list. This
+     * keeps large QUIK files (hundreds of thousands of records) out of memory;
+     * a malformed file returns null, while an empty `messages` array stages an
+     * empty list so the caller can report "no messages found".
      */
-    fun stageRecords(records: List<String>, workDir: File): Staged {
-        val root = File(workDir, "import-${System.nanoTime()}").apply { mkdirs() }
+    fun stageQuik(input: InputStream, workDir: File): Staged? {
+        val root = File(workDir, "quik-${System.nanoTime()}")
+        if (!root.mkdirs()) return null
         val messageFile = File(root, "messages.ndjson")
-        messageFile.bufferedWriter().use { writer ->
-            records.forEach { writer.write(it); writer.newLine() }
+        return try {
+            input.bufferedReader(Charsets.UTF_8).use { reader ->
+                messageFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    QuikBackup.streamRecords(reader) { line ->
+                        writer.write(line)
+                        writer.newLine()
+                    }
+                }
+            }
+            Staged(root, messageFile, null, zip = true, skippedParts = emptyList())
+        } catch (t: Throwable) {
+            Log.w(TAG, "QUIK backup unreadable: ${t.message}")
+            root.deleteRecursively()
+            null
         }
-        return Staged(root, messageFile, null, zip = true, skippedParts = emptyList())
+    }
+
+    /** True when at least one record in [staged] parses as a message. */
+    fun anyRecord(staged: Staged, predicate: (String) -> Boolean): Boolean =
+        walkRecords(staged, predicate)
+
+    private fun walkRecords(staged: Staged, onRecord: (String) -> Boolean): Boolean {
+        val firstChar = staged.messageFile.bufferedReader().use { reader ->
+            var c: Int
+            do {
+                c = reader.read()
+            } while (c >= 0 && c.toChar().isWhitespace())
+            if (c < 0) return false
+            c.toChar()
+        }
+        var stopped = false
+        staged.messageFile.bufferedReader().use { reader ->
+            if (firstChar == '[') {
+                stopped = streamArrayObjects(reader) { stopped = onRecord(it); stopped }
+            } else {
+                while (!stopped) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (trimmed.isNotEmpty() && onRecord(trimmed)) stopped = true
+                }
+            }
+        }
+        return stopped
     }
 
     /**
@@ -227,29 +269,14 @@ object SmsIeReader {
      * silently drops records is the thing this rework exists to stop.
      */
     fun forEachRecord(staged: Staged, onRecord: (String) -> Unit) {
-        val firstChar = staged.messageFile.bufferedReader().use { reader ->
-            var c: Int
-            do {
-                c = reader.read()
-            } while (c >= 0 && c.toChar().isWhitespace())
-            if (c < 0) return
-            c.toChar()
-        }
-        staged.messageFile.bufferedReader().use { reader ->
-            if (firstChar == '[') {
-                streamArrayObjects(reader, onRecord)
-            } else {
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    val trimmed = line.trim()
-                    if (trimmed.isNotEmpty()) onRecord(trimmed)
-                }
-            }
+        walkRecords(staged) {
+            onRecord(it)
+            false
         }
     }
 
     /** Yields top-level objects of a JSON array without holding the array in memory. */
-    private fun streamArrayObjects(reader: java.io.Reader, onRecord: (String) -> Unit) {
+    private fun streamArrayObjects(reader: java.io.Reader, onRecord: (String) -> Boolean): Boolean {
         val current = StringBuilder()
         var depth = 0
         var inString = false
@@ -281,14 +308,16 @@ object SmsIeReader {
                         current.append(c)
                         depth--
                         if (depth == 0) {
-                            onRecord(current.toString())
+                            val stop = onRecord(current.toString())
                             current.setLength(0)
+                            if (stop) return true
                         }
                     }
                 }
                 else -> if (depth > 0) current.append(c)
             }
         }
+        return false
     }
 
     /** Copies at most [limit] bytes; returns -1 when the source exceeded it. */

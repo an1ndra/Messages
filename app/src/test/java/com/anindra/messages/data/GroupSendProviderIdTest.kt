@@ -65,7 +65,7 @@ class GroupSendProviderIdTest {
         // on every sync — the duplicate would come back.
         assertTrue(
             "the 'already imported' set must be read from message_provider_ids",
-            Regex("SELECT sys_id FROM message_provider_ids WHERE transport=\\? AND sys_id IN")
+            Regex("""FROM message_provider_ids p JOIN messages m ON m\.id=p\.message_id\s+WHERE p\.transport=\? AND p\.sys_id IN""")
                 .containsMatchIn(repo),
         )
     }

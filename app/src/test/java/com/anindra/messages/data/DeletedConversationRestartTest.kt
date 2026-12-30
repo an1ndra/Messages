@@ -54,12 +54,17 @@ class DeletedConversationRestartTest {
             ).containsMatchIn(repo),
         )
         val linked = sync.indexOf("linkStoredProviderIds()")
-        val seen = sync.indexOf("SELECT sys_id FROM message_provider_ids")
-        assertTrue("the seen set must still come from the linkage table", seen > 0)
+        val importCall = sync.indexOf("importProviderSmsBlocking(byAddress, initial)")
+        val importer = repo.substringAfter("private fun importProviderSmsBlocking(")
+            .substringBefore("private fun repairAlphanumericSenders")
+        assertTrue(
+            "the seen set must still come from the linkage table",
+            importer.contains("FROM message_provider_ids p JOIN messages m")
+        )
         assertTrue(
             "linking must happen before the pending set is computed, or the " +
                 "restart still un-trashes the conversation",
-            linked in 0 until seen,
+            importCall > linked && linked >= 0,
         )
     }
 
