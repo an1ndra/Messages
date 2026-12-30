@@ -151,4 +151,14 @@ class ReactionFallbackTest {
         assertNull(ReactionFallback.parse("Thanks to \u201CBob\u201D"))
         assertNull(ReactionFallback.parse("Caf\u00E9 to \u201CBob\u201D"))
     }
+
+    @Test
+    fun googleMessagesUnicodeSpacesAndBidiMarksStillParse() {
+        val notice = "\u200F\u200A\u200B\uD83D\uDC4D\u200B\u00A0to\u202F" +
+            "\u201C\u200AHe\u00A0needs\u202Ffood\u200A\u201D\u200E"
+        assertEquals(
+            ReactionFallback.Parsed("\uD83D\uDC4D", "He needs food", added = true),
+            ReactionFallback.parse(notice)
+        )
+    }
 }

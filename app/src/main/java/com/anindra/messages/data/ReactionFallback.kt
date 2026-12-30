@@ -38,7 +38,7 @@ object ReactionFallback {
 
     /** Null when [body] is an ordinary message or one of our own quote-free notices. */
     fun parse(body: String): Parsed? {
-        val text = cleanInvisible(body)
+        val text = cleanInvisible(body).trim()
         // Our own quoted notices (#188) and Google's `Removed <emoji> from “…”`.
         REMOVED.matchEntire(text)?.let { m ->
             val emoji = m.groupValues[1]
@@ -79,9 +79,19 @@ object ReactionFallback {
     private fun looksLikeEmoji(token: String): Boolean = token.any { it.code > 0x7F }
 
     /** Drops the invisible padding Google Messages puts around its reaction
-     *  text, keeping U+200D so ZWJ emoji keep their sequence. */
-    private fun cleanInvisible(body: String): String =
-        body.replace(Regex("[\\u200A\\u200B\\u200C\\u2060\\uFEFF]"), "")
+     *  text, keeping U+200D so ZWJ emoji keep their sequence, and normalises
+     *  Unicode spaces so the separators around `to` and inside quotes match. */
+    private fun cleanInvisible(body: String): String = buildString(body.length) {
+        for (ch in body) {
+            when {
+                ch == '\u200D' -> append(ch)
+                ch == '\u00A0' || ch == '\u2007' || ch == '\u2009' ||
+                    ch == '\u200A' || ch == '\u202F' -> append(' ')
+                ch.category == CharCategory.FORMAT -> Unit
+                else -> append(ch)
+            }
+        }
+    }
 
     /**
      * Apple wraps the target in curly quotes (“…”), sometimes with spaces just
