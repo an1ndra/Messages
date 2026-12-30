@@ -13,11 +13,11 @@
     <string name="lock_setup_needed">Configurez d\'abord un verrouillage d\'écran (empreinte digitale, visage ou PIN) sur votre appareil</string>
     <string name="lock_turn_on">Configurer le verrouillage d\'écran</string>
     <string name="lock_turn_on_hint">Configurez-en un pour réactiver le verrouillage de l\'application.</string>
-    <string name="lock_archive_title">Déverrouiller les discussions archivées</string>
-    <string name="lock_archive_subtitle">Votre empreinte, visage ou code PIN confirme votre identité</string>
-    <string name="convo_locked_chat">Discussion verrouillée</string>
-    <string name="convo_locked_archived_snippet">Archivée · touchez pour déverrouiller</string>
-    <string name="convo_archived_badge">ARCHIVÉE</string>
+    <string name="lock_archive_title">Débloquer les conversations archivées</string>
+    <string name="lock_archive_subtitle">Votre empreinte digitale, visage ou code PIN confirme que c\'est vous</string>
+    <string name="convo_locked_chat">Conversation verrouillée</string>
+    <string name="convo_locked_archived_snippet">Archivé · appuyez pour déverrouiller</string>
+    <string name="convo_archived_badge">ARCHIVÉ</string>
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Définir comme application SMS par défaut ?</string>
     <string name="default_sms_message">Pour envoyer et recevoir des messages, Messages doit être votre application SMS par défaut.</string>
@@ -53,9 +53,9 @@
     <string name="link_warning_confirm">Confirmer avant d\'ouvrir les liens externes</string>
     <string name="notification_channel_desc">Notifications de nouveaux messages</string>
     <string name="notification_channel_mms_download_title">Téléchargements de messages</string>
-    <string name="notification_channel_mms_download_desc">Affiché pendant le téléchargement d\'un message photo ou vidéo</string>
-    <string name="notification_channel_mms_download_failed_title">Échecs de téléchargement</string>
-    <string name="notification_channel_mms_download_failed_desc">Affiché lorsqu\'un message n\'a pas pu être téléchargé depuis l\'opérateur</string>
+    <string name="notification_channel_mms_download_desc">S\'affiche pendant le téléchargement d\'un message contenant une photo ou une vidéo</string>
+    <string name="notification_channel_mms_download_failed_title">Échec du téléchargement</string>
+    <string name="notification_channel_mms_download_failed_desc">S\'affiche lorsqu\'un message n\'a pas pu être téléchargé depuis l\'opérateur</string>
     <string name="notification_channel_direct_title">Messages directs</string>
     <string name="notification_channel_group_title">Messages de groupe</string>
     <string name="notification_channel_unknown_title">Expéditeurs inconnus</string>
