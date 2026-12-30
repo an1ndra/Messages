@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -163,6 +164,7 @@ import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.ConversationSearchMatch
 import com.anindra.messages.data.InboxCategory
+import com.anindra.messages.data.PhoneNumberUtils
 import com.anindra.messages.data.StarredMessage
 import com.anindra.messages.data.ConversationList
 import com.anindra.messages.data.SwipeAction
@@ -484,6 +486,16 @@ fun ConversationsScreen(
     fun blockWithUndo(convo: Conversation) {
         vm.blockNumber(convo.address)
         showUndo(context.getString(R.string.convo_blocked)) { vm.unblockNumber(convo.address) }
+    }
+
+    fun callWithSwipe(convo: Conversation) {
+        if (convo.members.isNotEmpty()) return
+        val address = convo.address.trim()
+        if (!PhoneNumberUtils.isDialableAddress(address)) return
+        try {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$address")))
+        } catch (_: Exception) {
+        }
     }
 
     val showArchiving = vm.settings.archivingEnabled
@@ -1022,6 +1034,7 @@ fun ConversationsScreen(
                                 onToggleRead = { markReadWithUndo(convo) },
                                 onTogglePin = { pinWithUndo(convo) },
                                 onBlock = { blockWithUndo(convo) },
+                                onCall = { callWithSwipe(convo) },
                                 onLongClick = {
                                     if (!com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) {
                                         sheetConvoId = convo.id
@@ -1176,6 +1189,7 @@ internal fun SwipeableConversationItem(
     onToggleRead: () -> Unit = {},
     onTogglePin: () -> Unit = {},
     onBlock: () -> Unit = {},
+    onCall: () -> Unit = {},
     onLongClick: () -> Unit = {},
     selected: Boolean = false,
     selectionMode: Boolean = false,
@@ -1184,7 +1198,7 @@ internal fun SwipeableConversationItem(
     modifier: Modifier = Modifier
 ) {
     if (swipeEnabled && !sealed) {
-        SwipeConversationItem(context, settings, convo, workProfile, onClick, onDelete, onArchive, onToggleRead, onTogglePin, onBlock, onLongClick, modifier, selected, selectionMode, searchMatch)
+        SwipeConversationItem(context, settings, convo, workProfile, onClick, onDelete, onArchive, onToggleRead, onTogglePin, onBlock, onCall, onLongClick, modifier, selected, selectionMode, searchMatch)
     } else {
         ConversationRow(
             modifier = modifier,
@@ -1218,6 +1232,7 @@ internal fun SwipeConversationItem(
     onToggleRead: () -> Unit,
     onTogglePin: () -> Unit,
     onBlock: () -> Unit,
+    onCall: () -> Unit = {},
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     selected: Boolean = false,
@@ -1316,6 +1331,7 @@ internal fun SwipeConversationItem(
             SwipeAction.MARK_READ_UNREAD -> onToggleRead()
             SwipeAction.PIN -> onTogglePin()
             SwipeAction.BLOCK -> onBlock()
+            SwipeAction.CALL -> onCall()
             SwipeAction.OFF -> {}
         }
         if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
@@ -1331,6 +1347,7 @@ private fun SwipeAction.background() = when (this) {
     SwipeAction.MARK_READ_UNREAD -> MaterialTheme.colorScheme.primary
     SwipeAction.PIN -> MaterialTheme.colorScheme.tertiaryContainer
     SwipeAction.BLOCK -> MaterialTheme.colorScheme.errorContainer
+    SwipeAction.CALL -> MaterialTheme.colorScheme.primaryContainer
     SwipeAction.OFF -> Color.Transparent
 }
 
@@ -1341,6 +1358,7 @@ private fun SwipeAction.iconTint() = when (this) {
     SwipeAction.MARK_READ_UNREAD -> MaterialTheme.colorScheme.onPrimary
     SwipeAction.PIN -> MaterialTheme.colorScheme.onTertiaryContainer
     SwipeAction.BLOCK -> MaterialTheme.colorScheme.onErrorContainer
+    SwipeAction.CALL -> MaterialTheme.colorScheme.onPrimaryContainer
     SwipeAction.OFF -> Color.Transparent
 }
 
@@ -1352,6 +1370,7 @@ private fun SwipeAction.icon(unread: Boolean): ImageVector = when (this) {
         if (unread) Icons.Rounded.MarkEmailRead else Icons.Rounded.MarkEmailUnread
     SwipeAction.PIN -> Icons.Rounded.PushPin
     SwipeAction.BLOCK -> Icons.Rounded.Block
+    SwipeAction.CALL -> Icons.Rounded.Call
     SwipeAction.OFF -> Icons.Rounded.Archive
 }
 
@@ -1478,6 +1497,7 @@ fun SwipeAction.labelRes(unread: Boolean = false): Int = when (this) {
     SwipeAction.MARK_READ_UNREAD -> R.string.swipe_action_mark_read
     SwipeAction.PIN -> R.string.swipe_action_pin
     SwipeAction.BLOCK -> R.string.swipe_action_block
+    SwipeAction.CALL -> R.string.action_call
     SwipeAction.OFF -> R.string.swipe_action_off
 }
 
