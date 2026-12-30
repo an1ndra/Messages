@@ -161,6 +161,7 @@ import com.anindra.messages.AppViewModel
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
 import com.anindra.messages.data.Conversation
+import com.anindra.messages.data.ConversationSearchMatch
 import com.anindra.messages.data.InboxCategory
 import com.anindra.messages.data.StarredMessage
 import com.anindra.messages.data.ConversationList
@@ -503,7 +504,8 @@ fun ConversationsScreen(
         )
     }.collectAsStateWithLifecycle(emptyList())
 
-    val messageMatchIds = rememberMessageMatchIds(vm, resolved)
+    val messageMatches = rememberMessageMatches(vm, resolved)
+    val messageMatchIds = messageMatches.keys
 
     val displayed = rememberSearchResults(
         conversations, archivedOpen, resolved, unreadAtTop, rowSettings.hideLinks, messageMatchIds,
@@ -998,6 +1000,7 @@ fun ConversationsScreen(
                                 sealed = com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked),
                                 selected = convo.id in selectedIds,
                                 selectionMode = selectionActive,
+                                searchMatch = if (searching) messageMatches[convo.id] else null,
                                 onClick = {
                                     if (com.anindra.messages.data.ArchiveLockGate.isSealed(convo.archived, archiveLockEnabled, archiveUnlocked)) {
                                         if (!selectionActive) {
@@ -1177,10 +1180,11 @@ internal fun SwipeableConversationItem(
     selected: Boolean = false,
     selectionMode: Boolean = false,
     sealed: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null,
     modifier: Modifier = Modifier
 ) {
     if (swipeEnabled && !sealed) {
-        SwipeConversationItem(context, settings, convo, workProfile, onClick, onDelete, onArchive, onToggleRead, onTogglePin, onBlock, onLongClick, modifier, selected, selectionMode)
+        SwipeConversationItem(context, settings, convo, workProfile, onClick, onDelete, onArchive, onToggleRead, onTogglePin, onBlock, onLongClick, modifier, selected, selectionMode, searchMatch)
     } else {
         ConversationRow(
             modifier = modifier,
@@ -1195,7 +1199,8 @@ internal fun SwipeableConversationItem(
             onLongClick = onLongClick,
             selected = selected,
             selectionMode = selectionMode,
-            sealed = sealed
+            sealed = sealed,
+            searchMatch = searchMatch
         )
     }
 }
@@ -1216,7 +1221,8 @@ internal fun SwipeConversationItem(
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    selectionMode: Boolean = false
+    selectionMode: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null
 ) {
     var dismissStateRef: SwipeToDismissBoxState? = null
     val dismissState = rememberSwipeToDismissBoxState(
@@ -1295,7 +1301,8 @@ internal fun SwipeConversationItem(
             onArchive = onArchive,
             onLongClick = onLongClick,
             selected = selected,
-            selectionMode = selectionMode
+            selectionMode = selectionMode,
+            searchMatch = searchMatch
         )
     }
 
@@ -1509,7 +1516,8 @@ internal fun ConversationRow(
     onLongClick: () -> Unit = {},
     selected: Boolean = false,
     selectionMode: Boolean = false,
-    sealed: Boolean = false
+    sealed: Boolean = false,
+    searchMatch: ConversationSearchMatch? = null
 ) {
     val now = LocalNowTick.current
     val senderLabel = if (sealed) {
@@ -1519,7 +1527,8 @@ internal fun ConversationRow(
             convo.groupTitle, convo.name, convo.address, BidiText.ltr(convo.display)
         )
     }
-    val hasDraft = !sealed && settings.draftsEnabled && convo.draft.isNotBlank()
+    val hasDraft = !sealed && searchMatch == null &&
+        settings.draftsEnabled && convo.draft.isNotBlank()
     val scheduledLabel = LocalScheduledPreview.current[convo.id]
     val previewLabel = if (sealed) {
         stringResource(R.string.convo_locked_archived_snippet)
@@ -1531,7 +1540,8 @@ internal fun ConversationRow(
             context.getString(R.string.chat_draft_prefix),
             context.getString(R.string.chat_scheduled_prefix),
             context.getString(R.string.convo_your_prefix),
-            draftsShown = settings.draftsEnabled
+            draftsShown = settings.draftsEnabled,
+            searchMatch = searchMatch
         )
     }
     val a11yLabel = A11y.describe(

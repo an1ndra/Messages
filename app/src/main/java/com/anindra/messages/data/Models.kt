@@ -1,5 +1,16 @@
 package com.anindra.messages.data
 
+/**
+ * The newest message in a conversation that matched a home-list search. The
+ * result row previews this instead of the conversation's latest snippet, so
+ * the text under the contact is the hit the user searched for.
+ */
+data class ConversationSearchMatch(
+    val messageId: Long,
+    val body: String,
+    val isMe: Boolean
+)
+
 data class Conversation(
     val id: Long,
     val address: String,

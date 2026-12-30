@@ -265,6 +265,29 @@ class ConversationSearchTest {
     }
 
     @Test
+    fun homeSearchRowsPreviewTheMatchedMessageInsteadOfTheLatestSnippet() {
+        val screen = read("java/com/anindra/messages/ui/ConversationsScreen.kt")
+        val legacy = read("java/com/anindra/messages/ui/legacy/LegacyConversationsScreen.kt")
+        val preview = read("java/com/anindra/messages/ui/ConversationPreview.kt")
+        val search = read("java/com/anindra/messages/ui/ConversationSearch.kt")
+        val repo = read("java/com/anindra/messages/data/Repository.kt")
+        listOf(screen, legacy).forEach { src ->
+            assertTrue(src.contains("rememberMessageMatches(vm, resolved)"))
+            assertTrue(src.contains("searchMatch = if (searching) messageMatches[convo.id] else null"))
+            assertTrue(src.contains("searchMatch = searchMatch"))
+        }
+        assertTrue(preview.contains("searchMatch?.body ?: conversation.snippet"))
+        assertTrue(preview.contains("searchMatch?.isMe ?: conversation.isMe"))
+        assertTrue(search.contains("fun rememberMessageMatches("))
+        assertTrue(repo.contains("fun conversationMessageMatches("))
+        assertTrue("the newest matching message wins", repo.contains("ORDER BY id ASC"))
+        assertTrue(
+            "a locked filter-only hit never exposes its body",
+            repo.contains("if (conversationId !in out) out[conversationId] = null")
+        )
+    }
+
+    @Test
     fun everyLocaleHasTheNewSearchCategoryStrings() {
         val keys = listOf("search_category_places", "search_category_links")
         val base = File(main, "res/values/strings_conversations.xml").readText()
