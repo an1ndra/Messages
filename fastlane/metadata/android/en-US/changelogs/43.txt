@@ -1,0 +1,8 @@
+New in 1.0.40:
+• Google Messages reactions, including group chats, apply to the original message; old notices auto-repair.
+• Swipe to call added to the conversation list.
+• Home search previews the matching message; GIFs animate in chats and media views.
+• Faster highlights and contact photo loading.
+• SMS character counter supports Yemen Mobile.
+• Safer QUIK and SMS ZIP backup/restore, with large and interrupted imports.
+• Fixed missing incoming SMS/MMS, repeated messages and provider sync.
