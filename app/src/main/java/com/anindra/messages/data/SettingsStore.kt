@@ -93,6 +93,7 @@ class SettingsStore(context: Context) {
         const val KEY_CP1252_REPAIR_DONE = "cp1252_repair_done"
         const val KEY_PROVIDER_MOJIBAKE_REPAIR_DONE = "provider_mojibake_repair_done"
         const val KEY_REACTION_NOTICE_REPAIR_DONE = "reaction_notice_repair_done"
+        const val KEY_REACTION_NOTICE_REPAIR_V2_DONE = "reaction_notice_repair_v2_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -283,6 +284,14 @@ class SettingsStore(context: Context) {
     var reactionNoticeRepairDone: Boolean
         get() = prefs.getBoolean(KEY_REACTION_NOTICE_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_REACTION_NOTICE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot follow-up for group MMS reaction notices already stored as
+     * bubbles before MMS import parsed them (#711).
+     */
+    var reactionNoticeRepairV2Done: Boolean
+        get() = prefs.getBoolean(KEY_REACTION_NOTICE_REPAIR_V2_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_REACTION_NOTICE_REPAIR_V2_DONE, v).apply() }
 
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
