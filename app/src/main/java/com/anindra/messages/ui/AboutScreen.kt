@@ -16,6 +16,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -454,6 +455,7 @@ internal fun Identity(
     var waveTrigger by remember { mutableStateOf(0) }
     var waveRunning by remember { mutableStateOf(false) }
     val wave = remember { Animatable(0f) }
+    val iconInteraction = remember { MutableInteractionSource() }
     LaunchedEffect(Unit) {
         android.util.Log.d(
             "AboutIcon",
@@ -464,8 +466,10 @@ internal fun Identity(
         if (waveTrigger == 0) return@LaunchedEffect
         waveRunning = true
         kotlinx.coroutines.delay(500)
-        wave.snapTo(0f)
-        wave.animateTo(1f, tween(durationMillis = 1400, easing = LinearOutSlowInEasing))
+        repeat(3) {
+            wave.snapTo(0f)
+            wave.animateTo(1f, tween(durationMillis = 1100, easing = LinearOutSlowInEasing))
+        }
         waveRunning = false
         onIconLongPress()
     }
@@ -479,6 +483,8 @@ internal fun Identity(
                 .size(ICON_PLATE)
                 .semantics { contentDescription = iconHint }
                 .combinedClickable(
+                    interactionSource = iconInteraction,
+                    indication = null,
                     onClick = {
                         Toast.makeText(context, iconHint, Toast.LENGTH_SHORT).show()
                     },
