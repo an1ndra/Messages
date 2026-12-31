@@ -1,0 +1,4 @@
+New in 1.0.41:
+• Touch and hold the app icon on About to switch between the glossy and classic blue icons.
+• Archive Lock now hides archived chat notifications and asks for your PIN before opening them.
+• Swipe-to-call now works for one-to-one chats, dials the national number and explains when a chat cannot be called.
