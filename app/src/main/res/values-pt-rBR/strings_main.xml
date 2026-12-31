@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">%1$d conversas excluídas</string>
     <string name="convo_archived_count">%1$d conversas arquivadas</string>
     <string name="sheet_multi_select">Selecionar mais</string>
+    <string name="about_icon_long_press">Toque e segure para mudar o ícone do app</string>
+    <string name="app_icon_changed">Ícone do app alterado</string>
 </resources>

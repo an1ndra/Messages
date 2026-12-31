@@ -115,4 +115,6 @@
     <string name="convo_deleted_count">%1$d conversations deleted</string>
     <string name="convo_archived_count">%1$d conversations archived</string>
     <string name="sheet_multi_select">Select more</string>
+    <string name="about_icon_long_press">Touch and hold to change app icon</string>
+    <string name="app_icon_changed">App icon changed</string>
 </resources>

@@ -432,8 +432,7 @@ internal fun MessagesTab(
 @Composable
 internal fun EmptyFolder(
     icon: ImageVector? = null,
-    text: String,
-    illustration: androidx.compose.ui.graphics.painter.Painter? = null
+    text: String
 ) {
     Column(
         Modifier
@@ -442,15 +441,7 @@ internal fun EmptyFolder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (illustration != null) {
-            Icon(
-                illustration,
-                contentDescription = null,
-                modifier = Modifier.width(216.dp).height(298.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(20.dp))
-        } else if (icon != null) {
+        if (icon != null) {
             Icon(
                 icon,
                 contentDescription = null,

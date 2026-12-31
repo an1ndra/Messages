@@ -51,8 +51,8 @@ class GmChatParityTest {
             modern.contains("EmptyFolder(")
         )
         assertTrue(
-            "the modern empty branch must show the conversation illustration",
-            modern.contains("R.drawable.ic_empty_conversations")
+            "the modern empty branch uses the default Material chat icon",
+            modern.contains("Icons.AutoMirrored.Outlined.Chat")
         )
         assertTrue(
             "the modern empty branch must name both places",
@@ -70,8 +70,8 @@ class GmChatParityTest {
             legacy.contains("EmptyFolder(")
         )
         assertTrue(
-            "the legacy empty branch must show the conversation illustration",
-            legacy.contains("R.drawable.ic_empty_conversations")
+            "the legacy empty branch uses the default Material chat icon",
+            legacy.contains("Icons.AutoMirrored.Outlined.Chat")
         )
         assertTrue(
             "the legacy empty branch must name both places",
@@ -81,15 +81,14 @@ class GmChatParityTest {
     }
 
     @Test
-    fun theEmptyConversationIllustrationIsASingleColourLineDrawing() {
-        val drawable = File(app, "src/main/res/drawable/ic_empty_conversations.xml")
-        assertTrue("the empty conversation drawable is missing", drawable.isFile)
-        val text = drawable.readText()
-        assertTrue("it must be a vector drawable", text.contains("<vector"))
-        assertTrue("the line art needs stroked paths", text.contains("strokeColor=\"#FF000000\""))
-        assertTrue("the person needs a stroked path", text.contains("strokeWidth=\"2.4\""))
-        assertTrue("the eye uses the same single tint colour", text.contains("fillColor=\"#FF000000\""))
-        assertFalse("no second colour belongs in the line art", text.contains("strokeColor=\"#FF0B57D0\""))
+    fun theEmptyConversationIllustrationUsesTheDefaultMaterialIcon() {
+        assertFalse(
+            "custom empty-state illustration is removed",
+            File(app, "src/main/res/drawable/ic_empty_conversations.xml").isFile
+        )
+        val screen = File(app, "src/main/java/com/anindra/messages/ui/SpamBlockedScreen.kt").readText()
+        assertFalse("EmptyFolder no longer takes a custom illustration",
+            screen.contains("illustration:"))
     }
 
     @Test

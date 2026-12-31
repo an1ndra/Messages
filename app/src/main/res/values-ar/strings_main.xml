@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">تم حذف %1$d محادثات</string>
     <string name="convo_archived_count">تمت أرشفة %1$d محادثات</string>
     <string name="sheet_multi_select">تحديد المزيد</string>
+    <string name="about_icon_long_press">اضغط مطولًا لتغيير أيقونة التطبيق</string>
+    <string name="app_icon_changed">تم تغيير أيقونة التطبيق</string>
 </resources>

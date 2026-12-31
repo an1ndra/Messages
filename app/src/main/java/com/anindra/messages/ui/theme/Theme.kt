@@ -253,6 +253,10 @@ internal val DarkHighContrastColors = darkColorScheme(
  */
 val AppMarkBlue = Color(0xFF0B57D0)
 
+/** The glossy launcher plate's endpoints, matching ic_launcher_background. */
+val AppMarkGradientStart = Color(0xFF5B7BFF)
+val AppMarkGradientEnd = Color(0xFF1B46E0)
+
 // Semantic aliases so screens express intent, not raw colors.
 val ColorScheme.outgoingBubble: Color get() = primaryContainer          // GM blue bubble
 val ColorScheme.incomingBubble: Color get() = surfaceContainerHighest   // GM grey bubble

@@ -109,4 +109,6 @@
     <string name="convo_deleted_count">%1$d 个对话已删除</string>
     <string name="convo_archived_count">%1$d 个对话已封存</string>
     <string name="sheet_multi_select">选择更多</string>
+    <string name="about_icon_long_press">长按以更改应用图标</string>
+    <string name="app_icon_changed">应用图标已更改</string>
 </resources>

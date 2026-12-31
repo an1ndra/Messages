@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">%1$d개의 대화가 삭제되었습니다</string>
     <string name="convo_archived_count">%1$d개의 대화가 보관되었습니다</string>
     <string name="sheet_multi_select">더 선택</string>
+    <string name="about_icon_long_press">길게 눌러 앱 아이콘 변경</string>
+    <string name="app_icon_changed">앱 아이콘이 변경됨</string>
 </resources>

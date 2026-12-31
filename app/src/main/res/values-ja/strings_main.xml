@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">%1$d 件の会話を削除しました</string>
     <string name="convo_archived_count">%1$d 件の会話をアーカイブしました</string>
     <string name="sheet_multi_select">さらに選択</string>
+    <string name="about_icon_long_press">アイコンを長押ししてアプリのアイコンを変更</string>
+    <string name="app_icon_changed">アプリのアイコンを変更しました</string>
 </resources>

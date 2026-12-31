@@ -109,4 +109,6 @@
     <string name="convo_deleted_count">%1$d Unterhaltungen gelöscht</string>
     <string name="convo_archived_count">%1$d Unterhaltungen archiviert</string>
     <string name="sheet_multi_select">Mehr auswählen</string>
+    <string name="about_icon_long_press">Gedrückt halten, um das App-Symbol zu ändern</string>
+    <string name="app_icon_changed">App-Symbol geändert</string>
 </resources>

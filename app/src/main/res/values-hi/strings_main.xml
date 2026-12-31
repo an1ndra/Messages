@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">%1$d संवाद हटाए गए</string>
     <string name="convo_archived_count">%1$d संवाद संग्रहीत किए गए</string>
     <string name="sheet_multi_select">और चुनें</string>
+    <string name="about_icon_long_press">ऐप आइकन बदलने के लिए दबाकर रखें</string>
+    <string name="app_icon_changed">ऐप आइकन बदला गया</string>
 </resources>

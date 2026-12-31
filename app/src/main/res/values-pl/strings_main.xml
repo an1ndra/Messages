@@ -113,4 +113,6 @@
     <string name="convo_deleted_count">Usunięto %1$d rozmów</string>
     <string name="convo_archived_count">Zarchiwizowano %1$d rozmów</string>
     <string name="sheet_multi_select">Wybierz więcej</string>
+    <string name="about_icon_long_press">Przytrzymaj, aby zmienić ikonę aplikacji</string>
+    <string name="app_icon_changed">Ikona aplikacji została zmieniona</string>
 </resources>
