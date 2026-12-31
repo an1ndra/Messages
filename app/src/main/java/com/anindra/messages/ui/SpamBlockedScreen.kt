@@ -6,6 +6,7 @@ import com.anindra.messages.ui.theme.animateListItem
 import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -443,11 +444,10 @@ internal fun EmptyFolder(
         verticalArrangement = Arrangement.Center
     ) {
         if (illustration != null) {
-            Icon(
+            Image(
                 illustration,
                 contentDescription = null,
-                modifier = Modifier.width(216.dp).height(298.dp),
-                tint = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(200.dp)
             )
             Spacer(Modifier.height(20.dp))
         } else if (icon != null) {

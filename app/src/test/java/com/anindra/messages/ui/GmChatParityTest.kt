@@ -81,15 +81,21 @@ class GmChatParityTest {
     }
 
     @Test
-    fun theEmptyConversationIllustrationIsASingleColourLineDrawing() {
+    fun theEmptyConversationIllustrationIsOurSpikyBlueSpeechBubble() {
         val drawable = File(app, "src/main/res/drawable/ic_empty_conversations.xml")
         assertTrue("the empty conversation drawable is missing", drawable.isFile)
         val text = drawable.readText()
         assertTrue("it must be a vector drawable", text.contains("<vector"))
-        assertTrue("the line art needs stroked paths", text.contains("strokeColor=\"#FF000000\""))
-        assertTrue("the person needs a stroked path", text.contains("strokeWidth=\"2.4\""))
-        assertTrue("the eye uses the same single tint colour", text.contains("fillColor=\"#FF000000\""))
-        assertFalse("no second colour belongs in the line art", text.contains("strokeColor=\"#FF0B57D0\""))
+        assertTrue("the bubble is white with the brand-blue ink",
+            text.contains("fillColor=\"#FFFFFFFF\"") &&
+                text.contains("strokeColor=\"#FF0B57D0\""))
+        assertTrue("the offset periwinkle shadow gives the hand-drawn fill",
+            text.contains("fillColor=\"#FF5B7BFF\"") &&
+                text.contains("fillAlpha=\"0.55\""))
+        assertTrue("three rounded message lines sit on the bubble",
+            Regex("""strokeLineCap="round"""").findAll(text).count() >= 4)
+        assertFalse("the old person figures are gone", text.contains("strokeWidth=\"2.4\""))
+        assertFalse("the old black line art is gone", text.contains("#FF000000"))
     }
 
     @Test
