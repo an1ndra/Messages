@@ -463,8 +463,9 @@ internal fun Identity(
     LaunchedEffect(waveTrigger) {
         if (waveTrigger == 0) return@LaunchedEffect
         waveRunning = true
+        kotlinx.coroutines.delay(500)
         wave.snapTo(0f)
-        wave.animateTo(1f, tween(durationMillis = 700, easing = LinearOutSlowInEasing))
+        wave.animateTo(1f, tween(durationMillis = 1400, easing = LinearOutSlowInEasing))
         waveRunning = false
         onIconLongPress()
     }
