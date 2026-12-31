@@ -85,4 +85,9 @@ object ArchiveLockGate {
      *  session has not unlocked: its name and snippet stay hidden. */
     fun isSealed(archived: Boolean, archiveLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
         archived && archiveLockEnabled && !sessionUnlocked
+
+    /** Archived chats keep their sender and body out of the shade while
+     *  Archive Lock is on, just as App lock redacts every chat (#792). */
+    fun hidesNotification(archived: Boolean, archiveLockEnabled: Boolean): Boolean =
+        archived && archiveLockEnabled
 }

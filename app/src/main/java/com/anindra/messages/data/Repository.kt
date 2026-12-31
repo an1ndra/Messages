@@ -2496,6 +2496,17 @@ class Repository(private val context: Context) {
         conversationIdForAddressBlocking(address)
     }
 
+    /** Whether a conversation is filed under Archived, read synchronously for
+     *  the notification redaction (#792). False when the row is gone. */
+    fun isArchivedBlocking(conversationId: Long): Boolean {
+        var archived = false
+        db.readableDatabase.rawQuery(
+            "SELECT archived FROM conversations WHERE id=?",
+            arrayOf(conversationId.toString())
+        ).use { c -> if (c.moveToFirst()) archived = c.getInt(0) == 1 }
+        return archived
+    }
+
     /** Unread messages in one conversation, read synchronously for the
      *  notification badge. Zero when the row is gone. */
     fun unreadCountFor(conversationId: Long?): Int {
