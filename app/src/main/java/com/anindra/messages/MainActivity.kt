@@ -175,6 +175,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         androidx.compose.runtime.mutableStateOf<List<java.io.File>>(emptyList())
 
     val showArchiveInboundChoice = androidx.compose.runtime.mutableStateOf(false)
+    val showAppIconChoice = androidx.compose.runtime.mutableStateOf(!settings.appIconChoiceAsked)
 
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private var contactsObserver: android.database.ContentObserver? = null
@@ -1263,6 +1264,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showArchiveInboundChoice.value = false
     }
 
+    fun chooseAppIcon(classic: Boolean) {
+        settings.saveAppIconChoice(classic)
+        com.anindra.messages.data.AppIcon.apply(getApplication(), classic)
+        showAppIconChoice.value = false
+    }
+
     fun unarchiveConversation(id: Long) = scope.launch { repo.setArchivedSuspend(id, false) }
 
     fun saveDraft(conversationId: Long, draft: String) {
@@ -1770,6 +1777,17 @@ open class MainActivity : FragmentActivity() {
         }
 
         val bootVm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
+        com.anindra.messages.data.AppIcon.apply(
+            applicationContext, bootVm.settings.appIconClassic
+        )
+        if (intent.getBooleanExtra(EXTRA_APP_ICON_CHANGED, false)) {
+            intent.removeExtra(EXTRA_APP_ICON_CHANGED)
+            Toast.makeText(this, R.string.app_icon_changed, Toast.LENGTH_SHORT).show()
+            android.util.Log.d(
+                "AppIcon",
+                "changed-notice classic=${bootVm.settings.appIconClassic}"
+            )
+        }
         if (bootVm.settings.privacyModeEnabled || bootVm.settings.appLockEnabled) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
@@ -2189,6 +2207,19 @@ open class MainActivity : FragmentActivity() {
                     )
                 }
 
+                if (vm.showAppIconChoice.value) {
+                    com.anindra.messages.ui.AppIconChoiceDialog(
+                        onChoose = { classic ->
+                            vm.chooseAppIcon(classic)
+                            Toast.makeText(
+                                this@MainActivity,
+                                R.string.app_icon_changed,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
+
                 // Single back dispatcher for all routes; child screen BackHandlers win.
                 // A bubble hosts only the chat: while the chat is still opening
                 // it has no handler of its own yet, so this one answers for it
@@ -2471,7 +2502,12 @@ onOpenAccessibility = { navRoute = "accessibility" },
                                     "about" -> AboutScreen(
                                         requestDiagnostics = { onReady -> vm.diagnosticsReport(onReady) },
                                         onBack = { navRoute = "settings" },
-                                        scrollState = aboutScroll
+                                        scrollState = aboutScroll,
+                                        classicIcon = vm.settings.appIconClassic,
+                                        onSwitchIcon = {
+                                            vm.chooseAppIcon(!vm.settings.appIconClassic)
+                                            restartWithIconChangedNotice()
+                                        }
                                     )
                                     "scheduled" -> ScheduledMessagesScreen(
                                         vm = vm,
@@ -2818,9 +2854,20 @@ onOpenAccessibility = { navRoute = "accessibility" },
         )
     }
 
+    private fun restartWithIconChangedNotice() {
+        val relaunch = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            putExtra(EXTRA_APP_ICON_CHANGED, true)
+        }
+        android.util.Log.d("AppIcon", "restart-for-icon-change")
+        startActivity(relaunch)
+        finish()
+    }
+
     private companion object {
         /** A row id no real message uses, so the probe never touches one. */
         const val MMS_RECHECK_PROBE_ROW = 2_147_483_000L
+        const val EXTRA_APP_ICON_CHANGED = "app_icon_changed"
     }
 
     /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>

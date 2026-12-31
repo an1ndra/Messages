@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,16 +49,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.mms.spi.MmsReportText
-import com.anindra.messages.ui.theme.AppMarkBlue
 
 /**
  * Every destination the About screen can reach, in one place.
@@ -217,7 +218,9 @@ private fun shareApp(context: Context, chooserTitle: String, text: String) {
 internal fun AboutScreen(
     requestDiagnostics: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
-    scrollState: ScrollState
+    scrollState: ScrollState,
+    classicIcon: Boolean = false,
+    onSwitchIcon: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val appInfo = remember(context) {
@@ -269,9 +272,13 @@ internal fun AboutScreen(
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            Identity(versionName, versionCode) {
-                openAboutUrl(context, AboutLinks.PROFILE_URL)
-            }
+            Identity(
+                versionName = versionName,
+                versionCode = versionCode,
+                classicIcon = classicIcon,
+                onDeveloperClick = { openAboutUrl(context, AboutLinks.PROFILE_URL) },
+                onIconLongPress = onSwitchIcon
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -426,12 +433,17 @@ internal fun AboutScreen(
 private val ICON_PLATE = 136.dp
 private val ICON_GLYPH = 88.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Identity(
     versionName: String,
     versionCode: Long,
-    onDeveloperClick: () -> Unit
+    onDeveloperClick: () -> Unit,
+    classicIcon: Boolean = false,
+    onIconLongPress: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val iconHint = stringResource(R.string.about_icon_long_press)
     LaunchedEffect(Unit) {
         android.util.Log.d(
             "AboutIcon",
@@ -442,20 +454,19 @@ internal fun Identity(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        AppIconArt(
+            classic = classicIcon,
             modifier = Modifier
                 .size(ICON_PLATE)
-                .clip(RoundedCornerShape(38.dp))
-                .background(AppMarkBlue),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_about_app),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(ICON_GLYPH)
-            )
-        }
+                .semantics { contentDescription = iconHint }
+                .combinedClickable(
+                    onClick = {
+                        Toast.makeText(context, iconHint, Toast.LENGTH_SHORT).show()
+                    },
+                    onLongClickLabel = iconHint,
+                    onLongClick = onIconLongPress
+                )
+        )
         Spacer(Modifier.height(18.dp))
         Text(
             stringResource(R.string.app_name),

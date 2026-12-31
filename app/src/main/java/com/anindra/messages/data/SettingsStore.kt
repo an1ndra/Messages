@@ -59,6 +59,8 @@ class SettingsStore(context: Context) {
         const val KEY_ARCHIVING_ENABLED = "archiving_enabled"
         const val KEY_SHOW_ARCHIVED_IN_MAIN = "show_archived_in_main"
         const val KEY_ARCHIVE_LOCK_ENABLED = "archive_lock_enabled"
+        const val KEY_APP_ICON_CHOICE_ASKED = "app_icon_choice_asked"
+        const val KEY_APP_ICON_CLASSIC = "app_icon_classic"
         const val KEY_ARCHIVE_INBOUND_CHOICE_ASKED = "archive_inbound_choice_asked"
         const val KEY_KEEP_ARCHIVED_ON_INBOUND = "keep_archived_on_inbound"
         const val KEY_SWIPE_ACTIONS_ENABLED = "swipe_actions_enabled"
@@ -312,6 +314,20 @@ class SettingsStore(context: Context) {
     var archiveLockEnabled: Boolean
         get() = prefs.getBoolean(KEY_ARCHIVE_LOCK_ENABLED, false)
         set(v) { prefs.edit().putBoolean(KEY_ARCHIVE_LOCK_ENABLED, v).apply(); _revision.value++ }
+
+    val appIconChoiceAsked: Boolean
+        get() = prefs.getBoolean(KEY_APP_ICON_CHOICE_ASKED, false)
+
+    val appIconClassic: Boolean
+        get() = prefs.getBoolean(KEY_APP_ICON_CLASSIC, false)
+
+    fun saveAppIconChoice(classic: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_APP_ICON_CHOICE_ASKED, true)
+            .putBoolean(KEY_APP_ICON_CLASSIC, classic)
+            .apply()
+        _revision.value++
+    }
 
     var blockingEnabled: Boolean
         get() = prefs.getBoolean(KEY_BLOCKING_ENABLED, true)

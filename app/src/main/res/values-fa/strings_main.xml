@@ -108,4 +108,12 @@
     <string name="convo_deleted_count">%1$d گفتگو حذف شد</string>
     <string name="convo_archived_count">%1$d گفتگو بایگانی شد</string>
     <string name="sheet_multi_select">انتخاب بیشتر</string>
+    <string name="app_icon_choice_title">انتخاب نماد برنامه</string>
+    <string name="app_icon_choice_body">ظاهر Messages در صفحه اصلی را انتخاب کنید. بعداً می‌توانید با نگه داشتن نماد در صفحه «درباره» آن را تغییر دهید.</string>
+    <string name="app_icon_current_title">نماد فعلی</string>
+    <string name="app_icon_current_subtitle">نماد آبی براق</string>
+    <string name="app_icon_classic_title">نماد کلاسیک</string>
+    <string name="app_icon_classic_subtitle">نماد نسخه 1.0.38</string>
+    <string name="about_icon_long_press">برای تغییر نماد برنامه نگه دارید</string>
+    <string name="app_icon_changed">نماد برنامه تغییر کرد</string>
 </resources>
