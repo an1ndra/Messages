@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regression for #787: swipe-to-call is an option for both swipe directions
-# and hands the conversation's stored number to the dialer unchanged.
+# and hands the conversation's national number (country code stripped) to the dialer.
 source "$(dirname "$0")/env.sh"
 
 PASS=0; FAIL=0
@@ -11,7 +11,8 @@ info() { printf '\n=== %s ===\n' "$*"; }
 CLASSES="com.anindra.messages.data.SwipeActionTest
 com.anindra.messages.ui.SwipeToCallTest"
 GUARDED="storageValuesAreStable
-swipeActionOffersCallAndDialsStoredAddress
+swipeActionOffersCallAndDialsNationalNumber
+countryCodeIsStrippedForDialing
 everyLocaleHasTheCallLabel"
 RESULTS="$PROJECT_DIR/app/build/test-results/testDebugUnitTest"
 LOG="$TMP/swipe-to-call-gradle.log"

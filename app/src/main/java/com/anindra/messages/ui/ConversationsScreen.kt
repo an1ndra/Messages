@@ -489,11 +489,13 @@ fun ConversationsScreen(
     }
 
     fun callWithSwipe(convo: Conversation) {
-        if (convo.members.isNotEmpty()) return
+        if (convo.members.size > 1) return
         val address = convo.address.trim()
         if (!PhoneNumberUtils.isDialableAddress(address)) return
+        val number = PhoneNumberUtils.nationalDigits(address, PhoneNumberUtils.region())
+            ?: address
         try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$address")))
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
         } catch (_: Exception) {
         }
     }
