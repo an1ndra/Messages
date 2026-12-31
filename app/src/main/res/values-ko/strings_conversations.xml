@@ -58,6 +58,8 @@
     <string name="convo_pinned">고정했습니다</string>
     <string name="convo_unpinned">고정을 해제했습니다</string>
     <string name="convo_blocked">번호를 차단했습니다</string>
+    <string name="convo_cannot_call">이 발신자에게 전화할 수 없습니다</string>
+    <string name="convo_cannot_call_group">그룹 채팅에는 전화할 수 없습니다</string>
     <string name="search_scope_all">전체</string>
     <string name="search_scope_unread">읽지 않음</string>
     <string name="search_scope_starred">별표 표시</string>

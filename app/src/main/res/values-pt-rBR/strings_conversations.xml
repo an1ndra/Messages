@@ -58,6 +58,8 @@
     <string name="convo_pinned">Fixado</string>
     <string name="convo_unpinned">Desafixado</string>
     <string name="convo_blocked">Número bloqueado</string>
+    <string name="convo_cannot_call">Não é possível ligar para este remetente</string>
+    <string name="convo_cannot_call_group">Não é possível ligar para um chat em grupo</string>
     <string name="search_scope_all">Todas</string>
     <string name="search_scope_unread">Não lidas</string>
     <string name="search_scope_starred">Com estrela</string>

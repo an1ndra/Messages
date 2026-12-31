@@ -58,6 +58,8 @@
     <string name="convo_pinned">Pinned</string>
     <string name="convo_unpinned">Unpinned</string>
     <string name="convo_blocked">Number blocked</string>
+    <string name="convo_cannot_call">Can\'t call this sender</string>
+    <string name="convo_cannot_call_group">Can\'t call a group chat</string>
     <string name="search_scope_all">All</string>
     <string name="search_scope_unread">Unread</string>
     <string name="search_scope_starred">Starred</string>

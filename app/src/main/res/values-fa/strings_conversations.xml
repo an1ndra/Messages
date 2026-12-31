@@ -58,6 +58,8 @@
     <string name="convo_pinned">سنجاق شد</string>
     <string name="convo_unpinned">سنجاق برداشته شد</string>
     <string name="convo_blocked">شماره مسدود شد</string>
+    <string name="convo_cannot_call">نمی‌توان با این فرستنده تماس گرفت</string>
+    <string name="convo_cannot_call_group">نمی‌توان با یک گفتگوی گروهی تماس گرفت</string>
     <string name="search_scope_all">همه</string>
     <string name="search_scope_unread">خوانده‌نشده</string>
     <string name="search_scope_starred">ستاره‌دار</string>

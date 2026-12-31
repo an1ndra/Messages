@@ -39,7 +39,15 @@ class SwipeToCallTest {
         )
         assertTrue(
             "only groups with more than one member are skipped; a 1:1 has one recipient",
-            screen.contains("if (convo.members.size > 1) return")
+            screen.contains("if (convo.members.size > 1)")
+        )
+        assertTrue(
+            "swiping a sender that cannot be called explains why instead of failing silently",
+            screen.contains("Toast.makeText(context, R.string.convo_cannot_call, Toast.LENGTH_SHORT).show()")
+        )
+        assertTrue(
+            "swiping a group chat explains that it cannot be called",
+            screen.contains("Toast.makeText(context, R.string.convo_cannot_call_group, Toast.LENGTH_SHORT).show()")
         )
     }
 

@@ -56,6 +56,8 @@
     <string name="convo_pinned">Épinglé</string>
     <string name="convo_unpinned">Désépinglé</string>
     <string name="convo_blocked">Numéro bloqué</string>
+    <string name="convo_cannot_call">Impossible d\'appeler cet expéditeur</string>
+    <string name="convo_cannot_call_group">Impossible d\'appeler une conversation de groupe</string>
     <string name="search_scope_all">Tous</string>
     <string name="search_scope_unread">Non lus</string>
     <string name="search_scope_starred">Favoris</string>
