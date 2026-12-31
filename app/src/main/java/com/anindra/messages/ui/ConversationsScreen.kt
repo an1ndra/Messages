@@ -489,12 +489,19 @@ fun ConversationsScreen(
     }
 
     fun callWithSwipe(convo: Conversation) {
-        if (convo.members.isNotEmpty()) return
+        if (convo.members.size > 1) {
+            Toast.makeText(context, R.string.convo_cannot_call_group, Toast.LENGTH_SHORT).show()
+            return
+        }
         val address = convo.address.trim()
-        if (!PhoneNumberUtils.isDialableAddress(address)) return
+        if (!PhoneNumberUtils.isDialableAddress(address)) {
+            Toast.makeText(context, R.string.convo_cannot_call, Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$address")))
         } catch (_: Exception) {
+            Toast.makeText(context, R.string.convo_cannot_call, Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -4,7 +4,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** #787: swipe to call on the conversation list, dialing the national number. */
+/** #787: swipe to call on the conversation list, dialing the stored address. */
 class SwipeToCallTest {
 
     private val main: File by lazy {
@@ -29,13 +29,25 @@ class SwipeToCallTest {
         assertTrue(screen.contains("Intent.ACTION_DIAL"))
         assertTrue(screen.contains("Uri.parse(\"tel:\$address\")"))
         assertTrue(
+            "the dialer gets the stored address unchanged, like the chat Call button",
+            !screen.contains("nationalDigits(address")
+        )
+        assertTrue(
             "the picker offers every SwipeAction entry",
             read("java/com/anindra/messages/ui/InboxSettingsScreen.kt")
                 .contains("val options = SwipeAction.entries")
         )
         assertTrue(
-            "groups and non-dialable addresses never trigger a call",
-            screen.contains("if (convo.members.isNotEmpty()) return")
+            "only groups with more than one member are skipped; a 1:1 has one recipient",
+            screen.contains("if (convo.members.size > 1)")
+        )
+        assertTrue(
+            "swiping a sender that cannot be called explains why instead of failing silently",
+            screen.contains("Toast.makeText(context, R.string.convo_cannot_call, Toast.LENGTH_SHORT).show()")
+        )
+        assertTrue(
+            "swiping a group chat explains that it cannot be called",
+            screen.contains("Toast.makeText(context, R.string.convo_cannot_call_group, Toast.LENGTH_SHORT).show()")
         )
     }
 

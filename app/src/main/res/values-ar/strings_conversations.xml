@@ -62,6 +62,8 @@
     <string name="convo_pinned">تم التثبيت</string>
     <string name="convo_unpinned">تم إلغاء التثبيت</string>
     <string name="convo_blocked">تم حظر الرقم</string>
+    <string name="convo_cannot_call">لا يمكن الاتصال بهذا المرسل</string>
+    <string name="convo_cannot_call_group">لا يمكن الاتصال بمحادثة جماعية</string>
     <string name="search_scope_all">الكل</string>
     <string name="search_scope_unread">غير المقروءة</string>
     <string name="search_scope_starred">مميزة</string>

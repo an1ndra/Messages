@@ -60,6 +60,8 @@
     <string name="convo_pinned">Закреплено</string>
     <string name="convo_unpinned">Закрепление снято</string>
     <string name="convo_blocked">Номер заблокирован</string>
+    <string name="convo_cannot_call">Невозможно позвонить этому отправителю</string>
+    <string name="convo_cannot_call_group">Невозможно позвонить в групповой чат</string>
     <string name="search_scope_all">Все</string>
     <string name="search_scope_unread">Непрочитанные</string>
     <string name="search_scope_starred">С звёздочкой</string>

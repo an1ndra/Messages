@@ -58,6 +58,8 @@
     <string name="convo_pinned">पिन किया गया</string>
     <string name="convo_unpinned">पिन हटाया गया</string>
     <string name="convo_blocked">नंबर अवरुद्ध किया गया</string>
+    <string name="convo_cannot_call">इस प्रेषक को कॉल नहीं किया जा सकता</string>
+    <string name="convo_cannot_call_group">समूह चैट को कॉल नहीं किया जा सकता</string>
     <string name="search_scope_all">सभी</string>
     <string name="search_scope_unread">अपठित</string>
     <string name="search_scope_starred">स्टार किए गए</string>

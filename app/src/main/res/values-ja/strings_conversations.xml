@@ -58,6 +58,8 @@
     <string name="convo_pinned">ピン留めしました</string>
     <string name="convo_unpinned">ピンを外しました</string>
     <string name="convo_blocked">番号をブロックしました</string>
+    <string name="convo_cannot_call">この送信者には発信できません</string>
+    <string name="convo_cannot_call_group">グループチャットには発信できません</string>
     <string name="search_scope_all">すべて</string>
     <string name="search_scope_unread">未読</string>
     <string name="search_scope_starred">スター付き</string>

@@ -60,6 +60,8 @@
     <string name="convo_pinned">Przypięto</string>
     <string name="convo_unpinned">Odpięto</string>
     <string name="convo_blocked">Numer zablokowany</string>
+    <string name="convo_cannot_call">Nie można zadzwonić do tego nadawcy</string>
+    <string name="convo_cannot_call_group">Nie można zadzwonić na czat grupowy</string>
     <string name="search_scope_all">Wszystkie</string>
     <string name="search_scope_unread">Nieprzeczytane</string>
     <string name="search_scope_starred">Oznaczone</string>
