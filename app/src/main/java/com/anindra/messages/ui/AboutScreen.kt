@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -66,6 +65,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
 import com.anindra.messages.mms.spi.MmsReportText
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 
 /**
  * Every destination the About screen can reach, in one place.
@@ -452,6 +454,7 @@ internal fun Identity(
 ) {
     val context = LocalContext.current
     val iconHint = stringResource(R.string.about_icon_long_press)
+    val reduceMotion = LocalReduceMotion.current
     var waveTrigger by remember { mutableStateOf(0) }
     var waveRunning by remember { mutableStateOf(false) }
     val wave = remember { Animatable(0f) }
@@ -468,7 +471,10 @@ internal fun Identity(
         kotlinx.coroutines.delay(500)
         repeat(3) {
             wave.snapTo(0f)
-            wave.animateTo(1f, tween(durationMillis = 1100, easing = LinearOutSlowInEasing))
+            wave.animateTo(
+                1f,
+                motionTween(reduceMotion, Motion.SHIMMER_DURATION_MS, LinearOutSlowInEasing)
+            )
         }
         waveRunning = false
         onIconLongPress()
