@@ -295,8 +295,8 @@ private fun EmptyStatesPreview() {
         EmptyFolder(Icons.Rounded.Flag, "Nothing is blocked")
         EmptyFolder(Icons.Rounded.DeleteForever, "Trash is empty")
         EmptyFolder(
-            text = "Once you start a new conversation, you’ll see it listed here",
-            illustration = painterResource(R.drawable.ic_empty_conversations)
+            icon = Icons.AutoMirrored.Rounded.Chat,
+            text = "Once you start a new conversation, you’ll see it listed here"
         )
     }
 }

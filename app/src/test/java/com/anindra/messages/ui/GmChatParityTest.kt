@@ -51,8 +51,8 @@ class GmChatParityTest {
             modern.contains("EmptyFolder(")
         )
         assertTrue(
-            "the modern empty branch must show the conversation illustration",
-            modern.contains("R.drawable.ic_empty_conversations")
+            "the modern empty branch uses the default Material chat icon",
+            modern.contains("Icons.AutoMirrored.Outlined.Chat")
         )
         assertTrue(
             "the modern empty branch must name both places",
@@ -70,8 +70,8 @@ class GmChatParityTest {
             legacy.contains("EmptyFolder(")
         )
         assertTrue(
-            "the legacy empty branch must show the conversation illustration",
-            legacy.contains("R.drawable.ic_empty_conversations")
+            "the legacy empty branch uses the default Material chat icon",
+            legacy.contains("Icons.AutoMirrored.Outlined.Chat")
         )
         assertTrue(
             "the legacy empty branch must name both places",
@@ -81,21 +81,14 @@ class GmChatParityTest {
     }
 
     @Test
-    fun theEmptyConversationIllustrationIsOurSpikyBlueSpeechBubble() {
-        val drawable = File(app, "src/main/res/drawable/ic_empty_conversations.xml")
-        assertTrue("the empty conversation drawable is missing", drawable.isFile)
-        val text = drawable.readText()
-        assertTrue("it must be a vector drawable", text.contains("<vector"))
-        assertTrue("the bubble is white with the brand-blue ink",
-            text.contains("fillColor=\"#FFFFFFFF\"") &&
-                text.contains("strokeColor=\"#FF0B57D0\""))
-        assertTrue("the offset periwinkle shadow gives the hand-drawn fill",
-            text.contains("fillColor=\"#FF5B7BFF\"") &&
-                text.contains("fillAlpha=\"0.55\""))
-        assertTrue("three rounded message lines sit on the bubble",
-            Regex("""strokeLineCap="round"""").findAll(text).count() >= 4)
-        assertFalse("the old person figures are gone", text.contains("strokeWidth=\"2.4\""))
-        assertFalse("the old black line art is gone", text.contains("#FF000000"))
+    fun theEmptyConversationIllustrationUsesTheDefaultMaterialIcon() {
+        assertFalse(
+            "custom empty-state illustration is removed",
+            File(app, "src/main/res/drawable/ic_empty_conversations.xml").isFile
+        )
+        val screen = File(app, "src/main/java/com/anindra/messages/ui/SpamBlockedScreen.kt").readText()
+        assertFalse("EmptyFolder no longer takes a custom illustration",
+            screen.contains("illustration:"))
     }
 
     @Test
