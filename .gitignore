@@ -25,3 +25,6 @@ demo-sign.keystore
 # local design/evidence artifacts
 docs/design/
 docs/evidence/
+
+# local audit lane reports
+/audit-fixes/
