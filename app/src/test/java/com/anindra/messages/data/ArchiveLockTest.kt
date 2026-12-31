@@ -41,6 +41,14 @@ class ArchiveLockTest {
     }
 
     @Test
+    fun archivedNotificationsAreRedactedOnlyWhileLockIsOn() {
+        assertTrue(ArchiveLockGate.hidesNotification(archived = true, archiveLockEnabled = true))
+        assertFalse(ArchiveLockGate.hidesNotification(archived = true, archiveLockEnabled = false))
+        assertFalse(ArchiveLockGate.hidesNotification(archived = false, archiveLockEnabled = true))
+        assertFalse(ArchiveLockGate.hidesNotification(archived = false, archiveLockEnabled = false))
+    }
+
+    @Test
     fun defaultsKeepArchivedOutOfTheMainList() {
         val ids = ConversationList.filter(all, showArchived = false, query = "", snippetFor = { it.snippet })
             .map { it.id }

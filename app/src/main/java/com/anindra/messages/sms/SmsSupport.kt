@@ -505,8 +505,13 @@ object NotificationHelper {
 
         // App lock redacts too: the shade is exactly where a borrowed,
         // unlocked phone shows this content (widgets already treat it so).
+        // Archived chats under Archive Lock get the same treatment (#792).
+        val archived = convoId?.let { app.repository.isArchivedBlocking(it) } == true
         val privacyMode = app.repository.settings.privacyModeEnabled ||
-            app.repository.settings.appLockEnabled
+            app.repository.settings.appLockEnabled ||
+            com.anindra.messages.data.ArchiveLockGate.hidesNotification(
+                archived, app.repository.settings.archiveLockEnabled
+            )
 
         val tapIntent = Intent(context, MainActivity::class.java)
         tapIntent.putExtra("open_conversation_address", from)

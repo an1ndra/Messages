@@ -2022,39 +2022,91 @@ open class MainActivity : FragmentActivity() {
                     defaultSmsChecked = true
                 }
 
+                fun openConversationEntry(id: Long, archived: Boolean, onOpen: () -> Unit) {
+                    val sealed = com.anindra.messages.data.ArchiveLockGate.isSealed(
+                        archived = archived,
+                        archiveLockEnabled = vm.settings.archiveLockEnabled,
+                        sessionUnlocked = com.anindra.messages.data.ArchiveLockSession.isUnlocked()
+                    )
+                    if (!sealed) {
+                        onOpen()
+                        return
+                    }
+                    com.anindra.messages.ui.verifyForArchiveUnlock(this@MainActivity) { verdict ->
+                        when (verdict) {
+                            com.anindra.messages.ui.AppLockVerdict.Verified -> {
+                                com.anindra.messages.data.ArchiveLockSession.grant()
+                                onOpen()
+                            }
+                            com.anindra.messages.ui.AppLockVerdict.NoScreenLock -> {
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.lock_setup_needed),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                if (isBubbleLaunch(intent)) finish() else navRoute = "list"
+                            }
+                            com.anindra.messages.ui.AppLockVerdict.Rejected -> {
+                                if (isBubbleLaunch(intent)) finish() else navRoute = "list"
+                            }
+                        }
+                    }
+                }
+
                 androidx.compose.runtime.LaunchedEffect(pendingOpenAddress) {
                     val addr = pendingOpenAddress ?: return@LaunchedEffect
                     val repo = (application as com.anindra.messages.MessagesApplication).repository
-                    val id = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        repo.conversationIdForAddress(addr) ?: repo.getOrCreateConversationBlocking(addr)
+                    val (id, archived) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val id = repo.conversationIdForAddress(addr) ?: repo.getOrCreateConversationBlocking(addr)
+                        id to (id > 0 && repo.isArchivedBlocking(id))
                     }
-                    chatId = id
-                    chatSearchQuery = null
-                    navRoute = if (id > 0) "chat" else "list"
                     pendingOpenAddress = null
-                    // Keep the bubble's notification alive while this window
-                    // hosts it; the chat's own dismissal is deferred.
-                    if (id > 0 && isBubbleLaunch(intent)) {
-                        bubbleConversationId = id
-                        com.anindra.messages.sms.BubbleHost.enter(id)
-                    } else {
-                        // A full-screen open by address must retire that
-                        // conversation's floating bubble too: cancelling by
-                        // address hash never reaches the bubble's
-                        // conversation-id notification.
-                        com.anindra.messages.sms.NotificationHelper
-                            .retireBubbleForFullChat(this@MainActivity, id)
+                    if (id <= 0) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "list"
+                        return@LaunchedEffect
+                    }
+                    openConversationEntry(id, archived) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "chat"
+                        // Keep the bubble's notification alive while this window
+                        // hosts it; the chat's own dismissal is deferred.
+                        if (isBubbleLaunch(intent)) {
+                            bubbleConversationId = id
+                            com.anindra.messages.sms.BubbleHost.enter(id)
+                        } else {
+                            // A full-screen open by address must retire that
+                            // conversation's floating bubble too: cancelling by
+                            // address hash never reaches the bubble's
+                            // conversation-id notification.
+                            com.anindra.messages.sms.NotificationHelper
+                                .retireBubbleForFullChat(this@MainActivity, id)
+                        }
                     }
                 }
 
                 androidx.compose.runtime.LaunchedEffect(pendingOpenConversationId) {
                     val id = pendingOpenConversationId ?: return@LaunchedEffect
-                    chatId = id
-                    chatSearchQuery = null
-                    navRoute = if (id > 0) "chat" else "list"
+                    val repo = (application as com.anindra.messages.MessagesApplication).repository
+                    val archived = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        repo.isArchivedBlocking(id)
+                    }
                     pendingOpenConversationId = null
-                    com.anindra.messages.sms.NotificationHelper
-                        .retireBubbleForFullChat(this@MainActivity, id)
+                    if (id <= 0) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "list"
+                        return@LaunchedEffect
+                    }
+                    openConversationEntry(id, archived) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "chat"
+                        com.anindra.messages.sms.NotificationHelper
+                            .retireBubbleForFullChat(this@MainActivity, id)
+                    }
                 }
 
                 if (showDefaultSmsDialog) {

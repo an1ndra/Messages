@@ -23,7 +23,14 @@ pref_state() {
     adb_ shell "run-as $PKG cat $PREFS" 2>/dev/null \
         | grep -oE 'name="archive_lock_enabled" value="[a-z]+"' | grep -oE '(true|false)$' | tr -d '\r'
 }
+cancel_app_notifications() {
+    local id
+    for id in $(adb_ shell cmd notification list 2>/dev/null | grep "$PKG" | sed -E 's/^\S+ \|'$PKG' \|([0-9]+).*/\1/' || true); do
+        adb_ shell cmd notification cancel "$PKG" "$id" >/dev/null 2>&1 || true
+    done
+}
 cleanup() {
+    cancel_app_notifications
     adb_ shell am force-stop "$PKG" >/dev/null 2>&1
     sql "DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE address='$ADDR'); DELETE FROM conversations WHERE address='$ADDR';" >/dev/null 2>&1
 }
@@ -206,6 +213,74 @@ if tap_archive_button; then
     adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 2
 else
     bad "Archived button not found on re-entry"
+fi
+
+info "Archived chat notification hides sender and body while Archive Lock is on"
+adb_ shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+cancel_app_notifications
+adb_ shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+sql "UPDATE conversations SET unread_count=1, snippet='secret archived body', timestamp=$TS WHERE address='$ADDR';"
+adb_ shell am start -n "$ACT" >/dev/null 2>&1
+NOTIF=""
+for _ in $(seq 1 20); do
+    NOTIF="$(adb_ shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')"
+    printf '%s' "$NOTIF" | grep -Fq "a new message" >/dev/null 2>&1 && break
+    printf '%s' "$NOTIF" | grep -Fq "New message" >/dev/null 2>&1 && break
+    sleep 1
+done
+if printf '%s' "$NOTIF" | grep -Fq "You have a new message" \
+        || printf '%s' "$NOTIF" | grep -Fq "New message"; then
+    ok "archived notification uses the generic private label"
+else
+    bad "archived notification uses the generic private label"
+fi
+if printf '%s' "$NOTIF" | grep -Fq "secret archived body"; then
+    bad "archived notification still shows the message body"
+else
+    ok "archived notification hides the message body"
+fi
+if printf '%s' "$NOTIF" | grep -Fq "$SEED_NAME"; then
+    bad "archived notification still shows the contact name"
+else
+    ok "archived notification hides the contact name"
+fi
+if printf '%s' "$NOTIF" | grep -Fq "$ADDR"; then
+    bad "archived notification still shows the sender address"
+else
+    ok "archived notification hides the sender address"
+fi
+
+info "Opening the archived chat by notification entry prompts and stays out"
+adb_ shell am start -n "$ACT" --es open_conversation_address "$ADDR" >/dev/null 2>&1; sleep 2
+if prompt_is_up; then
+    ok "notification-style entry to an archived chat prompts while locked"
+    adb_ shell input keyevent 4 >/dev/null 2>&1; sleep 2
+    dump_ui >/dev/null 2>&1 || true
+    if grep -Fq "secret archived body" "$TMP/ui.xml" 2>/dev/null; then
+        bad "archived chat opened in the background while the prompt was rejected"
+    else
+        ok "rejected entry does not open the archived chat"
+    fi
+else
+    bad "notification-style entry to an archived chat prompts while locked"
+fi
+
+info "Opening the archived chat from an external sms: intent also prompts"
+adb_ shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+adb_ shell am start -a android.intent.action.SENDTO -d "sms:$ADDR" -n "$ACT" >/dev/null 2>&1; sleep 6
+if prompt_is_up; then
+    ok "external sms: entry to an archived chat prompts while locked"
+    enter_pin
+    FOUND=0
+    for _ in 1 2 3 4 5 6; do
+        dump_ui
+        grep -Fq "locked away" "$TMP/ui.xml" && { FOUND=1; break; }
+        sleep 2
+    done
+    [ "$FOUND" = 1 ] && ok "archived chat opens after verifying at the entry point" \
+                     || bad "archived chat opens after verifying at the entry point"
+else
+    bad "external sms: entry to an archived chat prompts while locked"
 fi
 
 info "Restore: Archive Lock off, seed removed"
