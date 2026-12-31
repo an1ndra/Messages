@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,29 +25,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.motionSpring
 
-/**
- * The tint for the tile at [index].
- *
- * Only the scheme's two chromatic accents are used. The cycle used to include
- * `secondary`, which is the *muted* role — `#BFC6DC` in dark and AMOLED,
- * `#575E71` in light — so the third and sixth tiles (Video and Contact) came
- * out looking uncoloured beside the rest.
- */
-internal fun attachAccent(index: Int, colors: androidx.compose.material3.ColorScheme) =
-    if (index % 2 == 0) colors.primary else colors.tertiary
-
-/** Which role [attachAccent] picked, for the tray's debug line and its tests. */
-internal fun attachAccentName(index: Int): String = if (index % 2 == 0) "primary" else "tertiary"
-
-/** One action the tray offers, beside the camera tile. */
+/** One action the tray offers, beside the camera item. */
 internal data class AttachAction(
     val label: String,
     val icon: ImageVector,
@@ -55,14 +44,18 @@ internal data class AttachAction(
 )
 
 /**
- * A 3x2 grid of rounded tiles, each with its icon above its label, in a panel
- * that takes the keyboard's place. Camera, Gallery, Video, Audio, Location and
- * Contact fill the six slots exactly.
+ * A 3x2 grid of tonal icon badges with labels underneath, in a panel that takes
+ * the keyboard's place. Camera, Gallery, Video, Audio, Location and Contact
+ * fill the six slots exactly.
  */
 internal data class AttachTraySizes(
-    val tile: Dp,
-    val tileHeight: Dp,
-    val gap: Dp,
+    val item: Dp,
+    val itemHeight: Dp,
+    val badge: Dp,
+    val badgeRadius: Dp,
+    val icon: Dp,
+    val columnGap: Dp,
+    val rowGap: Dp,
     val pagePad: Dp,
     val verticalPad: Dp,
     val rowHeight: Dp,
@@ -73,25 +66,18 @@ internal object AttachTrayMetrics {
 
     const val COLUMNS = 3
     const val ROWS = 2
-    const val GAP_DP = 8f
-    const val PAGE_PAD_DP = 8f
+    const val COLUMN_GAP_DP = 12f
+    const val ROW_GAP_DP = 16f
+    const val PAGE_PAD_DP = 16f
     const val VERTICAL_PAD_DP = 8f
-
-    /** A tile is slightly wider than it is tall, keeping the tray short. */
-    const val TILE_ASPECT = 0.9f
-
-    /** Tiles stop growing past this, so a tablet keyboard is not a wall of cards. */
-    const val MAX_TILE_ASPECT = 1.35f
-
-    /** Fraction of a tile's height the icon sits above its centre. */
-    const val ICON_LIFT = 0.07f
-
-    /** The label's distance from the tile's bottom edge, as a fraction of it. */
-    const val LABEL_INSET_FRACTION = 0.08f
-
-    /** Icon size and corner radius, as fractions of the tile they sit in. */
-    const val ICON_FRACTION = 0.24f
-    const val RADIUS_FRACTION = 0.107f
+    const val BADGE_DP = 56f
+    const val BADGE_RADIUS_DP = 18f
+    const val ICON_DP = 26f
+    const val LABEL_GAP_DP = 8f
+    const val LABEL_HEIGHT_DP = 20f
+    const val ITEM_HEIGHT_DP = BADGE_DP + LABEL_GAP_DP + LABEL_HEIGHT_DP
+    const val MAX_BADGE_SCALE = 1.2f
+    const val MAX_BADGE_SCALE_PCT = 20
 
     fun sizes(
         contentWidthDp: Float,
@@ -99,31 +85,34 @@ internal object AttachTrayMetrics {
         rows: Int = ROWS
     ): AttachTraySizes {
         val rowCount = rows.coerceAtLeast(1)
-        val column = (contentWidthDp - GAP_DP * (COLUMNS - 1)) / COLUMNS
-        val tile = column.coerceAtLeast(1f)
-        var tileHeight = tile * TILE_ASPECT
+        val column = ((contentWidthDp - COLUMN_GAP_DP * (COLUMNS - 1)) / COLUMNS)
+            .coerceAtLeast(1f)
         val natural = VERTICAL_PAD_DP * 2 +
-            tileHeight * rowCount + GAP_DP * (rowCount - 1)
-        // The tray replaces the keyboard, so a taller slot grows the tiles to
-        // fill it. The cap keeps a tablet keyboard from turning them into
-        // portraits; the panel still fills the slot below them.
-        val target = targetHeightDp ?: natural
-        if (target > natural) {
-            val roomForRow =
-                (target - VERTICAL_PAD_DP * 2 - GAP_DP * (rowCount - 1)) / rowCount
-            tileHeight = roomForRow.coerceAtMost(tile * MAX_TILE_ASPECT)
+            ITEM_HEIGHT_DP * rowCount + ROW_GAP_DP * (rowCount - 1)
+        val height = maxOf(targetHeightDp ?: natural, natural)
+        val scale = if (height > natural) {
+            (height / natural).coerceIn(1f, MAX_BADGE_SCALE)
+        } else {
+            1f
         }
+        val badgeTarget = BADGE_DP * scale
+        val iconTarget = ICON_DP * scale
+        val badge = minOf(badgeTarget, column)
+        val icon = (iconTarget * (badge / badgeTarget)).coerceAtLeast(1f)
+        val badgeRadius = BADGE_RADIUS_DP * (badge / BADGE_DP)
+        val itemHeight = LABEL_GAP_DP + LABEL_HEIGHT_DP + badge
         return AttachTraySizes(
-            tile = tile.dp,
-            tileHeight = tileHeight.dp,
-            gap = GAP_DP.dp,
+            item = column.dp,
+            itemHeight = itemHeight.dp,
+            badge = badge.dp,
+            badgeRadius = badgeRadius.dp,
+            icon = icon.dp,
+            columnGap = COLUMN_GAP_DP.dp,
+            rowGap = ROW_GAP_DP.dp,
             pagePad = PAGE_PAD_DP.dp,
             verticalPad = VERTICAL_PAD_DP.dp,
-            rowHeight = tileHeight.dp,
-            height = maxOf(
-                target,
-                VERTICAL_PAD_DP * 2 + tileHeight * rowCount + GAP_DP * (rowCount - 1)
-            ).dp
+            rowHeight = itemHeight.dp,
+            height = height.dp
         )
     }
 }
@@ -132,8 +121,7 @@ internal object AttachTrayMetrics {
  * The attachment tray that takes the keyboard's place.
  *
  * It is not a sheet: it sits at the bottom of the chat's own column, so the
- * conversation above it stays on screen and undimmed while it is open. The
- * tiles carry the approved design's one accent each, cycled from the scheme.
+ * conversation above it stays on screen and undimmed while it is open.
  */
 @Composable
 internal fun AttachTray(
@@ -169,40 +157,55 @@ internal fun AttachTray(
             android.util.Log.d(
                 "AttachTrayHeight",
                 "content=${maxWidth.value} target=${keyboardHeight?.value} " +
-                    "tray=${sizes.height.value} tile=${sizes.tileHeight.value} rows=$rows"
+                    "tray=${sizes.height.value} tile=${sizes.itemHeight.value} rows=$rows"
             )
-            Column(Modifier.height(sizes.height)) {
+            android.util.Log.d(
+                "AttachTrayStyle",
+                "badge=secondaryContainer icon=primary " +
+                    "pagePad=${AttachTrayMetrics.PAGE_PAD_DP.toInt()} " +
+                    "colGap=${AttachTrayMetrics.COLUMN_GAP_DP.toInt()} " +
+                    "rowGap=${AttachTrayMetrics.ROW_GAP_DP.toInt()} " +
+                    "badgeDp=${AttachTrayMetrics.BADGE_DP.toInt()} " +
+                    "iconDp=${AttachTrayMetrics.ICON_DP.toInt()} " +
+                    "maxScalePct=${AttachTrayMetrics.MAX_BADGE_SCALE_PCT}"
+            )
+            Column(
+                Modifier.height(sizes.height),
+                verticalArrangement = Arrangement.Center
+            ) {
                 tiles.chunked(AttachTrayMetrics.COLUMNS)
                     .forEachIndexed { rowIndex, row ->
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(sizes.gap)
+                            horizontalArrangement = Arrangement.spacedBy(sizes.columnGap)
                         ) {
                             row.forEachIndexed { column, action ->
                                 val index =
                                     rowIndex * AttachTrayMetrics.COLUMNS + column
                                 android.util.Log.d(
-                                    "AttachTrayTint",
-                                    "index=$index label=${action.label}" +
-                                        " accent=${attachAccentName(index)}"
+                                    "AttachTrayItem",
+                                    "index=$index label=${action.label} " +
+                                        "badge=secondaryContainer icon=primary"
                                 )
                                 AttachTile(
                                     label = action.label,
                                     icon = action.icon,
-                                    width = sizes.tile,
-                                    height = sizes.tileHeight,
-                                    onClick = action.onClick,
-                                    iconTint = attachAccent(index, colors)
+                                    width = sizes.item,
+                                    height = sizes.itemHeight,
+                                    badge = sizes.badge,
+                                    badgeRadius = sizes.badgeRadius,
+                                    iconSize = sizes.icon,
+                                    onClick = action.onClick
                                 )
                             }
                             // A final row with fewer tiles keeps their width
                             // rather than stretching them across the panel.
                             repeat(AttachTrayMetrics.COLUMNS - row.size) {
-                                Spacer(Modifier.size(width = sizes.tile, height = sizes.tileHeight))
+                                Spacer(Modifier.size(width = sizes.item, height = sizes.itemHeight))
                             }
                         }
                         if (rowIndex < rows - 1) {
-                            Spacer(Modifier.height(sizes.gap))
+                            Spacer(Modifier.height(sizes.rowGap))
                         }
                     }
             }
@@ -210,7 +213,7 @@ internal fun AttachTray(
     }
 }
 
-/** One tile: a Material surface with its icon above the label. */
+/** One attachment item: a tonal rounded-square icon badge over its label. */
 @Composable
 internal fun AttachTile(
     label: String,
@@ -219,16 +222,18 @@ internal fun AttachTile(
     height: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconTint: Color = Color.Unspecified
+    badge: Dp = AttachTrayMetrics.BADGE_DP.dp,
+    badgeRadius: Dp = AttachTrayMetrics.BADGE_RADIUS_DP.dp,
+    iconSize: Dp = AttachTrayMetrics.ICON_DP.dp
 ) {
     val colors = MaterialTheme.colorScheme
     val reduceMotion = LocalReduceMotion.current
-    // A pressed tile gives a little: the ripple alone is easy to miss on a
-    // surface this size, and this is what makes a tap feel answered.
+    // A pressed item gives a little: the ripple alone is easy to miss at this
+    // size, and this is what makes a tap feel answered.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed) 0.95f else 1f,
         animationSpec = motionSpring(
             reduceMotion,
             stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
@@ -244,27 +249,38 @@ internal fun AttachTile(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(width * AttachTrayMetrics.RADIUS_FRACTION),
-        color = colors.surfaceContainerHighest,
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
         contentColor = colors.onSurface,
         interactionSource = interaction
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (iconTint == Color.Unspecified) colors.onSurface else iconTint,
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
+        ) {
+            Box(
                 modifier = Modifier
-                    .size(minOf(width, height) * AttachTrayMetrics.ICON_FRACTION)
-                    .offset(y = -(height * AttachTrayMetrics.ICON_LIFT))
-            )
+                    .size(badge)
+                    .clip(RoundedCornerShape(badgeRadius))
+                    .background(colors.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+            Spacer(Modifier.height(AttachTrayMetrics.LABEL_GAP_DP.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = width * AttachTrayMetrics.LABEL_INSET_FRACTION)
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
         }
     }

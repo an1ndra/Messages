@@ -40,11 +40,20 @@
     <string name="owner_avatar_remove">إزالة الصورة</string>
     <string name="conversations_allow_sms_access">السماح بالوصول إلى الرسائل القصيرة</string>
     <string name="conversations_sms_permission">يحتاج التطبيق إلى إذن لقراءة رسائل SMS القصيرة حتى تظهر محادثاتك هنا.</string>
+    <string name="conversations_empty">بمجرد بدء محادثة جديدة، سترى المحادثة مدرجة هنا</string>
+    <string name="conversations_archived_empty">تظهر المحادثات المؤرشفة هنا</string>
 
     <string name="convo_close_search">إغلاق البحث</string>
     <string name="convo_back_to_inbox">العودة إلى صندوق الوارد</string>
     <string name="spam_empty">تفريغ</string>
-    <string name="spam_empty_confirm">سيؤدي هذا إلى إزالة كل العناصر (%d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="zero">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="one">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيؤدي هذا إلى إزالة كل العناصر (%1$d) من علامة التبويب هذه. لا يمكن التراجع عن ذلك.</item>
+    </plurals>
     <string name="spam_conversation_deleted">تم حذف المحادثة المحظورة</string>
     <string name="spam_conversations_cleared">تم مسح المحادثات المحظورة</string>
     <string name="spam_messages_cleared">تم مسح الرسائل المحظورة</string>
@@ -53,6 +62,8 @@
     <string name="convo_pinned">تم التثبيت</string>
     <string name="convo_unpinned">تم إلغاء التثبيت</string>
     <string name="convo_blocked">تم حظر الرقم</string>
+    <string name="convo_cannot_call">لا يمكن الاتصال بهذا المرسل</string>
+    <string name="convo_cannot_call_group">لا يمكن الاتصال بمحادثة جماعية</string>
     <string name="search_scope_all">الكل</string>
     <string name="search_scope_unread">غير المقروءة</string>
     <string name="search_scope_starred">مميزة</string>
@@ -81,4 +92,11 @@
     <string name="inbox_rules_pattern_hint">كلمة أو المُرسِل</string>
     <string name="settings_inbox_categories_title">إظهار الفئات</string>
     <string name="settings_inbox_categories_subtitle">علامات الفئات على الشاشة الرئيسية</string>
+    <string name="spam_allow_sender">السماح للمرسل</string>
+    <string name="keywords_allowed_title">المرسلون المسموح بهم</string>
+    <string name="access_open_message">فتح الرسالة</string>
+
+    <string name="search_category_places">الأماكن</string>
+    <string name="search_category_links">الروابط</string>
+    <string name="fast_scroll_rail_description">%1$s، %2$d من %3$d</string>
 </resources>

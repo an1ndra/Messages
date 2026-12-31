@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.Manifest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
@@ -47,6 +48,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -86,6 +88,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -109,16 +113,17 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -149,6 +154,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -159,6 +165,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -217,6 +224,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.anindra.messages.R
 import com.anindra.messages.hideUrls
+import com.anindra.messages.data.BoundedCache
 import com.anindra.messages.data.Conversation
 import com.anindra.messages.data.Message
 import com.anindra.messages.data.MessageSearch
@@ -227,6 +235,7 @@ import com.anindra.messages.data.SimCard
 import com.anindra.messages.data.SimCards
 import com.anindra.messages.data.SimSwitcher
 import com.anindra.messages.data.SuggestedReplies
+import com.anindra.messages.sms.SmsSegments
 import com.anindra.messages.voice.VoiceNotePolicy
 import com.anindra.messages.voice.VoicePlayback
 import com.anindra.messages.voice.VoiceRecorder
@@ -291,6 +300,17 @@ private fun LazyListState.bottomSnapshot(): BottomSnapshot {
         totalItems = info.totalItemsCount,
         lastRowShown = lastRow != null && lastRow.index == info.totalItemsCount - 1,
         bottomEdge = if (lastRow == null) Int.MAX_VALUE else lastRow.offset + lastRow.size
+    )
+}
+
+private fun LazyListState.isParkedAtBottom(): Boolean {
+    val snapshot = bottomSnapshot()
+    val info = layoutInfo
+    return ChatScrollFollow.isAtBottom(
+        totalItems = snapshot.totalItems,
+        lastRowShown = snapshot.lastRowShown,
+        bottomEdge = snapshot.bottomEdge,
+        viewportEnd = info.viewportEndOffset - info.afterContentPadding
     )
 }
 
@@ -379,8 +399,11 @@ internal fun ChatBubble(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
+    val isSearchHit = !isLockedAndHidden && searchQuery != null &&
+        MessageSearch.ranges(displayBody, searchQuery).isNotEmpty()
     // The bubble is aligned by logical Start/End, so "mine" sits on the physical
     // right in LTR and on the physical left in RTL. The reaction bar has to hug
     // the same outer edge as the bubble or it overflows the screen.
@@ -395,7 +418,11 @@ internal fun ChatBubble(
             android.util.Log.d("BubbleAnim", "entrance id=${msg.id} mine=${msg.isMe}")
             entrance.animateTo(
                 1f,
-                tween(BubbleEntrance.DURATION_MS, easing = Motion.emphasized(bubbleReduceMotion))
+                motionTween(
+                    bubbleReduceMotion,
+                    BubbleEntrance.DURATION_MS,
+                    Motion.emphasized(bubbleReduceMotion)
+                )
             )
         }
     }
@@ -406,7 +433,17 @@ internal fun ChatBubble(
         onLinkClick = { pendingUrl = it },
         textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
         searchQuery = if (isLockedAndHidden) null else searchQuery,
-        searchHighlightAlpha = searchHighlightAlpha
+        linksEnabled = !isSelected,
+        onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            null
+        }
     )
     // Content, not a direction computed here: each line is laid out in the
     // direction its own first strong character gives, which is what Google
@@ -467,7 +504,6 @@ internal fun ChatBubble(
             openUrl(context, url)
         }
     }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -534,7 +570,7 @@ internal fun ChatBubble(
                                     modifier = Modifier
                                         .padding(horizontal = 14.dp, vertical = 8.dp)
                                         .semantics {
-                                            if (isSearchFocus) contentDescription =
+                                            if (isSearchHit) contentDescription =
                                                 A11y.describe(bodyText.text, searchResultLabel)
                                         }
                                 )
@@ -574,7 +610,7 @@ internal fun ChatBubble(
                             modifier = Modifier
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                                 .semantics {
-                                    if (isSearchFocus) contentDescription =
+                                    if (isSearchHit) contentDescription =
                                         A11y.describe(bodyText.text, searchResultLabel)
                                 }
                         )
@@ -849,27 +885,23 @@ fun ChatScreen(
     val toolbarSlide = motionSpring<IntOffset>(reduceMotion)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    // Seeded from the conversation the list already read, so the header paints
-    // the real avatar and name on the first frame. Starting at null showed a
-    // placeholder silhouette and an empty title until the by-id flow answered.
-    var convo by remember(conversationId) {
-        mutableStateOf(vm.cachedConversation(conversationId))
-    }
+    val convoSeed = remember(conversationId) { vm.cachedConversation(conversationId) }
     LaunchedEffect(conversationId) {
         android.util.Log.d(
             "ChatHeader",
-            "conversation=$conversationId seeded=${convo != null}"
+            "conversation=$conversationId seeded=${convoSeed != null}"
         )
-        vm.conversationById(conversationId).collect { convo = it }
     }
-    val membershipRevision by vm.membershipRevision.collectAsState()
+    val convo by remember(conversationId) { vm.conversationById(conversationId) }
+        .collectAsStateWithLifecycle(convoSeed)
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     var isGroupConversation by remember(conversationId, membershipRevision) {
         mutableStateOf(false)
     }
     LaunchedEffect(conversationId, membershipRevision) {
         isGroupConversation = vm.isGroup(conversationId)
     }
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -965,50 +997,60 @@ fun ChatScreen(
     val messagesFlow = remember(conversationId) { vm.messages(conversationId) }
     val messages by messagesFlow
         .onEach { messagesLoaded = true }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(emptyList())
 
     // Scheduled rows live in their own table, so they are merged into the list
     // by send time rather than read back as messages. A message that has not
     // fired yet has no row at all, which is why this cannot come from `messages`.
-    val allScheduled by vm.scheduledMessages().collectAsState(initial = emptyList())
+    val allScheduled by vm.scheduledMessages().collectAsStateWithLifecycle(emptyList())
     val chatRows = rememberChatRows(messages, allScheduled, conversationId)
     // Row indices and message indices stop agreeing once pending rows are
     // interleaved, so map each row to its position in `messages` (or -1). Without
     // this a scheduled row above a message shifts every tail below it.
     val sentIndexAt = rememberSentIndexAt(chatRows)
     val lastSentRow = remember(chatRows, sentIndexAt) { sentIndexAt.indexOfLast { it >= 0 } }
-    // In-chat search (from the overflow menu): matches this conversation only.
-    var searchOpen by remember { mutableStateOf(false) }
-    var chatQuery by remember { mutableStateOf("") }
-    // The query driving the highlight: the in-chat search while it is open,
-    // otherwise the query handed over from the home list. `activeSearch` is
-    // trimmed so a query of only spaces behaves like no search at all.
-    val activeSearch = remember(searchQuery, searchOpen, chatQuery) {
-        (if (searchOpen) chatQuery else searchQuery)?.trim()?.takeIf { it.isNotEmpty() }
+    // GM-style in-chat search overlay, matching the 1:1 contact-details search.
+    var chatSearchOpen by remember { mutableStateOf(false) }
+    var jumpMessageId by remember(conversationId) { mutableStateOf<Long?>(null) }
+    // The in-chat search results screen hands its query back when a result is
+    // tapped, so the chat can stay in search mode and highlight every match.
+    var inChatQuery by remember(conversationId) { mutableStateOf<String?>(null) }
+    // The query handed over from the home list also drives the chat highlight.
+    // `activeSearch` is trimmed so a query of only spaces behaves like no search.
+    val externalSearch = remember(searchQuery) {
+        searchQuery?.trim()?.takeIf { it.isNotEmpty() }
     }
+    val activeSearch = inChatQuery ?: externalSearch
     // The matches come from the whole thread, which the chat loads in full, so a
     // hit buried deep in its history is reachable from the home list too.
     val hideLinks = vm.settings.hideLinks
     val searchMatches by remember(conversationId, activeSearch, hideLinks) {
         if (activeSearch == null) flowOf(emptyList())
         else vm.messageIdsMatching(conversationId, activeSearch, hideLinks)
-    }.collectAsState(initial = emptyList())
-    // Which match is in focus: the newest one by default, moved by the
-    // previous/next buttons. Stored as an id override rather than an index,
+    }.collectAsStateWithLifecycle(emptyList())
+    // Which match is in focus: the tapped one, otherwise the newest, moved by
+    // the previous/next buttons. Stored as an id override rather than an index,
     // because an index shifts whenever the thread changes and the old
     // index-keyed effect snapped the view back to the hit (issue #284).
-    var focusedOverrideId by remember(activeSearch) { mutableStateOf<Long?>(null) }
-    val focusedSearchId = focusedOverrideId ?: searchMatches.lastOrNull()
+    var focusedSearchOverride by remember(conversationId) { mutableStateOf<Long?>(null) }
+    val focusedSearchId = if (activeSearch == null) null else
+        focusedSearchOverride?.takeIf { searchMatches.isEmpty() || it in searchMatches }
+            ?: searchMatches.lastOrNull()
     val focusedMatchIndex = focusedSearchId?.let { searchMatches.indexOf(it) } ?: -1
+    fun navigateSearchMatch(delta: Int) {
+        if (searchMatches.isEmpty()) return
+        val from = focusedMatchIndex.takeIf { it >= 0 } ?: -1
+        val target = MessageSearch.step(from, delta, searchMatches.size)
+        if (target >= 0) {
+            val id = searchMatches[target]
+            focusedSearchOverride = id
+            jumpMessageId = id
+        }
+    }
     // A search hit is always a row already: the whole thread is loaded, so the
     // scroll and flash effects below never wait for older history to arrive.
     val focusedRowLoaded = focusedSearchId != null &&
         chatRows.any { focusedSearchId in it.messageIds() }
-    fun navigateMatch(delta: Int) {
-        if (searchMatches.isEmpty()) return
-        val from = focusedMatchIndex.takeIf { it >= 0 } ?: -1
-        focusedOverrideId = searchMatches[MessageSearch.step(from, delta, searchMatches.size)]
-    }
     // Highest id already on screen when the chat was opened (or first loaded);
     // only newer arrivals play the entrance animation, so scrolling back and
     // forward never replays it.
@@ -1022,10 +1064,12 @@ fun ChatScreen(
     // Read through the settings revision, not remembered once: a switch flipped
     // in Settings has to reach a chat that is already composed, or the chat
     // keeps saying "SMS" for messages that really were delivered.
-    val settingsRevision by vm.settings.revision.collectAsState()
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
     val deliveryReports = remember(settingsRevision) { vm.deliveryReportsEnabled() }
     var draft by remember { mutableStateOf("") }
     var draftLoaded by remember { mutableStateOf(false) }
+    var lastSavedDraft by remember { mutableStateOf<String?>(null) }
+    var lastDraftSaveAt by remember { mutableLongStateOf(0L) }
     var showEmoji by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     // The attachment tray takes the keyboard's place rather than covering the
@@ -1043,6 +1087,24 @@ fun ChatScreen(
     // OEM that overstates the inset would otherwise hand the tray a slot the
     // size of the window.
     val imeBottom = imeBottomDp()
+    // A keyboard open/resize repositions every chat row. Placement and fade
+    // animations on LazyColumn items then start from the old, now-clipped
+    // offsets, leaving the thread blank until the spring settles; snap instead
+    // while the IME is up and briefly after it closes.
+    val imeOpen = imeBottom > 0.dp
+    var imeRecentlyOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(imeOpen) {
+        if (imeOpen) {
+            imeRecentlyOpen = true
+        } else if (imeRecentlyOpen) {
+            delay(450)
+            imeRecentlyOpen = false
+        }
+    }
+    val animateItemPlacement = ChatScrollFollow.shouldAnimateItemPlacement(
+        imeOpen = imeOpen,
+        imeRecentlyOpen = imeRecentlyOpen
+    )
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The keyboard's inset already covers the navigation bar's strip, and the
     // bar's own column pads that separately: without taking one out, the
@@ -1137,6 +1199,7 @@ fun ChatScreen(
     // The cap belongs to the line, not to the chat: switching SIM has to
     // re-read the profile instead of keeping the first line's length.
     val voiceMaxSeconds = remember(currentSimId) { vm.voiceNoteMaxSeconds() }
+    val carrierCapBytes = remember(currentSimId) { vm.carrierMaxMessageSize() }
 
     var numberIsBlocked by remember { mutableStateOf(false) }
     var showBlockedDialog by remember { mutableStateOf(false) }
@@ -1258,7 +1321,7 @@ fun ChatScreen(
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia()
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris ->
         accept(uris, AttachKind.IMAGE)
             .filter { it !in pendingMedia }
@@ -1270,9 +1333,24 @@ fun ChatScreen(
     val videoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let { accept(listOf(it), AttachKind.VIDEO) }
-            ?.filter { it !in pendingMedia }
-            ?.forEach { pendingMedia.add(it) }
+        uri?.let { picked ->
+            // Pre-flight against the carrier cap before staging: an oversized
+            // clip can only fail later at the raw fitter, after being read.
+            scope.launch(Dispatchers.IO) {
+                val verdict = com.anindra.messages.data.VideoFitProbe.probe(context, picked, carrierCapBytes)
+                withContext(Dispatchers.Main) {
+                    if (verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LARGE_BYTES ||
+                        verdict.reason == com.anindra.messages.data.VideoFitProbe.Reason.TOO_LONG
+                    ) {
+                        Toast.makeText(context, R.string.chat_video_too_large, Toast.LENGTH_LONG).show()
+                    } else {
+                        accept(listOf(picked), AttachKind.VIDEO)
+                            .filter { it !in pendingMedia }
+                            .forEach { pendingMedia.add(it) }
+                    }
+                }
+            }
+        }
     }
 
     // Audio files are picked through the document picker: the photo picker only
@@ -1440,7 +1518,7 @@ fun ChatScreen(
         val text = selectedText()
         if (text.isNotBlank()) {
             val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.chat_messages_label), text))
+            com.anindra.messages.data.SensitiveClipboard.copySensitive(context, context.getString(R.string.chat_messages_label), text)
             Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
         }
     }
@@ -1489,7 +1567,7 @@ fun ChatScreen(
         clearSelection()
         scope.launch {
             val result = snackbarHostState.showSnackbar(
-                message = if (ids.size == 1) context.getString(R.string.chat_message_deleted) else String.format(context.getString(R.string.chat_messages_deleted), ids.size),
+                message = if (ids.size == 1) context.getString(R.string.chat_message_deleted) else context.resources.getQuantityString(R.plurals.chat_messages_deleted, ids.size, ids.size),
                 actionLabel = context.getString(R.string.action_undo),
                 duration = SnackbarDuration.Long
             )
@@ -1522,7 +1600,15 @@ fun ChatScreen(
                             // user actually authenticated, instead of trusting a
                             // boolean that UI-hooking tools can flip.
                             val cipher = result.cryptoObject?.cipher
-                            val authenticated = cipher == null || MessageLockCrypto.proveAuth(cipher)
+                            // Fail closed when a cipher was requested: a missing
+                            // CryptoObject is not proof. Cipher-less acceptance
+                            // remains only for the pre-R fallback above, where
+                            // authCipher is null and no crypto-bound prompt ran.
+                            val authenticated = if (authCipher != null) {
+                                cipher != null && MessageLockCrypto.proveAuth(cipher)
+                            } else {
+                                true
+                            }
                             activity.runOnUiThread {
                                 if (authenticated) {
                                     targets.forEach { vm.setLocked(it.id, false) }
@@ -1544,8 +1630,9 @@ fun ChatScreen(
                     prompt.authenticate(info)
                 }
             } else {
-                targets.forEach { vm.setLocked(it.id, false) }
-                unlockedIds = MessageLockState.onUnlock(unlockedIds, targets.map { it.id })
+                // No credential enrolled: keep the messages locked instead of
+                // revealing them with no authentication at all.
+                Toast.makeText(context, context.getString(R.string.lock_setup_needed), Toast.LENGTH_SHORT).show()
             }
             clearSelection()
         }
@@ -1559,16 +1646,16 @@ fun ChatScreen(
     // one Compose calls, and the tray is a keyboard replacement, not a screen.
     BackHandler(enabled = attachOpen) { attachOpen = false }
     BackHandler(enabled = selectionActive) { clearSelection() }
-    BackHandler(enabled = searchOpen) {
-        searchOpen = false
-        chatQuery = ""
-    }
 
     // Bottom on load + new messages. Int.MAX_VALUE clamps to the last row, so the newest
     // message is brought into view even before layout has counted the freshly added row.
     // A focused search hit wins: the chat opens on it, and next/previous moves it.
     var hasScrolledToBottom by remember(conversationId) { mutableStateOf(false) }
     var scrolledToFocusedId by remember(conversationId) { mutableStateOf<Long?>(null) }
+    // The hit an in-chat search overlay jumped to. It outlives jumpMessageId
+    // (which is cleared once the scroll lands) so the bottom-follow effect below
+    // does not treat the hit as "scrolled up" and snap back to the newest row.
+    var jumpedSearchId by remember(conversationId) { mutableStateOf<Long?>(null) }
     val newestId = messages.lastOrNull()?.id
     // Keyed on the message id, not its row index: new arrivals shift the index
     // but not the id, so this fires once when a hit takes focus instead of
@@ -1583,15 +1670,49 @@ fun ChatScreen(
             scrolledToFocusedId = id
         }
     }
+    LaunchedEffect(jumpMessageId, messages.size) {
+        val id = jumpMessageId ?: return@LaunchedEffect
+        val target = chatRows.indexOfFirst { id in it.messageIds() }
+        if (target >= 0) {
+            jumpedSearchId = id
+            listState.scrollToItem(target)
+            hasScrolledToBottom = true
+            jumpMessageId = null
+        }
+    }
     LaunchedEffect(newestId) {
-        if (focusedSearchId == null && newestId != null) {
+        if (focusedSearchId == null && jumpedSearchId == null && newestId != null) {
             listState.scrollToItem(Int.MAX_VALUE)
+            hasScrolledToBottom = true
+        }
+    }
+    // Set the first measured position before the list draws: painting at row 0
+    // (the oldest history) and scrolling in an effect afterwards flashed old
+    // messages for a few frames when opening a chat.
+    val focusedSearchRow = remember(focusedSearchId, chatRows) {
+        focusedSearchId?.let { id -> chatRows.indexOfFirst { id in it.messageIds() } } ?: -1
+    }
+    val jumpedSearchRow = remember(jumpedSearchId, chatRows) {
+        jumpedSearchId?.let { id -> chatRows.indexOfFirst { id in it.messageIds() } } ?: -1
+    }
+    val initialRow = ChatScrollFollow.initialScrollTarget(
+        rowCount = chatRows.size,
+        focusedSearchId = focusedSearchId,
+        focusedRowIndex = focusedSearchRow,
+        jumpedRowIndex = jumpedSearchRow,
+        newestId = newestId
+    )
+    if (!hasScrolledToBottom && initialRow != null) {
+        SideEffect {
+            listState.requestScrollToItem(initialRow)
             hasScrolledToBottom = true
         }
     }
     // Retry once if the first scroll raced the layout pass.
     LaunchedEffect(messages.size) {
-        if (!hasScrolledToBottom && messages.isNotEmpty() && focusedSearchId == null) {
+        if (!hasScrolledToBottom && messages.isNotEmpty() &&
+            focusedSearchId == null && jumpedSearchId == null
+        ) {
             delay(80)
             listState.scrollToItem(Int.MAX_VALUE)
             hasScrolledToBottom = true
@@ -1604,12 +1725,26 @@ fun ChatScreen(
     // conversation alone meant a picture arriving seconds after the chat
     // settled found every window expired and left only its upper part showing.
     var userDraggedList by remember(conversationId) { mutableStateOf(false) }
+    // #707: whether the thread was parked on its newest row before the keyboard
+    // opened. The keyboard shrinks the list without moving its scroll offset, so
+    // the pre-keyboard answer decides whether the list follows it up. Frozen
+    // while the keyboard is up: a viewport shrink is not the user leaving the
+    // bottom.
+    var atBottomBeforeIme by remember(conversationId) { mutableStateOf(false) }
+    var keyboardPinned by remember(conversationId) { mutableStateOf(false) }
     // A reveal grows the row it belongs to; the follow effect below must not
     // read that as "the user left the bottom" (ChatScrollFollow).
     var lastRevealAt by remember(conversationId) { mutableLongStateOf(0L) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
-            if (it is DragInteraction.Start) userDraggedList = true
+            if (it is DragInteraction.Start) {
+                userDraggedList = true
+                jumpedSearchId = null
+                // Touching the list takes it off keyboard-follow duty until the
+                // drag settles at the bottom again.
+                keyboardPinned = false
+                atBottomBeforeIme = false
+            }
         }
     }
     // Park the list on the newest row, and keep it there while the content settles.
@@ -1622,22 +1757,28 @@ fun ChatScreen(
     // re-snaps only while the newest row is still off screen, and stops as soon
     // as it is — which also ends the run of snaps that made the list twitch after
     // a picture finished decoding.
-    LaunchedEffect(conversationId, newestId, focusedSearchId) {
-        if (focusedSearchId != null || newestId == null) return@LaunchedEffect
+    LaunchedEffect(conversationId, newestId, focusedSearchId, jumpedSearchId) {
+        if (focusedSearchId != null || jumpedSearchId != null || newestId == null) return@LaunchedEffect
         withTimeoutOrNull(10_000L) {
             snapshotFlow { listState.bottomSnapshot() }.collect { snapshot ->
                 val info = listState.layoutInfo
                 if (snapshot.totalItems == 0) return@collect
-                val mayFollow = ChatScrollFollow.mayFollowBottom(
+                val revealSettled = ChatScrollFollow.mayFollowBottom(
                     android.os.SystemClock.uptimeMillis(), lastRevealAt
                 )
-                if (!mayFollow) {
+                if (!revealSettled) {
                     android.util.Log.d(
                         "ChatScroll",
                         "reveal changed the row height; bottom follow held back"
                     )
                 }
-                if (!userDraggedList && mayFollow) {
+                val mayFollow = ChatScrollFollow.shouldFollowBottom(
+                    focusedSearchId = focusedSearchId,
+                    jumpedSearchId = jumpedSearchId,
+                    userDragged = userDraggedList,
+                    mayFollowReveal = revealSettled
+                )
+                if (mayFollow) {
                     val inset = info.viewportEndOffset - info.afterContentPadding
                     if (snapshot.lastRowShown && snapshot.bottomEdge <= inset + 1) {
                         hasScrolledToBottom = true
@@ -1645,6 +1786,49 @@ fun ChatScreen(
                         listState.scrollToItem(Int.MAX_VALUE)
                     }
                 }
+            }
+        }
+    }
+    // While the keyboard is down, remember whether the thread is parked at the
+    // bottom. The collector stops as soon as the keyboard starts to open, so
+    // the shrinking viewport cannot turn a parked thread into "scrolled up".
+    LaunchedEffect(conversationId, imeBottom > 0.dp) {
+        if (imeBottom > 0.dp) return@LaunchedEffect
+        snapshotFlow { listState.isParkedAtBottom() }.collect { parked ->
+            atBottomBeforeIme = parked
+            keyboardPinned = false
+        }
+    }
+    // A drag or fling ends wherever the user left the list; that is the new
+    // answer to "was the thread at the bottom?", with or without the keyboard.
+    val imeOpenNow by rememberUpdatedState(imeBottom > 0.dp)
+    LaunchedEffect(conversationId, listState) {
+        var wasScrolling = false
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) {
+                wasScrolling = true
+                return@collect
+            }
+            if (!wasScrolling) return@collect
+            wasScrolling = false
+            val parked = listState.isParkedAtBottom()
+            atBottomBeforeIme = parked
+            keyboardPinned = parked && imeOpenNow
+        }
+    }
+    // #707: if the thread was parked at the bottom before the keyboard opened,
+    // keep it pinned there while the inset animates and settles, so the newest
+    // message and its timestamp stay above the composer. A thread scrolled up
+    // into history keeps its place.
+    LaunchedEffect(conversationId, imeBottom > 0.dp) {
+        if (imeBottom <= 0.dp) return@LaunchedEffect
+        keyboardPinned = ChatScrollFollow.shouldPinToKeyboardBottom(
+            atBottomBeforeIme, imeBottom.value.toInt()
+        )
+        snapshotFlow { listState.isParkedAtBottom() }.collect { parked ->
+            if (!keyboardPinned) return@collect
+            if (listState.layoutInfo.totalItemsCount > 0 && !parked) {
+                listState.scrollToItem(Int.MAX_VALUE)
             }
         }
     }
@@ -1729,6 +1913,26 @@ fun ChatScreen(
             numberIsBlocked = vm.isNumberBlocked(current.address)
         }
     }
+    // Debounced draft autosave: typing survives process death, not only a
+    // clean back-navigation. The first loaded value is the stored draft, so
+    // it is adopted as "already saved" rather than rewritten.
+    LaunchedEffect(draft, draftLoaded) {
+        if (!draftLoaded || !vm.settings.draftsEnabled) return@LaunchedEffect
+        val saved = lastSavedDraft
+        if (saved == null) {
+            lastSavedDraft = draft
+            lastDraftSaveAt = System.currentTimeMillis()
+            return@LaunchedEffect
+        }
+        if (draft == saved) return@LaunchedEffect
+        delay(DraftAutosave.DEBOUNCE_MS)
+        val latestSaved = lastSavedDraft ?: return@LaunchedEffect
+        if (DraftAutosave.shouldSave(draftLoaded, draft, latestSaved, System.currentTimeMillis(), lastDraftSaveAt)) {
+            vm.saveDraft(conversationId, draft)
+            lastSavedDraft = draft
+            lastDraftSaveAt = System.currentTimeMillis()
+        }
+    }
 
     // The tray is drawn (or still fading out) and therefore owns the keyboard's
     // slot right now. Read off the animation itself, so the composer keeps
@@ -1772,11 +1976,7 @@ fun ChatScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            val topBarMode = when {
-                selectionActive -> "select"
-                searchOpen -> "search"
-                else -> "normal"
-            }
+            val topBarMode = if (selectionActive) "select" else "normal"
             AnimatedContent(
                 targetState = topBarMode,
                 transitionSpec = {
@@ -1823,23 +2023,13 @@ fun ChatScreen(
                     onLockUnlock = { lockUnlockSelection() }
                 )
             }
-            "search" -> {
-                ChatSearchBar(
-                    query = chatQuery,
-                    onQueryChange = { chatQuery = it },
-                    matchIndex = focusedMatchIndex,
-                    matchCount = searchMatches.size,
-                    onPrevious = { navigateMatch(-1) },
-                    onNext = { navigateMatch(1) },
-                    onClose = { searchOpen = false; chatQuery = "" }
-                )
-            }
             else -> {
     val workProfile = convo?.let { c ->
         val key = phoneKey(c.address)
         key.isNotEmpty() && key in workNums
     } ?: false
 
+            Column {
             ChatTopBar(
                 convo = convo,
                 workProfile = workProfile,
@@ -1859,9 +2049,29 @@ fun ChatScreen(
                     Toast.makeText(context, context.getString(R.string.chat_sending_via, label), Toast.LENGTH_SHORT).show()
                 },
                 onArchive = {
-                    vm.archiveConversation(conversationId)
-                    Toast.makeText(context, context.getString(R.string.chat_archived), Toast.LENGTH_SHORT).show()
-                    onBack()
+                    fun doArchive() {
+                        vm.archiveConversation(conversationId)
+                        Toast.makeText(context, context.getString(R.string.chat_archived), Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                    if (vm.settings.archiveLockEnabled) {
+                        verifyForArchiveUnlock(context) { verdict ->
+                            when (verdict) {
+                                AppLockVerdict.Verified -> {
+                                    com.anindra.messages.data.ArchiveLockSession.grant()
+                                    doArchive()
+                                }
+                                AppLockVerdict.NoScreenLock -> Toast.makeText(
+                                    context,
+                                    context.getString(R.string.lock_setup_needed),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                AppLockVerdict.Rejected -> Unit
+                            }
+                        }
+                    } else {
+                        doArchive()
+                    }
                 },
                 onDelete = {
                     if (vm.settings.permanentDeleteEnabled) {
@@ -1892,8 +2102,17 @@ fun ChatScreen(
                     }
                 },
                 onAddPeople = onAddPeople,
-                onSearch = { searchOpen = true; chatQuery = "" }
+                onSearch = { chatSearchOpen = true }
             )
+            if (activeSearch != null) {
+                ChatSearchResultsBar(
+                    matchIndex = focusedMatchIndex,
+                    matchCount = searchMatches.size,
+                    onPrevious = { navigateSearchMatch(-1) },
+                    onNext = { navigateSearchMatch(1) }
+                )
+            }
+            }
             }
             }
             }
@@ -1906,16 +2125,14 @@ fun ChatScreen(
             ) {
                 AnimatedVisibility(
                     visible = showEmoji && !selectionActive,
-                    enter = if (reduceMotion) fadeIn(tween(0))
-                    else fadeIn(motionTween(false, Motion.DURATION_SHORT4)) +
+                    enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
                         expandVertically(
-                            animationSpec = motionSpring(false),
+                            animationSpec = motionSpring(reduceMotion),
                             expandFrom = Alignment.Top
                         ),
-                    exit = if (reduceMotion) fadeOut(tween(0))
-                    else fadeOut(motionTween(false, Motion.DURATION_SHORT4)) +
+                    exit = fadeOut(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
                         shrinkVertically(
-                            animationSpec = motionSpring(false),
+                            animationSpec = motionSpring(reduceMotion),
                             shrinkTowards = Alignment.Top
                         )
                 ) {
@@ -1978,19 +2195,24 @@ fun ChatScreen(
                                 Box(
                                     Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(2.dp)
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                                        .size(A11y.touchTarget(48.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current))
                                         .clickable { pendingMedia.remove(uri) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.common_close),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Box(
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.common_close),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1998,6 +2220,8 @@ fun ChatScreen(
                 }
                 val chatAddress = convo?.address ?: ""
                 if (chatAddress.isBlank() || isPhoneNumber(chatAddress)) {
+                    val selectedSim =
+                        sims.firstOrNull { it.subscriptionId == currentSimId } ?: sims.firstOrNull()
                     InputBar(
                         draft = draft,
                         placeholder = stringResource(R.string.text_placeholder),
@@ -2087,6 +2311,13 @@ fun ChatScreen(
                         // The microphone goes with the tray because a voice
                         // note is an MMS attachment.
                         showEmojiButton = vm.settings.emojiButtonEnabled,
+                        showSmsSegmentCount = !isGroupConversation &&
+                            SmsSegments.countEnabledFor(
+                                selectedSim?.mccMnc,
+                                selectedSim?.countryIso
+                            ),
+                        segmentMccMnc = selectedSim?.mccMnc,
+                        segmentCountryIso = selectedSim?.countryIso,
                         attachEnabled = vm.settings.mmsEnabled,
                         voiceEnabled = hasMicrophone && vm.settings.mmsEnabled,
                         voiceMaxSeconds = voiceMaxSeconds,
@@ -2142,10 +2373,8 @@ fun ChatScreen(
                     // composer does not ride up and back down while they swap.
                     // It leaves quickly, before the returning keyboard reaches
                     // it, instead of hanging over the keys for a few frames.
-                    enter = if (reduceMotion) fadeIn(tween(0))
-                    else fadeIn(motionTween(false, Motion.DURATION_SHORT4)),
-                    exit = if (reduceMotion) fadeOut(tween(0))
-                    else fadeOut(tween(90))
+                    enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)),
+                    exit = fadeOut(motionTween(reduceMotion, 90))
                 ) {
                     AttachTray(
                         cameraLabel = stringResource(R.string.chat_media_camera),
@@ -2244,7 +2473,7 @@ fun ChatScreen(
                         )
                     },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)
             ) {
                 itemsIndexed(chatRows, key = { _, row -> row.key }) { idx, row ->
                     if (row is ChatRow.Pending) {
@@ -2275,7 +2504,13 @@ fun ChatScreen(
                         Modifier
                             .fillMaxWidth()
                             .animateItem(
-                                placementSpec = motionSpring<IntOffset>(LocalReduceMotion.current)
+                                fadeInSpec = null,
+                                placementSpec = if (animateItemPlacement) {
+                                    motionSpring<IntOffset>(LocalReduceMotion.current)
+                                } else {
+                                    null
+                                },
+                                fadeOutSpec = null
                             )
                     ) {
                         if (groupStart) {
@@ -2344,7 +2579,7 @@ fun ChatScreen(
                             showSimIndicator = vm.settings.showSimIndicator,
                             simCard = sims.firstOrNull { it.subscriptionId == msg.subId },
                             isSelected = rowIds.all { it in selectedMessageIds },
-                            searchQuery = if (msg.id == focusedSearchId) activeSearch else null,
+                            searchQuery = activeSearch,
                             isSearchFocus = msg.id == focusedSearchId,
                             searchHighlightAlpha = if (msg.id == focusedSearchId) searchFlashAlpha else 0f,
                             position = bubblePosition(messages, sentIndexAt[idx]),
@@ -2363,6 +2598,24 @@ fun ChatScreen(
                 }
             }
             }
+            val railToday = stringResource(R.string.time_today)
+            val railYesterday = stringResource(R.string.time_yesterday)
+            FastScrollRail(
+                listState = listState,
+                labelForIndex = { idx ->
+                    val msg = chatRows.getOrNull(idx)?.firstMessage()
+                    if (msg == null) "" else railDateLabel(
+                        msg.timestamp,
+                        System.currentTimeMillis(),
+                        railToday,
+                        railYesterday,
+                        SettingsStore.calendarSystemOf(context)
+                    )
+                },
+                reduceMotion = reduceMotion,
+                modifier = Modifier.align(Alignment.CenterEnd),
+                onScrubStart = { userDraggedList = true }
+            )
             // The pinch has no other feedback, so a pill says where the zoom is
             // and gives one tap back to 100% (a second pinch to undo is the
             // "takes too much work" part).
@@ -2400,22 +2653,34 @@ fun ChatScreen(
             }
             AnimatedVisibility(
                 visible = showJumpToLatest && !selectionActive,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut(),
+                enter = fadeIn(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    scaleIn(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)),
+                exit = fadeOut(motionTween(reduceMotion, Motion.DURATION_SHORT4)) +
+                    scaleOut(animationSpec = motionTween(reduceMotion, Motion.DURATION_SHORT4)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 12.dp)
             ) {
                 SmallFloatingActionButton(
                     onClick = {
+                        jumpedSearchId = null
                         scope.launch {
                             val last = (chatRows.size - 1).coerceAtLeast(0)
                             if (reduceMotion) listState.scrollToItem(last)
                             else listState.animateScrollToItem(last)
+                            userDraggedList = false
+                            atBottomBeforeIme = true
+                            keyboardPinned = imeBottom > 0.dp
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp
+                    )
                 ) {
                     Icon(
                         Icons.Rounded.KeyboardArrowDown,
@@ -2436,7 +2701,7 @@ fun ChatScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            String.format(context.getString(R.string.chat_sending_countdown), sendCountdown),
+                            context.resources.getQuantityString(R.plurals.chat_sending_countdown, sendCountdown, sendCountdown),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -2548,6 +2813,43 @@ fun ChatScreen(
         )
     }
 
+    if (chatSearchOpen) {
+        val searchAttachments by remember(vm, conversationId) {
+            vm.conversationAttachments(conversationId)
+        }.collectAsStateWithLifecycle(emptyList())
+        val chatTitle = convo?.let {
+            if (it.groupTitle.isNotBlank()) BidiText.groupTitle(it.groupTitle)
+            else if (it.name != it.address) it.name
+            else BidiText.ltr(it.display)
+        }.orEmpty()
+        Dialog(
+            onDismissRequest = { chatSearchOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            ConversationSearchScreen(
+                attachments = searchAttachments,
+                messages = messages,
+                contactName = chatTitle,
+                hideLinks = hideLinks,
+                onOpenAttachment = { attachment ->
+                    chatSearchOpen = false
+                    val message = messages.firstOrNull { it.id == attachment.messageId }
+                    if (message != null) {
+                        if (attachment.mediaType == "video") playingVideo = message
+                        else previewImage = message
+                    }
+                },
+                onOpenMessage = { message, query ->
+                    chatSearchOpen = false
+                    inChatQuery = query.trim().takeIf { it.isNotEmpty() }
+                    focusedSearchOverride = message.id
+                    jumpMessageId = message.id
+                },
+                onDismiss = { chatSearchOpen = false }
+            )
+        }
+    }
+
     previewImage?.let { picture ->
         ImagePreview(
             uri = picture.mediaUri,
@@ -2565,8 +2867,8 @@ fun ChatScreen(
     }
 
     if (showForwardPicker) {
-        val vmContacts by vm.contacts.collectAsState()
-        val vmConversations by vm.conversations.collectAsState(initial = emptyList())
+        val vmContacts by vm.contacts.collectAsStateWithLifecycle()
+        val vmConversations by vm.conversations.collectAsStateWithLifecycle(emptyList())
         ForwardPicker(
             contacts = vmContacts,
             conversations = vmConversations,
@@ -2752,85 +3054,62 @@ internal fun MessageSelectionToolbar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ChatSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+internal fun ChatSearchResultsBar(
     matchIndex: Int,
     matchCount: Int,
     onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onClose: () -> Unit
+    onNext: () -> Unit
 ) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.chatBar
-        ),
-        navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    stringResource(R.string.icon_close_search)
-                )
-            }
-        },
-        title = {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(stringResource(R.string.chat_search_hint)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.surfaceContainer) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.chat_search_counter,
+                    (matchIndex + 1).coerceAtLeast(0),
+                    matchCount
                 ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-        },
-        actions = {
-            if (matchCount > 0 && matchIndex >= 0) {
-                Text(
-                    String.format(
-                        stringResource(R.string.chat_search_counter),
-                        matchIndex + 1,
-                        matchCount
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            IconButton(
+                onClick = onPrevious,
+                enabled = matchIndex > 0,
+                modifier = Modifier.size(
+                    A11y.touchTarget(40.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current)
+                )
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    stringResource(R.string.chat_search_previous),
+                    modifier = Modifier.size(28.dp)
                 )
             }
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                IconButton(
-                    onClick = onPrevious,
-                    enabled = matchIndex > 0,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowUp,
-                        stringResource(R.string.chat_search_previous),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onNext,
-                    enabled = matchIndex in 0 until matchCount - 1,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        stringResource(R.string.chat_search_next),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+            IconButton(
+                onClick = onNext,
+                enabled = matchIndex in 0 until matchCount - 1,
+                modifier = Modifier.size(
+                    A11y.touchTarget(40.dp, com.anindra.messages.ui.theme.LocalLargeTouchTargets.current)
+                )
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    stringResource(R.string.chat_search_next),
+                    modifier = Modifier.size(28.dp)
+                )
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3012,7 +3291,7 @@ internal fun ChatMessageList(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
     ) {
         if (showEntrySkeleton) {
             items(3, key = { "entry_skeleton_$it" }) { SkeletonMessageRow() }
@@ -3223,6 +3502,9 @@ fun formatPhoneNumber(
         // A dial string is not a phone number: libphonenumber reads the digits
         // of "*21*2258#" as 212258 and would paint "021 2258".
         if (raw.any { it == '*' || it == '#' || it == ',' || it == ';' }) raw
+        // A sender ID such as "Digikala" or "X1 INFO" is not a phone number
+        // either; stripping it to digits blanked alphanumeric blocked senders (#691).
+        else if (raw.any { it.isLetter() }) raw
         // Short codes are not phone numbers either: 198 is one number, not
         // "1 98", which is what the short-number metadata produced. Google
         // Messages paints the digits alone, so join them.
@@ -3256,6 +3538,36 @@ fun openUrl(context: android.content.Context, url: String): Boolean {
 internal fun BidiText.Direction.toTextDirection(): TextDirection =
     if (this == BidiText.Direction.RTL) TextDirection.Rtl else TextDirection.Ltr
 
+private const val HIGHLIGHT_CACHE_ENTRIES = 512
+
+private val linkSpanCache = BoundedCache<String, Map<IntRange, String>>(HIGHLIGHT_CACHE_ENTRIES)
+private val phoneRangeCache = BoundedCache<Pair<String, String>, List<IntRange>>(HIGHLIGHT_CACHE_ENTRIES)
+
+private fun urlSpans(body: String): Map<IntRange, String> {
+    linkSpanCache.get(body)?.let { return it }
+    val spanned = SpannableStringBuilder(body)
+    Linkify.addLinks(spanned, Linkify.WEB_URLS)
+    val spans = spanned.getSpans(0, spanned.length, URLSpan::class.java)
+        .associate {
+            (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
+        }
+    linkSpanCache.put(body, spans)
+    return spans
+}
+
+private fun phoneRanges(text: String, phoneRegion: String, enabled: Boolean): List<IntRange> {
+    if (!enabled) return emptyList()
+    val key = text to phoneRegion
+    phoneRangeCache.get(key)?.let { return it }
+    val ranges = PhoneNumberDetector.findRanges(text) { candidate ->
+        runCatching {
+            android.telephony.PhoneNumberUtils.formatNumberToE164(candidate, phoneRegion)
+        }.getOrNull() != null
+    }
+    phoneRangeCache.put(key, ranges)
+    return ranges
+}
+
 @Composable
 private fun rememberLinkedText(
     body: String,
@@ -3264,43 +3576,82 @@ private fun rememberLinkedText(
     onLinkClick: (String) -> Unit = {},
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     searchQuery: String? = null,
-    searchHighlightAlpha: Float = 1f
+    onOtpClick: ((String) -> Unit)? = null,
+    onPhoneClick: ((String) -> Unit)? = null,
+    linksEnabled: Boolean = true
 ): AnnotatedString {
+    // A selected bubble inverts its colours; annotated ranges paint
+    // invisible against the selected background, so plain text there.
+    if (!linksEnabled) return remember(body, hide) {
+        AnnotatedString(if (hide) hideUrls(body) else body)
+    }
+    val otpContext = LocalContext.current
+    val effectiveOtpClick: (String) -> Unit = onOtpClick ?: { code ->
+        com.anindra.messages.data.SensitiveClipboard.copySensitive(
+            otpContext,
+            otpContext.getString(R.string.chat_copied),
+            OtpTapCopy.clipboardText(code)
+        )
+        Toast.makeText(otpContext, otpContext.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
+    }
     val linkColor = if (highlight) textColor.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary
-    val searchBackground = MaterialTheme.colorScheme.tertiaryContainer.copy(
-        alpha = 0.6f * searchHighlightAlpha.coerceIn(0f, 1f)
-    )
-    // produceState remembers its value WITHOUT keys, so an async redaction would
-    // keep painting the previous (unredacted) text and only swap it once the
-    // coroutine lands — every link bubble flashes its URL when the option is
-    // turned on. Hiding removes content, so resolve it before the first paint;
-    // hideUrls memoizes, so this is a cache hit on recomposition.
-    val base = if (hide) {
-        remember(body) {
-            styledBody(hideUrls(body), linkColor, emptyMap(), null)
+    val searchBackground = MaterialTheme.colorScheme.tertiaryContainer
+    val searchOnBackground = MaterialTheme.colorScheme.onTertiaryContainer
+    val phoneRegion = remember { java.util.Locale.getDefault().country }
+    val currentOnLinkClick = rememberUpdatedState(onLinkClick)
+    val currentOnOtpClick = rememberUpdatedState(effectiveOtpClick)
+    val currentOnPhoneClick = rememberUpdatedState(onPhoneClick)
+    val phoneClick: ((String) -> Unit)? = if (onPhoneClick != null) {
+        { number: String ->
+            val handler = currentOnPhoneClick.value
+            if (handler != null) handler(number)
         }
     } else {
-        produceState(AnnotatedString(body), body, highlight, textColor, linkColor) {
-            value = withContext(Dispatchers.Default) {
-                val urls = if (highlight) {
-                    val spanned = SpannableStringBuilder(body)
-                    Linkify.addLinks(spanned, Linkify.WEB_URLS)
-                    spanned.getSpans(0, spanned.length, URLSpan::class.java)
-                        .associate {
-                            (spanned.getSpanStart(it)..spanned.getSpanEnd(it) - 1) to it.url
-                        }
-                } else emptyMap()
-                styledBody(body, linkColor, urls, onLinkClick)
-            }
-        }.value
+        null
+    }
+    val otpClick = { code: String -> currentOnOtpClick.value(code) }
+    // Resolve before the first paint, as hiding already does: an async resolve
+    // painted the plain body first and the OTP / tracking-code highlight popped
+    // in a frame or two later. Detection and URL spans are cached, so the
+    // composition thread pays only for the first sighting of a body.
+    val base = remember(
+        body, hide, highlight, textColor, linkColor, phoneRegion, onPhoneClick != null
+    ) {
+        if (hide) {
+            val redacted = hideUrls(body)
+            styledBody(
+                redacted,
+                linkColor,
+                emptyMap(),
+                null,
+                null,
+                phoneRanges(redacted, phoneRegion, onPhoneClick != null),
+                phoneClick
+            )
+        } else {
+            val urls = if (highlight) urlSpans(body) else emptyMap()
+            styledBody(
+                body,
+                linkColor,
+                urls,
+                onLinkClick = { url -> currentOnLinkClick.value(url) },
+                onOtpClick = otpClick,
+                phones = phoneRanges(body, phoneRegion, onPhoneClick != null),
+                onPhoneClick = phoneClick
+            )
+        }
     }
     if (searchQuery == null) return base
     // The search tint is layered on the finished text: it is the only style that
     // animates, and re-running Linkify every animation frame would be wasteful.
-    return remember(base, searchQuery, searchBackground) {
+    return remember(base, searchQuery, searchBackground, searchOnBackground) {
         val builder = AnnotatedString.Builder(base)
         MessageSearch.ranges(base.text, searchQuery).forEach { r ->
-            builder.addStyle(SpanStyle(background = searchBackground), r.first, r.last + 1)
+            builder.addStyle(
+                SpanStyle(background = searchBackground, color = searchOnBackground),
+                r.first,
+                r.last + 1
+            )
         }
         builder.toAnnotatedString()
     }
@@ -3312,7 +3663,10 @@ private fun styledBody(
     body: String,
     linkColor: Color,
     urls: Map<IntRange, String>,
-    onLinkClick: ((String) -> Unit)?
+    onLinkClick: ((String) -> Unit)?,
+    onOtpClick: ((String) -> Unit)? = null,
+    phones: List<IntRange> = emptyList(),
+    onPhoneClick: ((String) -> Unit)? = null
 ): AnnotatedString {
     val iso = BidiText.isolateNumberRuns(body, urls.keys.toList())
     android.util.Log.d(
@@ -3334,13 +3688,67 @@ private fun styledBody(
         out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
         out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
     }
-    OtpDetector.findRanges(body)
+    val otpRanges = OtpDetector.findRanges(body)
         .filter { r -> urls.keys.none { s -> r.first >= s.first && r.last <= s.last } }
-        .forEach { r ->
+    otpRanges.forEach { r ->
             val range = iso.remap(r)
             out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
             out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+            // Tap the highlighted code to copy just it (the moment OTP
+            // highlighting exists for); the pure offset rule is OtpTapCopy.
+            onOtpClick?.let { onClick ->
+                out.addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "otp",
+                        linkInteractionListener = { onClick(body.substring(r)) }
+                    ),
+                    range.first, range.last + 1
+                )
+            }
         }
+    android.util.Log.d("BubblePhone", "ranges=${phones.size}")
+    if (onPhoneClick != null) {
+        phones.filter { r ->
+            urls.keys.none { s -> r.first >= s.first && r.last <= s.last } &&
+                otpRanges.none { s -> r.first <= s.last && s.first <= r.last }
+        }.forEach { r ->
+            val range = iso.remap(r)
+            out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
+            out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+            out.addLink(
+                LinkAnnotation.Clickable(
+                    tag = "phone",
+                    linkInteractionListener = {
+                        android.util.Log.d("BubblePhone", "clicked=${body.substring(r)}")
+                        onPhoneClick(body.substring(r))
+                    }
+                ),
+                range.first, range.last + 1
+            )
+        }
+    }
+    if (onPhoneClick != null && onOtpClick != null) {
+        CodeDetector.findRanges(body)
+            .filter { r ->
+                urls.keys.none { s -> r.first >= s.first && r.last <= s.last } &&
+                    otpRanges.none { s -> r.first <= s.last && s.first <= r.last } &&
+                    phones.none { s -> r.first <= s.last && s.first <= r.last }
+            }
+            .forEach { r ->
+                val range = iso.remap(r)
+                out.addStyle(SpanStyle(color = linkColor), range.first, range.last + 1)
+                out.addStyle(SpanStyle(textDecoration = TextDecoration.Underline), range.first, range.last + 1)
+                out.addLink(
+                    LinkAnnotation.Clickable(
+                        tag = "code",
+                        linkInteractionListener = {
+                            onOtpClick(body.substring(r).filter { it.isLetterOrDigit() })
+                        }
+                    ),
+                    range.first, range.last + 1
+                )
+            }
+    }
     return out.toAnnotatedString()
 }
 
@@ -3377,7 +3785,7 @@ internal fun LinkWarningDialog(url: String, onDismiss: () -> Unit, onOpen: () ->
                 TextButton(onClick = {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                             as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.chat_link_label), url))
+                    com.anindra.messages.data.SensitiveClipboard.copySensitive(context, context.getString(R.string.chat_link_label), url)
                     Toast.makeText(context, context.getString(R.string.chat_link_copied), Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }) { Text(stringResource(R.string.chat_copy_link)) }
@@ -3503,6 +3911,7 @@ fun MessageRow(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     var pendingUrl by remember { mutableStateOf<String?>(null) }
+
     val isLockedAndHidden = msg.locked && !isUnlocked
     val displayBody = if (isLockedAndHidden) "@Lock" else msg.body
     val bodyText = rememberLinkedText(
@@ -3510,7 +3919,18 @@ fun MessageRow(
         highlightLinks && !isLockedAndHidden,
         hideLinks && !isLockedAndHidden,
         onLinkClick = { pendingUrl = it },
-        textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface
+        textColor = if (isSelected) cs.onSelectedBubble else if (msg.isMe) cs.onPrimaryContainer else cs.onSurface,
+        linksEnabled = !isSelected,
+        onPhoneClick = if (highlightLinks && !isLockedAndHidden) {
+            { number ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            null
+        }
     )
 
     // cache derived text/sim so an unlock doesn't recompute row allocations
@@ -3550,7 +3970,6 @@ fun MessageRow(
             openUrl(context, url)
         }
     }
-
     Column(
         horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
         modifier = Modifier.fillMaxWidth()
@@ -3696,9 +4115,15 @@ internal fun ImagePreview(
     uri: String,
     onDismiss: () -> Unit,
     onSave: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pages: List<String> = emptyList(),
+    pageIndex: Int = -1,
+    onPageChange: ((Int) -> Unit)? = null
 ) {
     BackHandler(onBack = onDismiss)
+    LaunchedEffect(uri) {
+        android.util.Log.d("ImageViewer", "uri=$uri")
+    }
     var scale by remember(uri) { mutableFloatStateOf(ViewerZoom.MIN) }
     var offset by remember(uri) { mutableStateOf(Offset.Zero) }
     var viewport by remember(uri) { mutableStateOf(Size.Zero) }
@@ -3767,6 +4192,28 @@ internal fun ImagePreview(
                             )
                         )
                     }
+                }
+                // Swipe to the next/previous picture while fitted (#669);
+                // while zoomed the same drag pans instead, handled above.
+                .pointerInput(uri, pageIndex, pages) {
+                    if (onPageChange == null || pages.size <= 1) return@pointerInput
+                    val thresholdPx = 120.dp.toPx()
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            if (scale <= ViewerZoom.MIN + 0.01f) {
+                                totalDrag += dragAmount
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = {
+                            ViewerZoom.pageForDrag(totalDrag, thresholdPx, pageIndex, pages.size)
+                                ?.let(onPageChange)
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f }
+                    )
                 }
                 // A single tap still dismisses, but it has to be decided here:
                 // with a double tap registered, the detector holds the tap for
@@ -4012,6 +4459,12 @@ internal fun InputBar(
     /** Height the bar sits above. Null means the IME's guarded inset decides. */
     composerBottomInset: Dp? = null,
     showEmojiButton: Boolean = false,
+    /** False when the text leaves as MMS (a group thread): segment counts are
+     *  an SMS billing question there, not a length limit. */
+    showSmsSegmentCount: Boolean = true,
+    /** SIM provider whose continuation lengths apply to the segment count. */
+    segmentMccMnc: String? = null,
+    segmentCountryIso: String? = null,
     hasAttachments: Boolean = false,
     sims: List<SimCard> = emptyList(),
     currentSimId: Int = -1,
@@ -4031,6 +4484,18 @@ internal fun InputBar(
 ) {
     val context = LocalContext.current
     val reduceMotion = LocalReduceMotion.current
+    // The count is a billing question, so it stays out of an MMS draft and
+    // away from short texts; see SmsSegments for when it appears (#646).
+    val visibleSegmentCount =
+        if (showSmsSegmentCount && !hasAttachments && draft.isNotEmpty()) {
+            SmsSegments.count(draft, segmentMccMnc, segmentCountryIso)
+                .takeIf { SmsSegments.shouldShow(it) }
+        } else {
+            null
+        }
+    val hasLeadingButton = attachEnabled || showEmojiButton
+    val hasTrailingButton =
+        SimSwitcher.shouldShowSwitch(sims.size) || (showEmojiButton && attachEnabled)
     var recording by remember { mutableStateOf(false) }
     var arm by remember { mutableStateOf(VoiceArm.NONE) }
     // How far the slide has carried the bar's contents, in pixels; read only by
@@ -4106,6 +4571,22 @@ internal fun InputBar(
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
         }
+        if (visibleSegmentCount != null) {
+            val segmentCountDescription = stringResource(
+                R.string.chat_segment_count_desc,
+                visibleSegmentCount.remaining,
+                visibleSegmentCount.segments
+            )
+            Text(
+                text = "${visibleSegmentCount.remaining} · ${visibleSegmentCount.segments}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 12.dp, top = 8.dp, end = 12.dp)
+                    .semantics { contentDescription = segmentCountDescription }
+            )
+        }
         Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -4142,6 +4623,7 @@ internal fun InputBar(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (hasLeadingButton) {
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             if (!attachEnabled) {
                                 // The plus has nothing to open, so its slot
@@ -4207,6 +4689,13 @@ internal fun InputBar(
                                     )
                                 }
                             }
+                        }
+                        } else {
+                            // Neither button is drawn, so the draft takes the
+                            // slot: it starts past the pill's round edge
+                            // (the 28dp corner radius) instead of a reserved
+                            // 48dp empty slot (#651).
+                            Spacer(Modifier.width(28.dp))
                         }
                         Box(Modifier.weight(1f)) {
                             if (draft.isEmpty()) {
@@ -4274,7 +4763,9 @@ internal fun InputBar(
                                 )
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
+                        // With no trailing button the draft also stops past
+                        // the pill's round edge on this side (#651).
+                        Spacer(Modifier.width(if (hasTrailingButton) 8.dp else 28.dp))
                     }
                 if (recording) {
                         // Drawn over the field rather than in place of it: taking
@@ -4585,7 +5076,7 @@ internal fun InputBar(
                             initialValue = 0f,
                             targetValue = 1f,
                             animationSpec = infiniteRepeatable(
-                                animation = tween(900, easing = LinearEasing),
+                                animation = motionTween<Float>(false, 900, LinearEasing),
                                 repeatMode = RepeatMode.Reverse
                             ),
                             label = "recordHaloPulse"

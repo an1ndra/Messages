@@ -40,11 +40,16 @@
     <string name="owner_avatar_remove">사진 삭제</string>
     <string name="conversations_allow_sms_access">SMS 접근 허용</string>
     <string name="conversations_sms_permission">대화가 여기에 표시되도록 Messages에 SMS 읽기 권한이 필요합니다.</string>
+    <string name="conversations_empty">새 대화를 시작하면 여기에 표시됩니다</string>
+    <string name="conversations_archived_empty">보관된 대화가 여기에 표시됩니다</string>
 
     <string name="convo_close_search">검색 닫기</string>
     <string name="convo_back_to_inbox">받은 편지함으로 돌아가기</string>
     <string name="spam_empty">비우기</string>
-    <string name="spam_empty_confirm">이 탭의 모든 %d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">이 탭의 모든 %1$d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</item>
+        <item quantity="other">이 탭의 모든 %1$d개 항목이 삭제되며, 이 작업은 취소할 수 없습니다.</item>
+    </plurals>
     <string name="spam_conversation_deleted">차단된 대화 삭제됨</string>
     <string name="spam_conversations_cleared">차단된 대화가 모두 삭제됨</string>
     <string name="spam_messages_cleared">차단된 메시지가 모두 삭제됨</string>
@@ -53,6 +58,8 @@
     <string name="convo_pinned">고정했습니다</string>
     <string name="convo_unpinned">고정을 해제했습니다</string>
     <string name="convo_blocked">번호를 차단했습니다</string>
+    <string name="convo_cannot_call">이 발신자에게 전화할 수 없습니다</string>
+    <string name="convo_cannot_call_group">그룹 채팅에는 전화할 수 없습니다</string>
     <string name="search_scope_all">전체</string>
     <string name="search_scope_unread">읽지 않음</string>
     <string name="search_scope_starred">별표 표시</string>
@@ -81,4 +88,11 @@
     <string name="inbox_rules_pattern_hint">키워드 또는 발신자</string>
     <string name="settings_inbox_categories_title">카테고리 표시</string>
     <string name="settings_inbox_categories_subtitle">기본 화면의 카테고리 탭</string>
+    <string name="spam_allow_sender">발신자 허용</string>
+    <string name="keywords_allowed_title">허용된 발신자</string>
+    <string name="access_open_message">메시지 열기</string>
+
+    <string name="search_category_places">장소</string>
+    <string name="search_category_links">링크</string>
+    <string name="fast_scroll_rail_description">%1$s, %3$d개 중 %2$d번째</string>
 </resources>

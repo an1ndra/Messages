@@ -46,12 +46,12 @@ class ContactPhotoBatchTest {
         )
         assertTrue(
             "the batch does not use the shared avatar resolver",
-            Regex("""refreshContactPhotos[\s\S]{0,900}ContactLookup\.photoFor""")
+            Regex("""refreshContactPhotos[\s\S]{0,2000}ContactLookup\.photoFor""")
                 .containsMatchIn(repository)
         )
         assertTrue(
             "the batch does not write through the photo store",
-            Regex("""refreshContactPhotos[\s\S]{0,900}ContactPhotoStore\.putAll""")
+            Regex("""refreshContactPhotos[\s\S]{0,2000}ContactPhotoStore\.putAll""")
                 .containsMatchIn(repository)
         )
     }

@@ -1,6 +1,10 @@
 package com.anindra.messages.ui
 
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.animateListItem
+
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberUpdatedState
 
 import android.widget.Toast
@@ -90,9 +94,10 @@ fun TrashScreen(
     messageListState: LazyListState = rememberLazyListState()
 ) {
     BackHandler(onBack = onBack)
-    val conversations by vm.trashedConversations().collectAsState(initial = emptyList())
-    val messages by vm.trashedMessages().collectAsState(initial = emptyList())
+    val conversations by vm.trashedConversations().collectAsStateWithLifecycle(emptyList())
+    val messages by vm.trashedMessages().collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var trashDays by remember(vm.settings.revision) { mutableStateOf(vm.settings.retentionTrashDays) }
@@ -163,7 +168,7 @@ fun TrashScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                     ) {
                         items(conversations, key = { it.id }) { convo ->
-                            Column(Modifier.animateItem()) {
+                            Column(Modifier.animateListItem(this, reduceMotion)) {
                             TrashRow(
                                 convo = convo,
                                 onRestore = { vm.restoreFromTrash(convo.id) },
@@ -189,7 +194,7 @@ fun TrashScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                     ) {
                         items(messages, key = { it.id }) { msg ->
-                            Column(Modifier.animateItem()) {
+                            Column(Modifier.animateListItem(this, reduceMotion)) {
                             TrashMessageRow(
                                 msg = msg,
                                 onRestore = { vm.restoreMessage(msg.id) },
@@ -211,10 +216,7 @@ fun TrashScreen(
                 title = { Text(stringResource(R.string.trash_empty)) },
                 text = {
                     DialogText(
-                        String.format(
-                            context.getString(R.string.trash_empty_confirm),
-                            conversations.size + messages.size
-                        )
+                        context.resources.getQuantityString(R.plurals.trash_empty_confirm, conversations.size + messages.size, conversations.size + messages.size)
                     )
                 },
                 confirmButton = {

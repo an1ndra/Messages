@@ -21,7 +21,7 @@ class SingleBackExitTest {
     @Test
     fun theInboxBackHandlerFinishesTheActivity() {
         val handler = source.substringAfter(
-            "BackHandler(enabled = backHandled && !selectionActive && !searching && !showArchived)"
+            "BackHandler(enabled = backHandled && !selectionActive && !searching && !archivedOpen)"
         ).substringBefore("BackHandler(")
         assertTrue(
             "the inbox Back handler should finish the activity:\n$handler",

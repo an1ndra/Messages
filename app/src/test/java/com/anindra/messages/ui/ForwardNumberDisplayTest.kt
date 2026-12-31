@@ -38,6 +38,15 @@ class ForwardNumberDisplayTest {
     }
 
     @Test
+    fun alphanumericSenderIdsAreKeptWhole() {
+        // Blocked senders such as "Digikala" or "X1 INFO" are not phone
+        // numbers; stripping them to digits left blank rows (#691).
+        assertEquals("Digikala", painted("Digikala"))
+        assertEquals("X1 INFO", painted("X1 INFO"))
+        assertEquals("DK-AIRCEL", painted("DK-AIRCEL"))
+    }
+
+    @Test
     fun aShortCodeKeepsItsDigitsTogether() {
         assertEquals("198", painted("198"))
         assertEquals("199", painted("199"))

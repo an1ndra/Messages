@@ -53,6 +53,10 @@ object SearchFilters {
     ) {
         val hasMessageFilters: Boolean
             get() = hasAttachment || before != null || after != null
+
+        /** Any operator at all — the chips row shows exactly when this holds. */
+        val hasAnyFilter: Boolean
+            get() = from != null || hasMessageFilters
     }
 
     fun parse(query: String): Parsed {

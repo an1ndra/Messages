@@ -44,6 +44,26 @@ class BadgeAndBackupWiringTest {
     }
 
     @Test
+    fun channelsAreReconciledBeforeTheColdStartRepost() {
+        // Migrating a channel deletes and recreates it, and the platform
+        // cancels every live notification on a deleted channel — so the
+        // category and per-chat passes have to run before the repost, or the
+        // cards the repost just posted are wiped by their own channels (#604).
+        val ensure = application.indexOf("ensureChannels(this@MessagesApplication")
+        val sync = application.indexOf("syncNotificationChannels(this@MessagesApplication)")
+        val repost = application.indexOf("repostUnread(this@MessagesApplication, onlyMissing = true)")
+        assertTrue("the category channels are not ensured at launch", ensure >= 0)
+        assertTrue(
+            "ensureChannels must run before the repost",
+            ensure < repost
+        )
+        assertTrue(
+            "syncNotificationChannels must run before the repost",
+            sync in 0 until repost
+        )
+    }
+
+    @Test
     fun theRepostSkipsWhatTheUserAlreadyDealtWith() {
         assertTrue(
             "the decision lives in BadgePolicy, not inline",

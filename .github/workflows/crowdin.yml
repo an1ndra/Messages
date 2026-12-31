@@ -100,3 +100,25 @@ jobs:
           # default loses its [ci skip] tag, which suppresses a build per file.
           github_user_name: ${{ env.GIT_USER_NAME }}
           github_user_email: ${{ env.GIT_USER_EMAIL }}
+
+      # Crowdin still carries the old German "Spam und blockiert" wording, and
+      # every sync puts it back. Normalize the two folder labels before the
+      # branch is tested/merged so the sync PR cannot reintroduce the regression.
+      - name: Normalize intentional German blocked-folder labels
+        run: |
+          if ! git ls-remote --exit-code --heads origin l10n_crowdin >/dev/null 2>&1; then
+            echo "No l10n_crowdin branch to normalize"
+            exit 0
+          fi
+          git fetch origin l10n_crowdin
+          git checkout -B l10n_crowdin origin/l10n_crowdin
+          bash scripts/normalize-crowdin-translations.sh
+          if git diff --quiet -- app/src/main/res/values-de/strings_conversations.xml; then
+            echo "German blocked-folder labels already correct"
+            exit 0
+          fi
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+          git add app/src/main/res/values-de/strings_conversations.xml
+          git commit -m "fix(i18n): keep German blocked-folder labels"
+          git push origin HEAD:l10n_crowdin

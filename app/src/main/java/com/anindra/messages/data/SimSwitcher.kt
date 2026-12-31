@@ -7,7 +7,8 @@ object SimSwitcher {
      *  the first SIM when the saved id no longer matches any of them. */
     fun next(currentSubId: Int, sims: List<SimCard>): SimCard? {
         if (sims.isEmpty()) return null
-        val idx = sims.indexOfFirst { it.subscriptionId == currentSubId }
+        val wanted = SimSelection.normalize(currentSubId)
+        val idx = sims.indexOfFirst { it.subscriptionId == wanted }
         return sims[(idx + 1) % sims.size]
     }
 
@@ -21,7 +22,8 @@ object SimSwitcher {
      *  yield -1 and render as slot "0". */
     fun selectedIndex(currentSubId: Int, sims: List<SimCard>): Int {
         if (sims.isEmpty()) return 0
-        val idx = sims.indexOfFirst { it.subscriptionId == currentSubId }
+        val wanted = SimSelection.normalize(currentSubId)
+        val idx = sims.indexOfFirst { it.subscriptionId == wanted }
         return if (idx >= 0) idx else 0
     }
 }

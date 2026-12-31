@@ -30,13 +30,34 @@ class InboxSkeletonTest {
             val screen = src(path)
             assertTrue(
                 "$path: the skeleton must survive a running import",
-                Regex("""val loaded = minSkeletonShown &&[\s\S]{0,200}?conversations\.isNotEmpty\(\)""").containsMatchIn(screen)
+                Regex("""InboxLoadState\.loaded\([\s\S]{0,400}?hasConversations = conversations\.isNotEmpty\(\)""")
+                    .containsMatchIn(screen)
+            )
+            assertTrue(
+                "$path: and must wait for the first conversations emission",
+                screen.contains("conversationsEmitted = conversationsEmitted")
             )
             assertTrue(
                 "$path: and the progress bar is still wired to the same state",
                 screen.contains("syncProgress?.let")
             )
         }
+    }
+
+    @Test
+    fun aColdRelaunchSeedsTheListFromTheWarmedCache() {
+        assertTrue(
+            "Application warms the cache before the first Activity composes",
+            src("java/com/anindra/messages/MessagesApplication.kt").contains("repository.warmConversationCache()")
+        )
+        assertTrue(
+            "Repository keeps the last read to seed the first frame",
+            src("java/com/anindra/messages/data/Repository.kt").contains("fun cachedConversations()")
+        )
+        assertTrue(
+            "ViewModel exposes the seeded list",
+            src("java/com/anindra/messages/MainActivity.kt").contains("val cachedConversations")
+        )
     }
 
     @Test

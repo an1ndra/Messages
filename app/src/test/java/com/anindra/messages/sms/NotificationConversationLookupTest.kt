@@ -39,7 +39,7 @@ class NotificationConversationLookupTest {
         )
         assertTrue(
             "and be posted on it, not on a second lookup of the sender",
-            receiver.contains("NotificationHelper.show(context, address, body, conversationId = convoId)")
+            receiver.contains("NotificationHelper.show(context, address, body, conversationId = convoId, subId = subId)")
         )
     }
 

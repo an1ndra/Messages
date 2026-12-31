@@ -90,7 +90,7 @@ internal object MmsFacade {
         val profiles = profiles(app)
         val transport = SystemMmsTransport(
             fileProviderAuthority = app.packageName + ".fileprovider",
-            cacheDir = app.cacheDir,
+            cacheDir = java.io.File(app.cacheDir, "mms-staging").apply { mkdirs() },
             targets = AnnouncementRows,
             carrierProfiles = profiles,
             platform = SmsManagerMmsPlatform(app),

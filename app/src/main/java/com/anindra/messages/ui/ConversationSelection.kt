@@ -17,6 +17,10 @@ object ConversationSelection {
     fun toggle(selected: Set<Long>, id: Long): Set<Long> =
         if (id in selected) selected - id else selected + id
 
+    /** Rows a bulk action may touch: everything visible except sealed archive rows. */
+    fun selectableIds(visibleIds: List<Long>, sealedIds: Set<Long>): List<Long> =
+        visibleIds.filterNot { it in sealedIds }
+
     /** "Select all" takes every row the user can see right now, not the rows that
      *  happen to be in the database — a search or the archive view narrows it. */
     fun selectAll(visibleIds: List<Long>): Set<Long> = visibleIds.toSet()

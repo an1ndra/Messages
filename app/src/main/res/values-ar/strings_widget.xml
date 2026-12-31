@@ -7,5 +7,12 @@
     <string name="widget_locked_body">انقر للفتح</string>
     <string name="widget_list_description">المحادثات الأخيرة</string>
     <string name="widget_unread_description">رسائلك غير المقروءة</string>
-    <string name="widget_unread_content_description">%1$d غير مقروءة</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="zero">%1$d غير مقروءة</item>
+        <item quantity="one">%1$d غير مقروءة</item>
+        <item quantity="two">%1$d غير مقروءتين</item>
+        <item quantity="few">%1$d غير مقروءة</item>
+        <item quantity="many">%1$d غير مقروءة</item>
+        <item quantity="other">%1$d غير مقروءة</item>
+    </plurals>
 </resources>

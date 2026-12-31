@@ -138,7 +138,7 @@ class AttachTrayWiringTest {
         assertTrue(
             "the tray fades out faster than the keyboard rises, so it never sits " +
                 "over the keys",
-            chat.contains("fadeOut(tween(90))")
+            chat.contains("fadeOut(motionTween(reduceMotion, 90))")
         )
     }
 }

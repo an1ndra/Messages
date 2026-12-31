@@ -76,7 +76,10 @@ class RawAttachmentFitterTest {
 
     @Test
     fun anOversizedAttachmentIsReportedRatherThanTruncated() {
-        assertEquals(FitOutcome.TooLarge, fitter.fit(request(ByteArray(5_000), 1_000)))
+        assertEquals(
+            FitOutcome.TooLarge(com.anindra.messages.mms.spi.TooLargeReason.VIDEO_OVER_BUDGET),
+            fitter.fit(request(ByteArray(5_000), 1_000)),
+        )
     }
 
     @Test
@@ -86,7 +89,10 @@ class RawAttachmentFitterTest {
 
     @Test
     fun noBudgetIsTooLargeEvenForTinyInput() {
-        assertEquals(FitOutcome.TooLarge, fitter.fit(request(ByteArray(1), 0)))
+        assertEquals(
+            FitOutcome.TooLarge(com.anindra.messages.mms.spi.TooLargeReason.NO_BUDGET),
+            fitter.fit(request(ByteArray(1), 0)),
+        )
     }
 
     @Test
@@ -128,7 +134,7 @@ class DefaultAttachmentFitterRoutingTest {
         var calls = 0
         override fun fit(request: com.anindra.messages.mms.spi.FitRequest): FitOutcome {
             calls++
-            return FitOutcome.TooLarge
+            return FitOutcome.TooLarge()
         }
     }
 }

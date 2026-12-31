@@ -39,10 +39,15 @@
     <string name="owner_avatar_remove">Supprimer la photo</string>
     <string name="conversations_allow_sms_access">Autoriser l\'accès SMS</string>
     <string name="conversations_sms_permission">Messages a besoin de la permission pour lire vos SMS afin que vos conversations apparaissent ici.</string>
+    <string name="conversations_empty">Dès que vous démarrez une nouvelle conversation, elle apparaît ici</string>
+    <string name="conversations_archived_empty">Les conversations archivées apparaissent ici</string>
     <string name="convo_close_search">Fermer la recherche</string>
     <string name="convo_back_to_inbox">Retour à la boîte de réception</string>
     <string name="spam_empty">Vider</string>
-    <string name="spam_empty_confirm">Cela supprimera les %d éléments de cet onglet. Cette action est irréversible.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Cela supprimera %1$d élément de cet onglet. Cette action est irréversible.</item>
+        <item quantity="other">Cela supprimera les %1$d éléments de cet onglet. Cette action est irréversible.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Conversation bloquée supprimée</string>
     <string name="spam_conversations_cleared">Conversations bloquées vidées</string>
     <string name="spam_messages_cleared">Messages bloqués vidés</string>
@@ -51,6 +56,8 @@
     <string name="convo_pinned">Épinglé</string>
     <string name="convo_unpinned">Désépinglé</string>
     <string name="convo_blocked">Numéro bloqué</string>
+    <string name="convo_cannot_call">Impossible d\'appeler cet expéditeur</string>
+    <string name="convo_cannot_call_group">Impossible d\'appeler une conversation de groupe</string>
     <string name="search_scope_all">Tous</string>
     <string name="search_scope_unread">Non lus</string>
     <string name="search_scope_starred">Favoris</string>
@@ -79,4 +86,11 @@
     <string name="inbox_rules_pattern_hint">Mot ou expéditeur</string>
     <string name="settings_inbox_categories_title">Afficher les catégories</string>
     <string name="settings_inbox_categories_subtitle">Onglets des catégories sur l\'écran principal</string>
+    <string name="spam_allow_sender">Autoriser l\'expéditeur</string>
+    <string name="keywords_allowed_title">Expéditeurs autorisés</string>
+    <string name="access_open_message">Ouvrir le message</string>
+
+    <string name="search_category_places">Lieux</string>
+    <string name="search_category_links">Liens</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d sur %3$d</string>
 </resources>

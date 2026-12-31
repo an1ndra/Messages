@@ -291,6 +291,22 @@ class MmsSupportTest {
         assertEquals("hi", content.body)
     }
 
+    /** A text part is stored as the network declared it, so the picture caption
+     *  can be a Latin-1 read of UTF-8 and is read again here (#652). */
+    @Test
+    fun readsAMangledCaptionAgain() {
+        val caption = "Wordle 2,002 4/6*\n\n⬛⬛🟨⬛⬛"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
     @Test
     fun readsAVoiceNotePartInsteadOfCallingItUnsupported() {
         val content = MmsSupport.content(listOf(
@@ -326,9 +342,10 @@ class MmsSupportTest {
         ))
         assertEquals("image", content.mediaType)
         assertEquals(4L, content.mediaId)
-        // The audio part is still present, but only one attachment is shown, so
-        // it is reported rather than silently dropped.
-        assertEquals(1, content.omittedParts)
+        // The audio part is now a row of its own (voice notes must not be
+        // dropped on import), so nothing is omitted any more.
+        assertEquals(0, content.omittedParts)
+        assertEquals(listOf(3L), content.audioIds)
     }
 
     @Test
@@ -376,6 +393,115 @@ class MmsSupportTest {
         assertFalse(MmsSupport.acceptsTextChunk(MmsSupport.MAX_TEXT_BYTES, 1))
         assertFalse(MmsSupport.acceptsTextChunk(-1, 1))
         assertEquals("café", MmsSupport.decodeText(byteArrayOf(99, 97, 102, -23), 4))
+    }
+
+    /** #666: charset 38 is EUC-KR in the WAP table the provider stores. */
+    @Test
+    fun decodesKoreanAndJapaneseTextParts() {
+        val korean = "안녕하세요"
+        assertEquals(
+            korean,
+            MmsSupport.decodeText(korean.toByteArray(java.nio.charset.Charset.forName("EUC-KR")), 38)
+        )
+        val japanese = "こんにちは"
+        assertEquals(
+            japanese,
+            MmsSupport.decodeText(japanese.toByteArray(java.nio.charset.Charset.forName("EUC-JP")), 18)
+        )
+    }
+
+    /** The :mms charset table must decode every MIBenum the same way
+     *  [MmsSupport.decodeText] does, or the provider store writes corrupted
+     *  text before the reader ever sees it (#666 follow-up). */
+    @Test
+    fun charsetTableAgreesWithDecodeText() {
+        val samples = listOf(
+            Triple(0, "héllo", "UTF-8"),
+            Triple(4, "café", "ISO-8859-1"),
+            Triple(17, "あいう", "Shift_JIS"),
+            Triple(18, "こんにちは", "EUC-JP"),
+            Triple(37, "안녕하세요", "ISO-2022-KR"),
+            Triple(38, "안녕하세요", "EUC-KR"),
+            Triple(39, "こんにちは", "ISO-2022-JP"),
+            Triple(40, "こんにちは", "ISO-2022-JP-2"),
+            Triple(106, "héllo", "UTF-8"),
+            Triple(113, "你好世界", "GBK"),
+            Triple(114, "你好世界", "GB18030"),
+            Triple(2025, "你好世界", "GB2312"),
+            Triple(2026, "您好世界", "Big5"),
+            Triple(2101, "您好世界", "Big5-HKSCS"),
+            Triple(1000, "안녕하세요", "UTF-16BE"),
+            Triple(1013, "안녕하세요", "UTF-16BE"),
+            Triple(1014, "안녕하세요", "UTF-16LE"),
+            Triple(1015, "안녕하세요", "UTF-16"),
+        )
+        for ((code, text, encoding) in samples) {
+            val bytes = text.toByteArray(java.nio.charset.Charset.forName(encoding))
+            assertEquals(
+                "MIBenum $code",
+                MmsSupport.decodeText(bytes, code),
+                String(bytes, com.anindra.messages.mms.pdu.CharacterSets.charsetFor(code)),
+            )
+        }
+    }
+
+    /** The rest of the WAP well-known table AOSP decodes: a declared charset
+     *  must never throw, or the whole MMS is skipped on the file path. */
+    @Test
+    fun decodesTheWellKnownCharsetTable() {
+        fun roundTrip(code: Int, charset: String, text: String) {
+            assertEquals(
+                text,
+                MmsSupport.decodeText(text.toByteArray(java.nio.charset.Charset.forName(charset)), code)
+            )
+        }
+        roundTrip(5, "ISO-8859-2", "Zażółć gęślą jaźń")
+        roundTrip(8, "ISO-8859-5", "Привет")
+        roundTrip(9, "ISO-8859-6", "مرحبا")
+        roundTrip(10, "ISO-8859-7", "Γειά σου")
+        roundTrip(11, "ISO-8859-8", "שלום")
+        roundTrip(12, "ISO-8859-9", "Türkçe ğüş")
+        roundTrip(37, "ISO-2022-KR", "안녕하세요")
+        roundTrip(39, "ISO-2022-JP", "こんにちは")
+        roundTrip(113, "GBK", "你好世界")
+        roundTrip(114, "GB18030", "你好世界")
+        roundTrip(2025, "GB2312", "你好世界")
+        roundTrip(2101, "Big5-HKSCS", "您好世界")
+        // Codes without a sample above still have to decode, not throw.
+        for (code in listOf(6, 7, 40)) {
+            assertEquals("abc", MmsSupport.decodeText("abc".toByteArray(), code))
+        }
+    }
+
+    /** A Polish caption stored as Windows-1252 UTF-8 bytes is read again
+     *  (#670). */
+    @Test
+    fun readsAMangledPolishCaptionAgain() {
+        val caption = "Byłeś w Żorach, żądam więcej"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.Charset.forName("windows-1252"),
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
+    }
+
+    /** A Korean caption stored as Latin-1 EUC-KR bytes is read again (#666). */
+    @Test
+    fun readsAMangledKoreanCaptionAgain() {
+        val caption = "사진을 첨부했습니다"
+        val broken = String(
+            caption.toByteArray(java.nio.charset.Charset.forName("EUC-KR")),
+            java.nio.charset.StandardCharsets.ISO_8859_1,
+        )
+        val content = MmsSupport.content(listOf(
+            MmsSupport.Part(1, "image/jpeg"),
+            MmsSupport.Part(2, "text/plain", broken)
+        ))
+        assertEquals(caption, content.body)
     }
 
     @Test

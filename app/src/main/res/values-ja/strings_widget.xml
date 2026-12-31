@@ -7,5 +7,8 @@
     <string name="widget_locked_body">タップしてロック解除</string>
     <string name="widget_list_description">最近の会話</string>
     <string name="widget_unread_description">未読メッセージ</string>
-    <string name="widget_unread_content_description">未読 %1$d</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">未読 %1$d</item>
+        <item quantity="other">未読 %1$d</item>
+    </plurals>
 </resources>

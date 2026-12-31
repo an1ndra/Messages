@@ -29,7 +29,10 @@
     <string name="keywords_empty">Noch keine blockierten Stichwörter.</string>
     <string name="keywords_remove">Stichwort entfernen</string>
     <string name="keywords_subtitle_none">Keine</string>
-    <string name="keywords_subtitle_count">%1$d blockiert</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d blockiert</item>
+        <item quantity="other">%1$d blockiert</item>
+    </plurals>
     <string name="diagnostics_title">Diagnose</string>
     <string name="diagnostics_subtitle">Geräte- und App-Diagnose zur Fehlersuche</string>
     <string name="diagnostics_save">Speichern</string>

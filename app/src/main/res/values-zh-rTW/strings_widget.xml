@@ -7,5 +7,8 @@
     <string name="widget_locked_body">輕觸即可解鎖</string>
     <string name="widget_list_description">最近的對話</string>
     <string name="widget_unread_description">未讀訊息</string>
-    <string name="widget_unread_content_description">%1$d 則未讀</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d 則未讀</item>
+        <item quantity="other">%1$d 則未讀</item>
+    </plurals>
 </resources>

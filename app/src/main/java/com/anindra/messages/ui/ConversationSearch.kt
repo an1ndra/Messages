@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.data.Conversation
+import com.anindra.messages.data.ConversationSearchMatch
 import com.anindra.messages.AppViewModel
 import com.anindra.messages.data.AddressIdentity
 import com.anindra.messages.data.CalendarSystem
@@ -32,7 +33,45 @@ import kotlinx.coroutines.delay
  */
 
 /** Long enough to coalesce a burst of typing, short enough to feel immediate. */
-private const val SEARCH_DEBOUNCE_MS = 180L
+internal const val SEARCH_DEBOUNCE_MS = 180L
+
+/**
+ * When a typed draft is worth a database write. The chat persists a draft
+ * only on leaving it, so a process death mid-typing lost everything; the
+ * autosave writes the same value after a quiet pause instead, and never
+ * before the stored draft has loaded (which would blank it).
+ */
+object DraftAutosave {
+    const val DEBOUNCE_MS = 400L
+
+    fun shouldSave(
+        loaded: Boolean,
+        current: String,
+        lastSaved: String,
+        nowMillis: Long,
+        lastSaveMillis: Long,
+        debounceMs: Long = DEBOUNCE_MS
+    ): Boolean = loaded && current != lastSaved &&
+        nowMillis - lastSaveMillis >= debounceMs
+
+    /** Leaving the chat flushes at once, debounce or not. */
+    fun shouldSaveOnLeave(loaded: Boolean, current: String, lastSaved: String): Boolean =
+        loaded && current != lastSaved
+}
+
+/**
+ * The code under a tap in a bubble. OTP ranges are painted underlined, so
+ * tapping one copies it; this is the pure half — which detected code (if
+ * any) a tap offset lands in, and the text that goes to the clipboard.
+ */
+object OtpTapCopy {
+    fun codeAt(body: String, offset: Int): String? =
+        OtpDetector.findRanges(body)
+            .firstOrNull { offset in it }
+            ?.let { body.substring(it) }
+
+    fun clipboardText(code: String): String = code.trim()
+}
 
 /**
  * A query with its operators understood: the text the search should match,
@@ -91,7 +130,7 @@ fun SearchFilterChips(
     onRemove: (SearchFilters.FilterKind) -> Unit
 ) {
     val f = resolved.parsed.filters
-    if (!f.hasAttachment && f.from == null && f.before == null && f.after == null) return
+    if (!f.hasAnyFilter) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(horizontal = 12.dp)
@@ -170,36 +209,49 @@ private fun dayLabel(day: com.anindra.messages.data.CalendarDayInput): String =
  */
 class HeldMessageMatches {
     private var settledQuery: String = ""
-    private var settled: Set<Long> = emptySet()
+    private var settled: Map<Long, ConversationSearchMatch?> = emptyMap()
 
     /** A blank query has no matches at all and clears immediately. */
     fun onQueryStarted(query: String) {
         if (query.isBlank()) {
             settledQuery = ""
-            settled = emptySet()
+            settled = emptyMap()
         }
     }
 
     fun onResultArrived(query: String, ids: Set<Long>) {
+        onResultArrived(query, ids.associateWith { null })
+    }
+
+    fun onResultArrived(query: String, matches: Map<Long, ConversationSearchMatch?>) {
         settledQuery = query
-        settled = ids
+        settled = matches
     }
 
     /** Ids to filter with right now, including while a new query is in flight. */
-    fun current(): Set<Long> = settled
+    fun current(): Set<Long> = settled.keys
+
+    /** Matching-message previews keyed by conversation id. */
+    fun currentAll(): Map<Long, ConversationSearchMatch?> = settled
 
     /** True once [current] is known to belong to [query]. */
     fun isSettledFor(query: String): Boolean = settledQuery == query
 }
 
 /**
- * Conversation ids with a hit anywhere in their history, for the active
- * [resolved] query. Shared by both conversation lists.
+ * Per-conversation matching message for the active [resolved] query. The map's
+ * keys are the conversations with a hit anywhere in their history; each value
+ * is the newest visible hit to show under the contact name (null when only a
+ * filter matched a locked body, so the row falls back to the masked snippet).
+ * Shared by both conversation lists.
  */
 @Composable
-fun rememberMessageMatchIds(vm: AppViewModel, resolved: ResolvedSearchQuery): Set<Long> {
+fun rememberMessageMatches(
+    vm: AppViewModel,
+    resolved: ResolvedSearchQuery
+): Map<Long, ConversationSearchMatch?> {
     val held = remember { HeldMessageMatches() }
-    var ids by remember { mutableStateOf(emptySet<Long>()) }
+    var matches by remember { mutableStateOf<Map<Long, ConversationSearchMatch?>>(emptyMap()) }
     // Keyed on the setting too: a toggle has to re-answer the same query, and
     // the visibility rule reads it on the repository side.
     val hideLinks = vm.settings.hideLinks
@@ -210,23 +262,31 @@ fun rememberMessageMatchIds(vm: AppViewModel, resolved: ResolvedSearchQuery): Se
         // surviving, which would over-include if a letter is typed mid-number.
         if (AddressIdentity.isNumberQuery(resolved.text)) {
             held.onQueryStarted("")
-            ids = emptySet()
+            matches = emptyMap()
             return@LaunchedEffect
         }
         held.onQueryStarted(resolved.text)
         if (resolved.text.isBlank() && resolved.messageFilters == null) {
-            ids = held.current()
+            matches = held.currentAll()
             return@LaunchedEffect
         }
         delay(SEARCH_DEBOUNCE_MS)
-        vm.conversationIdsMatchingMessage(resolved.text, hideLinks, resolved.messageFilters)
+        vm.conversationMessageMatches(resolved.text, hideLinks, resolved.messageFilters)
             .collect {
                 held.onResultArrived(resolved.text, it)
-                ids = held.current()
+                matches = held.currentAll()
             }
     }
-    return ids
+    return matches
 }
+
+/**
+ * Conversation ids with a hit anywhere in their history, for the active
+ * [resolved] query. Shared by both conversation lists.
+ */
+@Composable
+fun rememberMessageMatchIds(vm: AppViewModel, resolved: ResolvedSearchQuery): Set<Long> =
+    rememberMessageMatches(vm, resolved).keys
 
 /**
  * The conversations the list should show: inbox or archive, filtered by the
@@ -239,9 +299,12 @@ fun rememberSearchResults(
     resolved: ResolvedSearchQuery,
     unreadAtTop: Boolean,
     hideLinks: Boolean,
-    messageMatchIds: Set<Long>
+    messageMatchIds: Set<Long>,
+    showArchivedInMain: Boolean = false,
+    archivedSealed: Boolean = false
 ): List<Conversation> = remember(
-    conversations, showArchived, resolved, unreadAtTop, hideLinks, messageMatchIds
+    conversations, showArchived, resolved, unreadAtTop, hideLinks, messageMatchIds,
+    showArchivedInMain, archivedSealed
 ) {
     // Ranked after the sort, not before: unread-at-top re-sorts the whole list,
     // so a contact put first beforehand would be moved back down by it.
@@ -250,7 +313,9 @@ fun rememberSearchResults(
             ConversationList.filter(
                 conversations, showArchived, resolved.text, messageMatchIds,
                 { if (hideLinks) hideUrls(it.snippet) else it.snippet },
-                snippetIsAMatch = resolved.messageFilters == null
+                snippetIsAMatch = resolved.messageFilters == null,
+                showArchivedInMain = showArchivedInMain,
+                archivedSealed = archivedSealed
             )
                 .let { list ->
                     resolved.from?.let { from ->

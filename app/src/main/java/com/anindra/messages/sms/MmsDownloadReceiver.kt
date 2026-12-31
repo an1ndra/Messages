@@ -58,7 +58,8 @@ class MmsDownloadReceiver : BroadcastReceiver() {
                     NotificationHelper.show(
                         context, mms.address, mms.body, mms.imageUri, audio = mms.isAudio,
                         contact = mms.isContact,
-                        conversationId = mms.conversationId
+                        conversationId = mms.conversationId,
+                        subId = mms.subId
                     )
                 }
             } catch (t: Throwable) {

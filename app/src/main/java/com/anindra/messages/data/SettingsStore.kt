@@ -36,6 +36,9 @@ class SettingsStore(context: Context) {
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    /** Re-reads settings after a restore wrote the preferences directly. */
+    fun refresh() { _revision.value++ }
+
     companion object {
         private const val PREFS_NAME = "messages_settings"
 
@@ -44,6 +47,7 @@ class SettingsStore(context: Context) {
         const val THEME_DARK = "dark"
         const val THEME_AMOLED = "amoled"
         const val THEME_DYNAMIC = "dynamic"
+        const val THEME_DYNAMIC_AMOLED = "dynamic_amoled"
 
         const val KEY_THEME = "theme_mode"
         const val KEY_CALENDAR = "calendar_system"
@@ -53,6 +57,9 @@ class SettingsStore(context: Context) {
         const val KEY_SIM_SUBSCRIPTION_ID = "sim_subscription_id"
         const val KEY_PINNED_ENABLED = "pinned_enabled"
         const val KEY_ARCHIVING_ENABLED = "archiving_enabled"
+        const val KEY_SHOW_ARCHIVED_IN_MAIN = "show_archived_in_main"
+        const val KEY_ARCHIVE_LOCK_ENABLED = "archive_lock_enabled"
+        const val KEY_APP_ICON_CLASSIC = "app_icon_classic"
         const val KEY_ARCHIVE_INBOUND_CHOICE_ASKED = "archive_inbound_choice_asked"
         const val KEY_KEEP_ARCHIVED_ON_INBOUND = "keep_archived_on_inbound"
         const val KEY_SWIPE_ACTIONS_ENABLED = "swipe_actions_enabled"
@@ -81,6 +88,13 @@ class SettingsStore(context: Context) {
         const val KEY_ALPHANUMERIC_REPAIR_DONE = "alphanumeric_repair_done"
         const val KEY_FABRICATED_ADDRESS_REPAIR_DONE = "fabricated_address_repair_done"
         const val KEY_GROUP_THREAD_REPAIR_DONE = "group_thread_repair_done"
+        const val KEY_MOJIBAKE_REPAIR_DONE = "mojibake_repair_done"
+        const val KEY_EUC_KR_REPAIR_DONE = "euc_kr_repair_done"
+        const val KEY_CJK_REPAIR_DONE = "cjk_repair_done"
+        const val KEY_CP1252_REPAIR_DONE = "cp1252_repair_done"
+        const val KEY_PROVIDER_MOJIBAKE_REPAIR_DONE = "provider_mojibake_repair_done"
+        const val KEY_REACTION_NOTICE_REPAIR_DONE = "reaction_notice_repair_done"
+        const val KEY_REACTION_NOTICE_REPAIR_V2_DONE = "reaction_notice_repair_v2_done"
         const val KEY_PHONE_REGION = "phone_region"
         const val KEY_SEND_SOUND = "send_sound_enabled"
         const val KEY_RECEIVE_SOUND = "receive_sound_enabled"
@@ -91,6 +105,8 @@ class SettingsStore(context: Context) {
         const val KEY_SUGGESTED_REPLIES = "suggested_replies_enabled"
         const val KEY_SHOW_SIM_INDICATOR = "show_sim_indicator"
         const val KEY_EMOJI_BUTTON = "emoji_button_enabled"
+        const val KEY_SPAM_SCORING_ENABLED = "spam_scoring_enabled"
+        const val KEY_EMOJI_RECENTS = "emoji_recents"
         const val KEY_MMS_ENABLED = "mms_enabled"
         const val KEY_PERMANENT_DELETE = "permanent_delete_enabled"
         const val KEY_PERMANENT_DELETE_WARN = "permanent_delete_warn"
@@ -117,6 +133,7 @@ class SettingsStore(context: Context) {
         const val FONT_FIGTREE = "figtree"
         const val FONT_POPPINS = "poppins"
         const val KEY_BLOCKED_KEYWORDS = "blocked_keywords"
+        const val KEY_KEYWORD_ALLOWED_SENDERS = "keyword_allowed_senders"
         const val KEY_CHAT_ZOOM_PREFIX = "chat_zoom_"
         const val KEY_BACKUP_TREE_URI = "backup_tree_uri"
         const val KEY_PERIODIC_BACKUP = "periodic_backup_enabled"
@@ -216,6 +233,67 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_GROUP_THREAD_REPAIR_DONE, false)
         set(v) { prefs.edit().putBoolean(KEY_GROUP_THREAD_REPAIR_DONE, v).apply() }
 
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Latin-1 (#652) is
+     * already stored, so the rows filed before the fix have to be read again.
+     */
+    var mojibakeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_MOJIBAKE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_MOJIBAKE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as EUC-KR read through Latin-1 (#666) is
+     * already stored, so the rows filed before that fix have to be read again.
+     * Separate from [mojibakeRepairDone]: installs that ran the UTF-8 pass
+     * still need this one.
+     */
+    var eucKrRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_EUC_KR_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_EUC_KR_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as CJK bytes (Shift_JIS, GB2312, Big5)
+     * read through Latin-1 is already stored. Separate from the flags above
+     * for the same reason: each widening of the repair needs its own pass.
+     */
+    var cjkRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CJK_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CJK_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: a body that arrived as UTF-8 read through Windows-1252
+     * (#670) is already stored, so rows filed before that fix have to be read
+     * again. Separate from the flags above for the same reason.
+     */
+    var cp1252RepairDone: Boolean
+        get() = prefs.getBoolean(KEY_CP1252_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_CP1252_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: the system provider's own copy of an MMS caption may still
+     * carry the mojibake repaired only in this app's database (#696), so other
+     * apps and backup tools keep reading the broken text until it is rewritten.
+     */
+    var providerMojibakeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_PROVIDER_MOJIBAKE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_PROVIDER_MOJIBAKE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot: reaction notices imported as bubbles before the provider path
+     * parsed them (#711) are folded into their quoted message once.
+     */
+    var reactionNoticeRepairDone: Boolean
+        get() = prefs.getBoolean(KEY_REACTION_NOTICE_REPAIR_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_REACTION_NOTICE_REPAIR_DONE, v).apply() }
+
+    /**
+     * One-shot follow-up for group MMS reaction notices already stored as
+     * bubbles before MMS import parsed them (#711).
+     */
+    var reactionNoticeRepairV2Done: Boolean
+        get() = prefs.getBoolean(KEY_REACTION_NOTICE_REPAIR_V2_DONE, false)
+        set(v) { prefs.edit().putBoolean(KEY_REACTION_NOTICE_REPAIR_V2_DONE, v).apply() }
+
     var phoneRegion: String
         get() = prefs.getString(KEY_PHONE_REGION, "") ?: ""
         set(v) { prefs.edit().putString(KEY_PHONE_REGION, v).apply() }
@@ -227,6 +305,18 @@ class SettingsStore(context: Context) {
     var archivingEnabled: Boolean
         get() = prefs.getBoolean(KEY_ARCHIVING_ENABLED, true)
         set(v) { prefs.edit().putBoolean(KEY_ARCHIVING_ENABLED, v).apply(); _revision.value++ }
+
+    var showArchivedInMain: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_ARCHIVED_IN_MAIN, false)
+        set(v) { prefs.edit().putBoolean(KEY_SHOW_ARCHIVED_IN_MAIN, v).apply(); _revision.value++ }
+
+    var archiveLockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ARCHIVE_LOCK_ENABLED, false)
+        set(v) { prefs.edit().putBoolean(KEY_ARCHIVE_LOCK_ENABLED, v).apply(); _revision.value++ }
+
+    var appIconClassic: Boolean
+        get() = prefs.getBoolean(KEY_APP_ICON_CLASSIC, false)
+        set(v) { prefs.edit().putBoolean(KEY_APP_ICON_CLASSIC, v).apply(); _revision.value++ }
 
     var blockingEnabled: Boolean
         get() = prefs.getBoolean(KEY_BLOCKING_ENABLED, true)
@@ -439,6 +529,27 @@ class SettingsStore(context: Context) {
         set(v) { prefs.edit().putBoolean(KEY_EMOJI_BUTTON, v).apply(); _revision.value++ }
 
     /**
+     * Whether first-time promo senders are filed in the Spam tab by the
+     * heuristic scorer. On by default; off restores filing every business
+     * sender under Transactions. Filing is a tab, never a block.
+     */
+    var spamScoringEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SPAM_SCORING_ENABLED, true)
+        set(v) { prefs.edit().putBoolean(KEY_SPAM_SCORING_ENABLED, v).apply(); _revision.value++ }
+
+    /** Recently used emoji, most recent first; encoded by [EmojiRecents]. */
+    var emojiRecents: List<String>
+        get() = EmojiRecents.decode(prefs.getString(KEY_EMOJI_RECENTS, null))
+        set(v) {
+            prefs.edit().putString(KEY_EMOJI_RECENTS, EmojiRecents.encode(v)).apply()
+            _revision.value++
+        }
+
+    fun recordEmojiRecent(emoji: String) {
+        emojiRecents = EmojiRecents.record(emojiRecents, emoji)
+    }
+
+    /**
      * Whether the app will send MMS at all.
      *
      * Turning it off leaves text messaging untouched: the composer loses its
@@ -517,6 +628,27 @@ class SettingsStore(context: Context) {
     var blockedKeywords: Set<String>
         get() = prefs.getStringSet(KEY_BLOCKED_KEYWORDS, emptySet()) ?: emptySet()
         set(v) { prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, v).apply(); _revision.value++ }
+
+    /** Senders exempt from keyword blocking (Spam & blocked → Allow sender). */
+    var keywordAllowedSenders: Set<String>
+        get() = prefs.getStringSet(KEY_KEYWORD_ALLOWED_SENDERS, emptySet()) ?: emptySet()
+        set(v) { prefs.edit().putStringSet(KEY_KEYWORD_ALLOWED_SENDERS, v).apply(); _revision.value++ }
+
+    fun isKeywordSenderAllowed(address: String): Boolean =
+        KeywordFilter.isSenderAllowed(keywordAllowedSenders, address)
+
+    fun allowKeywordSender(address: String) {
+        if (address.isBlank()) return
+        val canonical = AddressIdentity.canonical(address, PhoneNumberUtils.region())
+        if (isKeywordSenderAllowed(canonical)) return
+        keywordAllowedSenders = keywordAllowedSenders + canonical
+    }
+
+    fun removeKeywordSender(address: String) {
+        keywordAllowedSenders = keywordAllowedSenders.filterNot {
+            AddressIdentity.samePerson(it, address)
+        }.toSet()
+    }
 
     /** Master switch for accessibility mode; when off every a11y option is ignored. */
     var a11yEnabled: Boolean

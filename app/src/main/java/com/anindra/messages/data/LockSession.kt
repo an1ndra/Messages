@@ -1,5 +1,9 @@
 package com.anindra.messages.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /**
  * How long one successful app-lock check lasts (#354 follow-up).
  *
@@ -47,4 +51,43 @@ object AppLockGate {
 
     fun allowsContent(appLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
         !appLockEnabled || sessionUnlocked
+}
+
+/**
+ * One archive unlock, like [LockSession] but separate: proving yourself for
+ * the app lock at launch must not also hand over the archived chats, or the
+ * archive lock would never re-ask. Granted on opening Archived (or a sealed
+ * row), cleared when Archived is left, and process-wide only — never disk.
+ */
+object ArchiveLockSession {
+
+    private val _unlocked = MutableStateFlow(false)
+    val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
+
+    fun isUnlocked(): Boolean = _unlocked.value
+
+    fun grant() {
+        _unlocked.value = true
+    }
+
+    fun clear() {
+        _unlocked.value = false
+    }
+}
+
+object ArchiveLockGate {
+
+    /** Whether archived content may be shown without asking again. */
+    fun allowsArchived(archiveLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
+        !archiveLockEnabled || sessionUnlocked
+
+    /** A row in the main list is sealed while the lock is on and this
+     *  session has not unlocked: its name and snippet stay hidden. */
+    fun isSealed(archived: Boolean, archiveLockEnabled: Boolean, sessionUnlocked: Boolean): Boolean =
+        archived && archiveLockEnabled && !sessionUnlocked
+
+    /** Archived chats keep their sender and body out of the shade while
+     *  Archive Lock is on, just as App lock redacts every chat (#792). */
+    fun hidesNotification(archived: Boolean, archiveLockEnabled: Boolean): Boolean =
+        archived && archiveLockEnabled
 }

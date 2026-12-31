@@ -39,11 +39,16 @@
     <string name="owner_avatar_remove">移除照片</string>
     <string name="conversations_allow_sms_access">允许短信访问</string>
     <string name="conversations_sms_permission">消息需要权限来读取您的短信，以便在此显示您的对话。</string>
+    <string name="conversations_empty">开始新对话后，它将显示在这里</string>
+    <string name="conversations_archived_empty">已归档的对话显示在这里</string>
 
     <string name="convo_close_search">关闭搜索</string>
     <string name="convo_back_to_inbox">返回收件箱</string>
     <string name="spam_empty">清空</string>
-    <string name="spam_empty_confirm">这将从此标签页中删除全部 %d 个项目。此操作无法撤销。</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+        <item quantity="other">这将从此标签页中删除全部 %1$d 个项目。此操作无法撤销。</item>
+    </plurals>
     <string name="spam_conversation_deleted">已删除已屏蔽的对话</string>
     <string name="spam_conversations_cleared">已清空已屏蔽的对话</string>
     <string name="spam_messages_cleared">已清空已屏蔽的消息</string>
@@ -52,6 +57,8 @@
     <string name="convo_pinned">已置顶</string>
     <string name="convo_unpinned">已取消置顶</string>
     <string name="convo_blocked">已屏蔽该号码</string>
+    <string name="convo_cannot_call">无法呼叫此发送者</string>
+    <string name="convo_cannot_call_group">无法呼叫群聊</string>
     <string name="search_scope_all">全部</string>
     <string name="search_scope_unread">未读</string>
     <string name="search_scope_starred">已加星标</string>
@@ -80,4 +87,11 @@
     <string name="inbox_rules_pattern_hint">关键词或发件人</string>
     <string name="settings_inbox_categories_title">显示分类</string>
     <string name="settings_inbox_categories_subtitle">主屏幕上的分类标签</string>
+    <string name="spam_allow_sender">允许发件人</string>
+    <string name="keywords_allowed_title">已允许的发件人</string>
+    <string name="access_open_message">打开消息</string>
+
+    <string name="search_category_places">地点</string>
+    <string name="search_category_links">链接</string>
+    <string name="fast_scroll_rail_description">%1$s，第 %2$d 项，共 %3$d 项</string>
 </resources>

@@ -40,11 +40,16 @@
     <string name="owner_avatar_remove">Remove photo</string>
     <string name="conversations_allow_sms_access">Allow SMS access</string>
     <string name="conversations_sms_permission">Messages needs permission to read your SMS so your conversations appear here.</string>
+    <string name="conversations_empty">Once you start a new conversation, you’ll see it listed here</string>
+    <string name="conversations_archived_empty">Archived conversations appear here</string>
 
     <string name="convo_close_search">Close search</string>
     <string name="convo_back_to_inbox">Back to inbox</string>
     <string name="spam_empty">Empty</string>
-    <string name="spam_empty_confirm">This removes all %d items from this tab. This cannot be undone.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">This removes %1$d item from this tab. This cannot be undone.</item>
+        <item quantity="other">This removes all %1$d items from this tab. This cannot be undone.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Blocked conversation deleted</string>
     <string name="spam_conversations_cleared">Blocked conversations cleared</string>
     <string name="spam_messages_cleared">Blocked messages cleared</string>
@@ -53,6 +58,8 @@
     <string name="convo_pinned">Pinned</string>
     <string name="convo_unpinned">Unpinned</string>
     <string name="convo_blocked">Number blocked</string>
+    <string name="convo_cannot_call">Can\'t call this sender</string>
+    <string name="convo_cannot_call_group">Can\'t call a group chat</string>
     <string name="search_scope_all">All</string>
     <string name="search_scope_unread">Unread</string>
     <string name="search_scope_starred">Starred</string>
@@ -81,4 +88,11 @@
     <string name="inbox_rules_pattern_hint">Word or sender</string>
     <string name="settings_inbox_categories_title">Show categories</string>
     <string name="settings_inbox_categories_subtitle">Category tabs on the main screen</string>
+    <string name="spam_allow_sender">Allow sender</string>
+    <string name="keywords_allowed_title">Allowed senders</string>
+    <string name="access_open_message">Open message</string>
+
+    <string name="search_category_places">Places</string>
+    <string name="search_category_links">Links</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d of %3$d</string>
 </resources>

@@ -19,7 +19,9 @@ import com.anindra.messages.mms.spi.SendPduFacts
  * whatever the user attaches to a bug report. A submission whose sender or
  * recipient is wrong still has to be diagnosable, so [MmsReportText] keeps the
  * country marker and the last digits and drops the rest; the fetch URL keeps its
- * host and loses the path that names the message.
+ * host and loses the path that names the message. Masking happens here, before
+ * the delegate records the event, so the recorder behind Diagnostics never
+ * holds a raw number or URL either.
  */
 class LogcatMmsDiagnostics(
     private val delegate: MmsDiagnostics,
@@ -70,8 +72,9 @@ class LogcatMmsDiagnostics(
     }
 
     override fun apnResolved(subscriptionId: Int, mmsc: String?, proxy: String?) {
-        log("apn sub=$subscriptionId mmsc=${MmsReportText.maskedContentLocation(mmsc)} proxy=${proxy ?: "-"}")
-        delegate.apnResolved(subscriptionId, mmsc, proxy)
+        val maskedMmsc = MmsReportText.maskedContentLocation(mmsc)
+        log("apn sub=$subscriptionId mmsc=$maskedMmsc proxy=${proxy ?: "-"}")
+        delegate.apnResolved(subscriptionId, maskedMmsc, proxy)
     }
 
     override fun networkResolved(available: Boolean) {
@@ -99,8 +102,9 @@ class LogcatMmsDiagnostics(
     }
 
     override fun downloadRequested(rowId: Long, contentLocation: String?, attempt: Int) {
-        log("download requested row=$rowId attempt=$attempt location=${MmsReportText.maskedContentLocation(contentLocation)}")
-        delegate.downloadRequested(rowId, contentLocation, attempt)
+        val maskedLocation = MmsReportText.maskedContentLocation(contentLocation)
+        log("download requested row=$rowId attempt=$attempt location=$maskedLocation")
+        delegate.downloadRequested(rowId, maskedLocation, attempt)
     }
 
     override fun pendingSwept(count: Int) {
@@ -111,12 +115,16 @@ class LogcatMmsDiagnostics(
     override fun noted(tag: String, level: String, message: String) {
         // Kept under the tag the line was written with, so a grep for the
         // component still finds it; MmsTrace is only the roll-up stream.
+        // Scrubbed here as well as in MmsTrace: a noted() caller that bypasses
+        // MmsTrace must not put a raw number or fetch URL into logcat or the
+        // recorder.
+        val scrubbed = MmsReportText.scrubbed(message)
         when (level) {
-            "w" -> Log.w(tag, message)
-            "e" -> Log.e(tag, message)
-            else -> Log.i(tag, message)
+            "w" -> Log.w(tag, scrubbed)
+            "e" -> Log.e(tag, scrubbed)
+            else -> Log.i(tag, scrubbed)
         }
-        delegate.noted(tag, level, message)
+        delegate.noted(tag, level, scrubbed)
     }
 
     override fun downloadCompleted(rowId: Long, resultCode: Int, httpStatus: Int) {

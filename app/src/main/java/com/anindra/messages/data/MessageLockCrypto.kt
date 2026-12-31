@@ -62,4 +62,12 @@ object MessageLockCrypto {
     } catch (_: Exception) {
         false
     }
+
+    /**
+     * Fail-closed verdict for a prompt result: a missing cipher is never proof.
+     * Callers that created an auth cipher must use this (or the equivalent
+     * `cipher != null && proveAuth(cipher)`) instead of treating a null
+     * CryptoObject as device-credential success on modern Android.
+     */
+    fun isProven(cipher: Cipher?): Boolean = cipher != null && proveAuth(cipher)
 }

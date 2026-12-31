@@ -40,11 +40,16 @@
     <string name="owner_avatar_remove">写真を削除</string>
     <string name="conversations_allow_sms_access">SMSアクセスを許可</string>
     <string name="conversations_sms_permission">メッセージにはSMSを読み取る権限が必要です。これにより会話がここに表示されます。</string>
+    <string name="conversations_empty">新しい会話を始めると、ここに表示されます</string>
+    <string name="conversations_archived_empty">アーカイブされた会話はここに表示されます</string>
 
     <string name="convo_close_search">検索を閉じる</string>
     <string name="convo_back_to_inbox">受信トレイに戻る</string>
     <string name="spam_empty">空にする</string>
-    <string name="spam_empty_confirm">このタブのすべての %d 項目が削除されます。元に戻せません。</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">このタブのすべての %1$d 項目が削除されます。元に戻せません。</item>
+        <item quantity="other">このタブのすべての %1$d 項目が削除されます。元に戻せません。</item>
+    </plurals>
     <string name="spam_conversation_deleted">ブロックした会話を削除しました</string>
     <string name="spam_conversations_cleared">ブロックした会話を空にしました</string>
     <string name="spam_messages_cleared">ブロックしたメッセージを空にしました</string>
@@ -53,6 +58,8 @@
     <string name="convo_pinned">ピン留めしました</string>
     <string name="convo_unpinned">ピンを外しました</string>
     <string name="convo_blocked">番号をブロックしました</string>
+    <string name="convo_cannot_call">この送信者には発信できません</string>
+    <string name="convo_cannot_call_group">グループチャットには発信できません</string>
     <string name="search_scope_all">すべて</string>
     <string name="search_scope_unread">未読</string>
     <string name="search_scope_starred">スター付き</string>
@@ -81,4 +88,11 @@
     <string name="inbox_rules_pattern_hint">キーワードまたは送信者</string>
     <string name="settings_inbox_categories_title">カテゴリを表示</string>
     <string name="settings_inbox_categories_subtitle">メイン画面のカテゴリタブ</string>
+    <string name="spam_allow_sender">送信者を許可</string>
+    <string name="keywords_allowed_title">許可された送信者</string>
+    <string name="access_open_message">メッセージを開く</string>
+
+    <string name="search_category_places">場所</string>
+    <string name="search_category_links">リンク</string>
+    <string name="fast_scroll_rail_description">%1$s、%3$d件中%2$d件</string>
 </resources>

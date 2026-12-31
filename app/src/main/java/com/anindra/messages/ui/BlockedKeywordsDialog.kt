@@ -46,7 +46,9 @@ fun BlockedKeywordsDialog(
     keywords: List<String>,
     onAdd: (String) -> Unit,
     onRemove: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    allowedSenders: List<String> = emptyList(),
+    onRemoveAllowedSender: (String) -> Unit = {}
 ) {
     var input by remember { mutableStateOf("") }
 
@@ -155,6 +157,53 @@ fun BlockedKeywordsDialog(
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(onClick = { onRemove(keyword) }) {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.keywords_remove),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (allowedSenders.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.keywords_allowed_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier
+                                .heightIn(max = 140.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            allowedSenders.forEachIndexed { index, address ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 16.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                                ) {
+                                    Text(
+                                        address,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(onClick = { onRemoveAllowedSender(address) }) {
                                         Icon(
                                             Icons.Rounded.Close,
                                             contentDescription = stringResource(R.string.keywords_remove),

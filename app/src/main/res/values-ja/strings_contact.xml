@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">通知プロファイル</string>
     <string name="contact_one_person">他の1人</string>
     <string name="contact_add_people">人を追加</string>
+
+    <string name="contact_media_sound">サウンド</string>
+    <string name="contact_media_images">画像</string>
+    <string name="contact_media_videos">動画</string>
+
+    <string name="contact_media_empty_sound">音声メッセージはまだありません</string>
+    <string name="contact_media_empty_images">写真はまだありません</string>
+    <string name="contact_media_empty_videos">動画はまだありません</string>
+
+    <string name="contact_media_title">メディア</string>
+
+    <string name="contact_gallery_tab_video">動画</string>
+    <string name="contact_gallery_tab_photos">写真</string>
+    <string name="contact_gallery_tab_audio">音声</string>
 </resources>

@@ -235,7 +235,7 @@ class TelephonyMmsStore(
             when (HeaderField.kindOf(column.field)) {
                 HeaderField.Kind.ENCODED_STRING_VALUE ->
                     headers.encodedOrNull(column.field)?.let { encoded ->
-                        values.put(column.name, encoded.textBytes.toProviderText())
+                        values.put(column.name, encoded.text)
                         column.charset?.let { values.put(it, encoded.charsetMibEnum) }
                     }
                 HeaderField.Kind.TEXT_STRING ->
@@ -270,7 +270,7 @@ class TelephonyMmsStore(
                             } else {
                                 CharacterSets.DEFAULT_CHARSET
                             },
-                            text.fromProviderText(),
+                            text,
                         ),
                     )
                 }
@@ -320,7 +320,7 @@ class TelephonyMmsStore(
         }
 
         val partUri = resolver.insert(partsUri(messageId), values) ?: return@guarded false
-        writePartData(partUri, contentType, part.data)
+        writePartData(partUri, contentType, part.data, part.charset)
     }
 
     /**
@@ -344,12 +344,24 @@ class TelephonyMmsStore(
      * searchable. Everything else streams — an attachment does not belong in a
      * column, and reading it in to get there is how a photo takes the heap down.
      */
-    private fun writePartData(partUri: Uri, contentType: String, data: ByteArray?): Boolean =
+    private fun writePartData(
+        partUri: Uri,
+        contentType: String,
+        data: ByteArray?,
+        charset: Int?,
+    ): Boolean =
         guarded("writePartData", false) {
             val bytes = data ?: EMPTY_BYTES
             if (ContentTypes.isText(contentType) || ContentTypes.normalize(contentType) == PduPart.APP_SMIL) {
                 val values = ContentValues(1)
-                values.put(Part.TEXT, bytes.toProviderText())
+                // Provider TEXT columns hold decoded Unicode, which is what other
+                // SMS apps and backup tools read. Declaring the part's charset is
+                // how its bytes become that string; writing them one per Latin-1
+                // char left every accented caption and emoji as mojibake (#696).
+                values.put(
+                    Part.TEXT,
+                    String(bytes, CharacterSets.charsetFor(charset ?: CharacterSets.DEFAULT_CHARSET)),
+                )
                 resolver.update(partUri, values, null, null) > 0
             } else {
                 val out = resolver.openOutputStream(partUri) ?: return@guarded false
@@ -380,7 +392,7 @@ class TelephonyMmsStore(
                             cursor.getColumnIndexOrThrow(Part.CONTENT_DISPOSITION)
                         )
                         part.charset = cursor.nullableInt(Part.CHARSET)
-                        part.data = readPartData(cursor, contentType)
+                        part.data = readPartData(cursor, contentType, part.charset)
                     },
                 )
             }
@@ -388,9 +400,15 @@ class TelephonyMmsStore(
         }
     }
 
-    private fun readPartData(cursor: Cursor, contentType: String): ByteArray {
+    private fun readPartData(cursor: Cursor, contentType: String, charset: Int?): ByteArray {
         val textIndex = cursor.getColumnIndexOrThrow(Part.TEXT)
-        if (!cursor.isNull(textIndex)) return cursor.getString(textIndex)!!.fromProviderText()
+        if (!cursor.isNull(textIndex)) {
+            return cursor.getString(textIndex)!!.toByteArray(
+                CharacterSets.charsetFor(
+                    charset ?: CharacterSets.DEFAULT_CHARSET
+                )
+            )
+        }
         val partId = cursor.getLong(cursor.getColumnIndexOrThrow(BaseColumns._ID))
         return openPartStream(uriWithId(PART_CONTENT_URI, partId))
             ?.use { it.readBytes() } ?: EMPTY_BYTES
@@ -439,7 +457,7 @@ class TelephonyMmsStore(
 
     private fun insertAddress(uri: Uri, type: Int, value: EncodedStringValue) {
         val values = ContentValues(3)
-        values.put(Addr.ADDRESS, value.textBytes.toProviderText())
+        values.put(Addr.ADDRESS, value.text)
         values.put(Addr.CHARSET, value.charsetMibEnum)
         values.put(Addr.TYPE, type)
         resolver.insert(uri, values)
@@ -461,7 +479,7 @@ class TelephonyMmsStore(
                     val charset = cursor.getInt(1)
                     val value = EncodedStringValue(
                         charset.takeIf { it != 0 } ?: CharacterSets.DEFAULT_CHARSET,
-                        address.fromProviderText(),
+                        address,
                     )
                     when (val type = cursor.getInt(2)) {
                         HeaderField.FROM -> headers.setFrom(value)
@@ -625,15 +643,6 @@ class TelephonyMmsStore(
             Part.NAME,
             Part.TEXT,
         )
-
-        /**
-         * The provider's TEXT columns are ISO-8859-1, which maps bytes 0..255 to
-         * the same code points, so a string form round-trips the bytes unchanged.
-         */
-        private fun ByteArray.toProviderText(): String = String(this, StandardCharsets.ISO_8859_1)
-
-        private fun String.fromProviderText(): ByteArray =
-            toByteArray(StandardCharsets.ISO_8859_1)
 
         private fun ByteArray.startsWithBytes(prefix: ByteArray): Boolean =
             size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }

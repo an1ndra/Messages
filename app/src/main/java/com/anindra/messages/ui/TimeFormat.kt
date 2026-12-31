@@ -12,16 +12,53 @@ fun is24HourFormat(context: Context): Boolean =
 
 fun timePattern(is24Hour: Boolean): String = if (is24Hour) "HH:mm" else "h:mm a"
 
-private val timeFormat12: DateTimeFormatter =
-    DateTimeFormatter.ofPattern(timePattern(false), Locale.getDefault())
-private val timeFormat24: DateTimeFormatter =
-    DateTimeFormatter.ofPattern(timePattern(true), Locale.getDefault())
+/** CLDR skeleton for [timePattern]: fields only, separators are locale data. */
+internal fun timeSkeleton(is24Hour: Boolean): String = if (is24Hour) "HHmm" else "hmma"
 
-fun timeOnlyFormatter(is24Hour: Boolean): DateTimeFormatter =
-    if (is24Hour) timeFormat24 else timeFormat12
+private val androidTimeResolver = SkeletonResolver { locale, skeleton ->
+    try {
+        android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) ?: ""
+    } catch (_: Exception) {
+        ""
+    }
+}
+
+private val timeCache = HashMap<String, DateTimeFormatter>()
+
+private fun timeCacheKey(locale: Locale, skeleton: String) = "${locale.toLanguageTag()}|$skeleton"
+
+/**
+ * Formatters are cached per locale, not built once for the process. The previous
+ * top-level `val`s captured Locale.getDefault() during class initialisation, so
+ * after a per-app language change they kept formatting in the old language.
+ * Mirrors [dateFormatter] in DatePatterns.kt.
+ */
+internal fun timeOnlyFormatter(
+    is24Hour: Boolean,
+    locale: Locale,
+    resolver: SkeletonResolver
+): DateTimeFormatter {
+    val skeleton = timeSkeleton(is24Hour)
+    val key = timeCacheKey(locale, skeleton)
+    synchronized(timeCache) { timeCache[key] }?.let { return it }
+    // Off-device the platform resolver returns null; the literal pattern is the
+    // same formatter the skeleton resolves to in the source locale.
+    val pattern = resolver.resolve(locale, skeleton).takeIf { it.isNotBlank() }
+        ?: timePattern(is24Hour)
+    val formatter = DateTimeFormatter.ofPattern(pattern, locale)
+    synchronized(timeCache) { timeCache[key] = formatter }
+    return formatter
+}
 
 fun timeOnlyFormatter(is24Hour: Boolean, locale: Locale): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(timePattern(is24Hour), locale)
+    timeOnlyFormatter(is24Hour, locale, androidTimeResolver)
+
+fun timeOnlyFormatter(is24Hour: Boolean): DateTimeFormatter =
+    timeOnlyFormatter(is24Hour, Locale.getDefault())
+
+internal fun clearTimeFormatterCache() {
+    synchronized(timeCache) { timeCache.clear() }
+}
 
 /**
  * A timestamp as "date, time", with the date in the chosen [calendar]. The

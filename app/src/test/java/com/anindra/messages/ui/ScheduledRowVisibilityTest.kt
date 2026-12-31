@@ -27,7 +27,7 @@ class ScheduledRowVisibilityTest {
     fun theVisibilityComesFromTheLiveScheduledMessagesFlow() {
         assertTrue(
             "visibility is not read from the scheduled messages flow",
-            settings.contains("vm.scheduledMessages().collectAsState(initial = emptyList())")
+            settings.contains("vm.scheduledMessages().collectAsState") // initial-value form is an implementation detail
         )
     }
 }

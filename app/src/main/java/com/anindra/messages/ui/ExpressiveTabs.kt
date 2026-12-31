@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.anindra.messages.ui.theme.LocalReduceMotion
 import com.anindra.messages.ui.theme.Motion
 import com.anindra.messages.ui.theme.motionTween
+import com.anindra.messages.ui.theme.motionSpring
 /** A single option in an [ExpressiveTabs] row. */
 data class ExpressiveTab(val labelRes: Int, val icon: ImageVector? = null)
 
@@ -88,7 +89,8 @@ private fun RowScope.ConnectedTab(
     val reduceMotion = LocalReduceMotion.current
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = if (reduceMotion) snap() else spring(
+        animationSpec = motionSpring(
+            reduceMotion,
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Motion.SPATIAL_STIFFNESS_MEDIUM
         ),

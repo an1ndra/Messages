@@ -29,11 +29,28 @@ object SimCards {
      * UI can be exercised on the single-SIM emulator. Real devices/emulators are
      * unaffected (gated on [debuggable]).
      */
-    fun setDebugOverride(enabled: Boolean, debuggable: Boolean) {
-        debugOverride = if (enabled && debuggable) debugFake() else null
+    fun setDebugOverride(
+        enabled: Boolean,
+        debuggable: Boolean,
+        secondMccMnc: String? = null,
+        secondCountryIso: String? = null
+    ) {
+        debugOverride = if (enabled && debuggable) {
+            debugFake().mapIndexed { index, sim ->
+                if (index == 1 && (secondMccMnc != null || secondCountryIso != null)) {
+                    sim.copy(
+                        mccMnc = secondMccMnc ?: sim.mccMnc,
+                        countryIso = secondCountryIso ?: sim.countryIso
+                    )
+                } else sim
+            }
+        } else null
     }
 
     fun isOverridden(): Boolean = debugOverride != null
+
+    /** The active debug SIMs, for JVM tests that have no Android Context. */
+    internal fun debugOverrideOrNull(): List<SimCard>? = debugOverride
 
     /** Active subscriptions, or the debug fake when enabled. Never throws. */
     fun load(context: Context): List<SimCard> {

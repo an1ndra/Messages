@@ -110,9 +110,14 @@ object SimMmsProbe {
         // both bounds. When they are absent the AOSP 640x480 baseline is a guess,
         // not a limit, and applying it is what makes a photo arrive blurry — so
         // this verdict is the answer to "why is this carrier's picture soft?".
-        val imageLimitsReported = imageWidth.toIntOrNull()?.let { it > 0 } == true &&
-            imageHeight.toIntOrNull()?.let { it > 0 } == true &&
-            !(imageWidth == "640" && imageHeight == "480")
+        // Presence decides, not the values: a carrier declaring exactly
+        // 640x480 has declared it, and reading that as silence (the old
+        // value comparison) disagreed with the send path about its own limit.
+        val imageLimitsReported =
+            config.containsKey(CarrierConfigManager.KEY_MMS_MAX_IMAGE_WIDTH_INT) &&
+                config.containsKey(CarrierConfigManager.KEY_MMS_MAX_IMAGE_HEIGHT_INT) &&
+                imageWidth.toIntOrNull()?.let { it > 0 } == true &&
+                imageHeight.toIntOrNull()?.let { it > 0 } == true
 
         return listOf(
             "verdict: ${run(context).firstOrNull { it.subscriptionId == subscriptionId }?.verdict}",

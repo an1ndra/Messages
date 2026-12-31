@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import android.content.ClipData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
@@ -33,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Call
@@ -42,12 +44,15 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -55,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +91,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -95,6 +103,7 @@ import com.anindra.messages.AppViewModel
 import kotlinx.coroutines.withContext
 import com.anindra.messages.data.SavedContact
 import com.anindra.messages.data.ContactLookup
+import com.anindra.messages.data.ConversationAttachment
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,9 +144,8 @@ onBack: () -> Unit,
     val copyNumber = remember(context) {
         NumberCopy(
             write = { number ->
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(
-                    ClipData.newPlainText(context.getString(R.string.icon_copy), number)
+                com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                    context, context.getString(R.string.icon_copy), number
                 )
             },
             notify = {
@@ -149,8 +157,20 @@ onBack: () -> Unit,
             }
         )
     }
-    val convo by vm.conversationById(conversationId).collectAsState(initial = null)
-    val vmContacts by remember(vm) { vm.contacts }.collectAsState(initial = emptyList())
+    val convo by vm.conversationById(conversationId).collectAsStateWithLifecycle(null)
+    val attachments by remember(vm, conversationId) {
+        vm.conversationAttachments(conversationId)
+    }.collectAsStateWithLifecycle(emptyList())
+    var previewAttachment by remember { mutableStateOf<ConversationAttachment?>(null) }
+    var playingClip by remember { mutableStateOf<ConversationAttachment?>(null) }
+    var showMediaBrowser by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var mediaBrowserTab by remember { mutableStateOf<Int?>(null) }
+    var reopenMediaBrowserAfterPreview by remember { mutableStateOf(false) }
+    val visualMedia = remember(attachments) {
+        attachments.filter { it.mediaType == "image" || it.mediaType == "video" }
+    }
+    val vmContacts by remember(vm) { vm.contacts }.collectAsStateWithLifecycle(emptyList())
     val workNums = remember(vmContacts) {
         vmContacts.filter { it.workProfile }.map { phoneKey(it.number) }.toSet()
     }
@@ -181,14 +201,15 @@ onBack: () -> Unit,
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var showBlockDialog by remember { mutableStateOf(false) }
-    val bubbleRevision by vm.settings.revision.collectAsState()
-    var bubbleEnabled by remember(bubbleRevision) {
+    val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
+    var bubbleEnabled by remember(settingsRevision) {
         mutableStateOf(vm.settings.bubblesFor(conversationId))
     }
+    val mmsEnabled = remember(settingsRevision) { vm.settings.mmsEnabled }
     var numberIsBlocked by remember { mutableStateOf(false) }
     LaunchedEffect(address) { numberIsBlocked = vm.isNumberBlocked(address) }
 
-    val membershipRevision by vm.membershipRevision.collectAsState()
+    val membershipRevision by vm.membershipRevision.collectAsStateWithLifecycle()
     // Null until the participant table has answered. Seeding this with the
     // conversation's primary address made a group render as that one person's
     // 1:1 page for the first frame — avatar, number, Call/Contact, Block —
@@ -251,6 +272,9 @@ onBack: () -> Unit,
     var draft by remember { mutableStateOf(TextFieldValue("")) }
 
     BackHandler(onBack = onBack)
+    BackHandler(enabled = showMediaBrowser) { showMediaBrowser = false }
+    BackHandler(enabled = previewAttachment != null) { previewAttachment = null }
+    BackHandler(enabled = playingClip != null) { playingClip = null }
 
     Scaffold(
         topBar = {
@@ -465,6 +489,12 @@ onBack: () -> Unit,
                                 }
                             )
                         }
+                        Spacer(Modifier.width(32.dp))
+                        DetailActionButton(
+                            icon = Icons.Rounded.Search,
+                            label = stringResource(R.string.chat_search),
+                            onClick = { showSearch = true }
+                        )
                     }
                 }
             }
@@ -544,7 +574,7 @@ onBack: () -> Unit,
                 ) {
                     Text(
                         if (isGroup) {
-                            context.getString(R.string.contact_people_count, recipients.size)
+                            context.resources.getQuantityString(R.plurals.contact_people_count, recipients.size, recipients.size)
                         } else {
                             stringResource(R.string.contact_one_person)
                         },
@@ -569,56 +599,123 @@ onBack: () -> Unit,
                         )
                     }
                 }
-                    // A group lists who is in it. A 1:1 does not: the single member
-                    // is already named and numbered above, so listing them again
-                    // was pure duplication. This also carries the only UI for
-                    // removeParticipant.
-                    if (isGroup) {
-                        recipients.forEachIndexed { index, member ->
-                            val memberName = vm.contactNameFor(member)
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = SettingsLayout.ROW_CONTENT_PADDING,
-                                        vertical = 12.dp
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                PersonAvatar(member, size = 40.dp)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
+                    // Google Messages lists the people in the card, including
+                    // the single contact of a 1:1. The first member is the
+                    // conversation itself and cannot be removed; extra group
+                    // members keep the only removeParticipant control.
+                    recipients.forEachIndexed { index, member ->
+                        val savedName = vm.contactNameFor(member)
+                        val memberName = savedName ?: if (!isGroup) {
+                            ContactDetails.title(name, address, display)
+                        } else {
+                            null
+                        }
+                        val memberNumber = when {
+                            savedName != null -> formatPhoneNumber(member)
+                            !isGroup -> ContactDetails.subtitle(name, address, display)
+                            else -> null
+                        }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = SettingsLayout.ROW_CONTENT_PADDING,
+                                    vertical = 12.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PersonAvatar(member, size = 40.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    memberName ?: formatPhoneNumber(member),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (memberNumber != null) {
                                     Text(
-                                        memberName ?: formatPhoneNumber(member),
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        memberNumber,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (memberName != null) {
-                                        Text(
-                                            formatPhoneNumber(member),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-        }
-        // The last recipient is the conversation itself, so
-        // it cannot be removed.
-        if (index > 0) {
-            IconButton(onClick = { vm.removeParticipant(conversationId, member) }) {
-                Icon(
-                    Icons.Rounded.Close,
-                    stringResource(R.string.contact_remove_people),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-    }
-}
+                                }
+                            }
+                            if (index > 0) {
+                                IconButton(onClick = { vm.removeParticipant(conversationId, member) }) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        stringResource(R.string.contact_remove_people),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+
+            if (mmsEnabled && attachments.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                if (visualMedia.isNotEmpty()) {
+                    ContactImagesCard(
+                        media = visualMedia,
+                        onOpen = { attachment ->
+                            reopenMediaBrowserAfterPreview = false
+                            when (attachment.mediaType) {
+                                "video" -> playingClip = attachment
+                                else -> previewAttachment = attachment
+                            }
+                        },
+                        onOpenAll = {
+                            mediaBrowserTab = null
+                            showMediaBrowser = true
+                        },
+                        modifier = Modifier.padding(horizontal = SettingsLayout.SCREEN_PADDING)
+                    )
+                } else {
+                    GroupedRowList(Modifier.padding(horizontal = SettingsLayout.SCREEN_PADDING)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    mediaBrowserTab = null
+                                    showMediaBrowser = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.Audiotrack,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                stringResource(R.string.contact_media_sound),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                attachments.size.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(32.dp))
         }
@@ -638,6 +735,129 @@ onBack: () -> Unit,
             },
             dismissButton = {
                 TextButton(onClick = { showBlockDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
+    }
+
+    if (showMediaBrowser) {
+        Dialog(
+            onDismissRequest = { showMediaBrowser = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val cs = MaterialTheme.colorScheme
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = cs.background
+            ) {
+                Scaffold(
+                    containerColor = cs.background,
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(stringResource(R.string.contact_media_title)) },
+                            navigationIcon = {
+                                IconButton(onClick = { showMediaBrowser = false }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowBack,
+                                        stringResource(R.string.icon_back)
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = cs.background
+                            )
+                        )
+                    }
+                ) { inner ->
+                    Column(
+                        modifier = Modifier
+                            .padding(inner)
+                            .fillMaxSize()
+                    ) {
+                        ContactMediaGrid(
+                            attachments = attachments,
+                            onOpen = { attachment ->
+                                // Close the browser dialog before opening the
+                                // viewer: stacked Dialog windows can leave the
+                                // viewer behind the browser on some devices.
+                                // Remember the tab so closing the viewer returns
+                                // here, not to contact details.
+                                showMediaBrowser = false
+                                reopenMediaBrowserAfterPreview = true
+                                when (attachment.mediaType) {
+                                    "video" -> playingClip = attachment
+                                    "image" -> previewAttachment = attachment
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            initialTab = mediaBrowserTab,
+                            onTabSelected = { mediaBrowserTab = it }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSearch) {
+        val searchMessages by remember(vm, conversationId) {
+            vm.messages(conversationId)
+        }.collectAsStateWithLifecycle(emptyList())
+        val searchHideLinks = remember(settingsRevision) { vm.settings.hideLinks }
+        Dialog(
+            onDismissRequest = { showSearch = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            ConversationSearchScreen(
+                attachments = attachments,
+                messages = searchMessages,
+                contactName = groupTitleDisplay,
+                hideLinks = searchHideLinks,
+                onOpenAttachment = { attachment ->
+                    reopenMediaBrowserAfterPreview = false
+                    showSearch = false
+                    when (attachment.mediaType) {
+                        "video" -> playingClip = attachment
+                        else -> previewAttachment = attachment
+                    }
+                },
+                onOpenMessage = { _, _ ->
+                    showSearch = false
+                    onBack()
+                },
+                onDismiss = { showSearch = false }
+            )
+        }
+    }
+
+    previewAttachment?.let { attachment ->
+        val imagePages = attachments.filter { it.mediaType == "image" }
+        val pageIndex = imagePages.indexOfFirst { it.messageId == attachment.messageId }
+        ImagePreview(
+            uri = attachment.mediaUri,
+            pages = imagePages.map { it.mediaUri },
+            pageIndex = pageIndex,
+            onPageChange = { index -> imagePages.getOrNull(index)?.let { previewAttachment = it } },
+            onSave = { vm.saveMessageImage(attachment.messageId) },
+            onDismiss = {
+                previewAttachment = null
+                if (reopenMediaBrowserAfterPreview) {
+                    reopenMediaBrowserAfterPreview = false
+                    showMediaBrowser = true
+                }
+            }
+        )
+    }
+
+    playingClip?.let { clip ->
+        VideoPlayerDialog(
+            uri = clip.mediaUri,
+            onSave = { vm.saveMessageImage(clip.messageId) },
+            onDismiss = {
+                playingClip = null
+                if (reopenMediaBrowserAfterPreview) {
+                    reopenMediaBrowserAfterPreview = false
+                    showMediaBrowser = true
+                }
             }
         )
     }

@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">먼저 기기에서 화면 잠금(지문, 얼굴 또는 PIN)을 설정하세요</string>
     <string name="lock_turn_on">화면 잠금 설정</string>
     <string name="lock_turn_on_hint">앱 잠금을 다시 켜려면 하나 설정하세요.</string>
+    <string name="lock_archive_title">보관된 채팅 잠금 해제</string>
+    <string name="lock_archive_subtitle">지문, 얼굴 또는 PIN으로 본인을 확인합니다</string>
+    <string name="convo_locked_chat">잠긴 채팅</string>
+    <string name="convo_locked_archived_snippet">보관됨 · 탭하여 잠금 해제</string>
+    <string name="convo_archived_badge">보관됨</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">기본 SMS 앱으로 설정하시겠습니까?</string>
@@ -108,4 +113,6 @@
     <string name="convo_deleted_count">%1$d개의 대화가 삭제되었습니다</string>
     <string name="convo_archived_count">%1$d개의 대화가 보관되었습니다</string>
     <string name="sheet_multi_select">더 선택</string>
+    <string name="about_icon_long_press">길게 눌러 앱 아이콘 변경</string>
+    <string name="app_icon_changed">앱 아이콘이 변경됨</string>
 </resources>

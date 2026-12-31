@@ -52,4 +52,12 @@ class ConversationSelectionTest {
             ConversationSelection.trashTargets(setOf(5L), listOf(1L, 2L))
         )
     }
+
+    @Test
+    fun sealedArchivedRowsAreNotSelectable() {
+        assertEquals(
+            listOf(1L, 3L),
+            ConversationSelection.selectableIds(listOf(1L, 2L, 3L), setOf(2L))
+        )
+    }
 }

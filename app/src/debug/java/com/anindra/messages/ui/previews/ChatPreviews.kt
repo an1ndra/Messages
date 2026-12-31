@@ -34,7 +34,7 @@ import com.anindra.messages.data.Message
 import com.anindra.messages.data.MmsSupport
 import com.anindra.messages.ui.AlphanumericNotice
 import com.anindra.messages.ui.AlbumGrid
-import com.anindra.messages.ui.ChatSearchBar
+import com.anindra.messages.ui.ChatSearchResultsBar
 import com.anindra.messages.ui.ChatTopBar
 import com.anindra.messages.ui.ConversationDetailsDialog
 import com.anindra.messages.ui.DetailRow
@@ -91,27 +91,21 @@ private fun ChatTopBarPreview() {
 }
 
 @PreviewLightDark
-@Preview(name = "Chat search bar", showBackground = true, widthDp = 380)
+@Preview(name = "Chat search results bar", showBackground = true, widthDp = 380)
 @Composable
-private fun ChatSearchBarPreview() {
+private fun ChatSearchResultsBarPreview() {
     Column {
-        ChatSearchBar(
-            query = "dinner",
-            onQueryChange = {},
-            matchIndex = 1,
-            matchCount = 3,
+        ChatSearchResultsBar(
+            matchIndex = 7,
+            matchCount = 67,
             onPrevious = {},
-            onNext = {},
-            onClose = {}
+            onNext = {}
         )
-        ChatSearchBar(
-            query = "",
-            onQueryChange = {},
+        ChatSearchResultsBar(
             matchIndex = -1,
             matchCount = 0,
             onPrevious = {},
-            onNext = {},
-            onClose = {}
+            onNext = {}
         )
     }
 }

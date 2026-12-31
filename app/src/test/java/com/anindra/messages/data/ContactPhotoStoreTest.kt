@@ -36,4 +36,16 @@ class ContactPhotoStoreTest {
         assertEquals("content://contacts/20/photo", ContactPhotoStore.uriOf(encoded))
         assertNull(ContactPhotoStore.versionOf(encoded))
     }
+
+    @Test
+    fun aTimestampOnlyChangeDoesNotReloadThePhoto() {
+        val first = ContactPhotoStore.encode("content://contacts/20/photo", 58L, 1_700_000_000_000L)
+        val later = ContactPhotoStore.encode("content://contacts/20/photo", 58L, 1_700_000_600_000L)
+        val newVersion = ContactPhotoStore.encode("content://contacts/20/photo", 59L, 1_700_000_600_000L)
+        val negative = ContactPhotoStore.encode(null, null, 1_700_000_000_000L)
+        val negativeLater = ContactPhotoStore.encode(null, null, 1_700_000_600_000L)
+        org.junit.Assert.assertTrue(ContactPhotoStore.samePhoto(first, later))
+        org.junit.Assert.assertFalse(ContactPhotoStore.samePhoto(first, newVersion))
+        org.junit.Assert.assertTrue(ContactPhotoStore.samePhoto(negative, negativeLater))
+    }
 }

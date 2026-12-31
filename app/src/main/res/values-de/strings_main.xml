@@ -13,6 +13,11 @@
     <string name="lock_setup_needed">Richten Sie zuerst einen Bildschirmsperre (Fingerabdruck, Gesicht oder PIN) auf Ihrem Gerät ein</string>
     <string name="lock_turn_on">Bildschirmsperre einrichten</string>
     <string name="lock_turn_on_hint">Richten Sie eine ein, um die App-Sperre wieder zu aktivieren.</string>
+    <string name="lock_archive_title">Archivierte Chats entsperren</string>
+    <string name="lock_archive_subtitle">Fingerabdruck, Gesicht oder PIN bestätigen Ihre Identität</string>
+    <string name="convo_locked_chat">Gesperrter Chat</string>
+    <string name="convo_locked_archived_snippet">Archiviert · Zum Entsperren tippen</string>
+    <string name="convo_archived_badge">ARCHIVIERT</string>
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Als Standard-SMS-App festlegen?</string>
     <string name="default_sms_message">Um Nachrichten zu senden und zu empfangen, muss Messages Ihre Standard-SMS-App sein.</string>
@@ -38,9 +43,9 @@
     <string name="convo_moved_to_trash">Unterhaltung in Papierkorb verschoben</string>
     <string name="convo_archived">Unterhaltung archiviert</string>
     <string name="archive_inbound_choice_title">Neue Nachrichten in archivierten Chats</string>
-    <string name="archive_inbound_choice_body">Eine neue Nachricht bringt einen archivierten Chat normalerweise zurück in den Posteingang. Wähle, was ab jetzt passieren soll. Diese Auswahl wird gespeichert.</string>
-    <string name="archive_inbound_choice_inbox">Zum Posteingang</string>
-    <string name="archive_inbound_choice_archive">Archiviert lassen</string>
+    <string name="archive_inbound_choice_body">Eine neue Nachricht bringt normalerweise einen archivierten Chat zurück in den Posteingang. Wählen Sie aus, was von nun an passieren soll. Diese Auswahl ist erinnert.</string>
+    <string name="archive_inbound_choice_inbox">In den Posteingang bringen</string>
+    <string name="archive_inbound_choice_archive">Archiviert behalten</string>
     <string name="action_undo">Rückgängig</string>
     <string name="lock_error_no_screen_lock">Die App-Sperre kann nicht verwendet werden, da dieses Gerät über keine Bildschirmsperre (Fingerabdruck, Gesicht oder PIN) verfügt, um Ihre Identität zu überprüfen.</string>
     <string name="sim_default">Standard</string>
@@ -48,9 +53,9 @@
     <string name="link_warning_confirm">Bestätigen vor dem Öffnen externer Links</string>
     <string name="notification_channel_desc">Benachrichtigungen für neue Nachrichten</string>
     <string name="notification_channel_mms_download_title">Nachrichten-Downloads</string>
-    <string name="notification_channel_mms_download_desc">Wird angezeigt, während eine Bild- oder Videonachricht heruntergeladen wird</string>
-    <string name="notification_channel_mms_download_failed_title">Fehlgeschlagene Downloads</string>
-    <string name="notification_channel_mms_download_failed_desc">Wird angezeigt, wenn eine Nachricht nicht vom Anbieter heruntergeladen werden konnte</string>
+    <string name="notification_channel_mms_download_desc">Wird angezeigt, während ein Bild oder eine Video-Nachricht heruntergeladen wird</string>
+    <string name="notification_channel_mms_download_failed_title">Downloadfehler</string>
+    <string name="notification_channel_mms_download_failed_desc">Wird angezeigt, wenn eine Nachricht vom Anbieter nicht heruntergeladen werden konnte</string>
     <string name="notification_channel_direct_title">Direktnachrichten</string>
     <string name="notification_channel_group_title">Gruppennachrichten</string>
     <string name="notification_channel_unknown_title">Unbekannte Absender</string>
@@ -104,4 +109,6 @@
     <string name="convo_deleted_count">%1$d Unterhaltungen gelöscht</string>
     <string name="convo_archived_count">%1$d Unterhaltungen archiviert</string>
     <string name="sheet_multi_select">Mehr auswählen</string>
+    <string name="about_icon_long_press">Gedrückt halten, um das App-Symbol zu ändern</string>
+    <string name="app_icon_changed">App-Symbol geändert</string>
 </resources>

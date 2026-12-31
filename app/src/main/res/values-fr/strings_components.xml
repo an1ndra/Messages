@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">Désarchiver</string>
     <string name="sheet_unpin">Désépingler</string>
     <string name="sheet_pin">Épingler</string>
+    <string name="sheet_mark_read">Marquer comme lu</string>
+    <string name="sheet_mark_unread">Marquer comme non lu</string>
     <string name="sheet_archive">Archiver</string>
     <string name="sheet_delete">Supprimer</string>
     <string name="sheet_block">Bloquer</string>
@@ -72,8 +74,14 @@
     <string name="action_contact">Contact</string>
     <string name="action_info">Infos</string>
     <string name="common_add">Ajouter</string>
-    <string name="contact_people_selected">%1$d séléctionné(s)</string>
-    <string name="contact_people_count">%1$d personne(s)</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d personne</item>
+        <item quantity="other">%1$d personnes</item>
+    </plurals>
     <string name="contact_selected"> Séléctionné(s)</string>
     <string name="contact_remove_people">Retirer du groupe</string>
     <string name="contact_group_photo">Photo du groupe</string>

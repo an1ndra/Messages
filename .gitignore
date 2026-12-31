@@ -21,3 +21,7 @@ demo.keystore
 
 # throwaway key for local demo/personal builds
 demo-sign.keystore
+
+# local design/evidence artifacts
+docs/design/
+docs/evidence/

@@ -32,7 +32,8 @@ class ChatHeaderSeedTest {
     fun theHeaderStartsFromTheListsCopy() {
         assertTrue(
             "the chat must seed its conversation from the list's copy",
-            chat.contains("mutableStateOf(vm.cachedConversation(conversationId))")
+            chat.contains("vm.cachedConversation(conversationId)") &&
+                chat.contains("collectAsStateWithLifecycle(convoSeed)")
         )
         assertFalse(
             "the header must not start at null and wait for the flow",
@@ -48,7 +49,7 @@ class ChatHeaderSeedTest {
         )
         assertTrue(
             "the list query must fill that cache",
-            Regex("""rememberConversations\(out\)""").containsMatchIn(repository)
+            Regex("""rememberConversations\((?:out|rows)\)""").containsMatchIn(repository)
         )
         assertTrue(
             "the by-id flow must keep the cached copy current",

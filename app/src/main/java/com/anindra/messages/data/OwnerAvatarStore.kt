@@ -35,6 +35,11 @@ class OwnerAvatarStore(
         _revision.value += 1
     }
 
+    /** Re-reads the stored picture after a restore changed the prefs/file. */
+    fun refresh() {
+        changed()
+    }
+
     /** The stored photo, or null when the user never picked one (or it is gone). */
     fun custom(): String? {
         val path = read()?.takeIf { it.isNotBlank() } ?: return null

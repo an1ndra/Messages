@@ -85,6 +85,20 @@ class ViewerZoomTest {
     }
 
     @Test
+    fun dragLeftGoesNextAndDragRightGoesPrevious() {
+        assertEquals(3, ViewerZoom.pageForDrag(-400f, 300f, index = 2, count = 5))
+        assertEquals(1, ViewerZoom.pageForDrag(400f, 300f, index = 2, count = 5))
+    }
+
+    @Test
+    fun shortDragsAndEdgesDoNotChangePage() {
+        assertEquals(null, ViewerZoom.pageForDrag(-100f, 300f, index = 2, count = 5))
+        assertEquals(null, ViewerZoom.pageForDrag(-400f, 300f, index = 4, count = 5))
+        assertEquals(null, ViewerZoom.pageForDrag(400f, 300f, index = 0, count = 5))
+        assertEquals(null, ViewerZoom.pageForDrag(-400f, 300f, index = 0, count = 1))
+    }
+
+    @Test
     fun theViewerDoesNotTrustAGestureItCannotPlace() {
         // A centroid far outside a zero-sized viewport must still land on a
         // legal pan, or the picture would fly off screen before layout.

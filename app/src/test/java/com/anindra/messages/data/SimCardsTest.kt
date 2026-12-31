@@ -19,6 +19,19 @@ class SimCardsTest {
     }
 
     @Test
+    fun overrideCanRetuneTheSecondSimForProviderChecks() {
+        SimCards.setDebugOverride(true, debuggable = true, "42111", "ye")
+        try {
+            val sims = SimCards.debugOverrideOrNull() ?: error("debug override missing")
+            assertEquals(2, sims.size)
+            assertEquals("42111", sims[1].mccMnc)
+            assertEquals("ye", sims[1].countryIso)
+        } finally {
+            SimCards.setDebugOverride(false, debuggable = true)
+        }
+    }
+
+    @Test
     fun overrideOnlyAppliesToDebuggableBuilds() {
         SimCards.setDebugOverride(true, debuggable = false)
         assertFalse(SimCards.isOverridden())

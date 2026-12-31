@@ -13,7 +13,10 @@
 
     <string name="trash_empty_is_empty">Trash is empty</string>
     <string name="trash_empty_message">Deleted conversations are permanently removed after 30 days</string>
-    <string name="trash_empty_confirm">Permanently delete all %d items in Trash? This cannot be undone.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Permanently delete %1$d item in Trash? This cannot be undone.</item>
+        <item quantity="other">Permanently delete all %1$d items in Trash? This cannot be undone.</item>
+    </plurals>
     <string name="trash_delete_forever_confirm">Permanently delete %s? This cannot be undone.</string>
     <string name="trash_deleted_on">Deleted %s</string>
     <string name="trash_reason_blocked">Keyword</string>

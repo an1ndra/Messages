@@ -14,9 +14,25 @@ class ConversationAvatarSpecTest {
 
     @Test
     fun anUnnamedGroupStacksTheFirstTwoMembers() {
-        val spec = conversationAvatarSpec("Alex, Mom, Bank", "+1555", "")
+        val spec = conversationAvatarSpec("Alex, Mom, Bank", "+1555", "", isGroup = true)
         assertTrue(spec.isGroup)
         assertEquals(listOf("A", "M", "B"), spec.initials)
+    }
+
+    @Test
+    fun aOneToOneContactNameWithACommaIsNotAGroup() {
+        val spec = conversationAvatarSpec("McDonald, Fergus", "+1555772010", "")
+        assertFalse(spec.isGroup)
+        assertEquals(listOf("M"), spec.initials)
+        assertEquals("+1555772010", spec.key)
+    }
+
+    @Test
+    fun onlyRealGroupsAreGroups() {
+        assertFalse(conversationIsGroup("", emptyList()))
+        assertFalse(conversationIsGroup("", listOf("+1555772010")))
+        assertTrue(conversationIsGroup("", listOf("+1555772010", "+1555772011")))
+        assertTrue(conversationIsGroup("Weekend", listOf("+1555772010")))
     }
 
     @Test
