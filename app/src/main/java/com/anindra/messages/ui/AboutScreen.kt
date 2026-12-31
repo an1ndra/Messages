@@ -7,6 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -50,6 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -444,18 +451,29 @@ internal fun Identity(
 ) {
     val context = LocalContext.current
     val iconHint = stringResource(R.string.about_icon_long_press)
+    var waveTrigger by remember { mutableStateOf(0) }
+    var waveRunning by remember { mutableStateOf(false) }
+    val wave = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         android.util.Log.d(
             "AboutIcon",
             "plate=${ICON_PLATE.value}dp glyph=${ICON_GLYPH.value}dp"
         )
     }
+    LaunchedEffect(waveTrigger) {
+        if (waveTrigger == 0) return@LaunchedEffect
+        waveRunning = true
+        wave.snapTo(0f)
+        wave.animateTo(1f, tween(durationMillis = 700, easing = LinearOutSlowInEasing))
+        waveRunning = false
+        onIconLongPress()
+    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AppIconArt(
-            classic = classicIcon,
+        val progress = wave.value
+        Box(
             modifier = Modifier
                 .size(ICON_PLATE)
                 .semantics { contentDescription = iconHint }
@@ -464,9 +482,44 @@ internal fun Identity(
                         Toast.makeText(context, iconHint, Toast.LENGTH_SHORT).show()
                     },
                     onLongClickLabel = iconHint,
-                    onLongClick = onIconLongPress
+                    onLongClick = {
+                        if (!waveRunning) waveTrigger++
+                    }
                 )
-        )
+        ) {
+            AppIconArt(
+                classic = classicIcon,
+                modifier = Modifier
+                    .size(ICON_PLATE)
+                    .graphicsLayer {
+                        val pulse = 1f - 0.05f *
+                            kotlin.math.sin((progress * Math.PI).toFloat())
+                        scaleX = pulse
+                        scaleY = pulse
+                    }
+            )
+            if (progress > 0f && progress < 1f) {
+                Canvas(
+                    Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(percent = 24))
+                ) {
+                    val maxRadius = size.minDimension * 0.62f
+                    val stroke = 3.dp.toPx()
+                    for (i in 0..2) {
+                        if (progress <= i * 0.18f) continue
+                        val phase = ((progress - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
+                        val radius = maxRadius * phase
+                        val alpha = (1f - phase) * 0.75f
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha),
+                            radius = radius,
+                            style = Stroke(width = stroke * (1f - 0.55f * phase))
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
         Text(
             stringResource(R.string.app_name),
