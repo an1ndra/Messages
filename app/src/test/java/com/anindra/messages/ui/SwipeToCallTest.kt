@@ -1,12 +1,10 @@
 package com.anindra.messages.ui
 
-import com.anindra.messages.data.PhoneNumberUtils
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** #787: swipe to call on the conversation list, dialing the national number. */
+/** #787: swipe to call on the conversation list, dialing the stored address. */
 class SwipeToCallTest {
 
     private val main: File by lazy {
@@ -19,7 +17,7 @@ class SwipeToCallTest {
     private fun read(rel: String) = File(main, rel).readText()
 
     @Test
-    fun swipeActionOffersCallAndDialsNationalNumber() {
+    fun swipeActionOffersCallAndDialsStoredAddress() {
         val actions = read("java/com/anindra/messages/data/SwipeAction.kt")
         assertTrue(actions.contains("CALL(6)"))
         val screen = read("java/com/anindra/messages/ui/ConversationsScreen.kt")
@@ -29,10 +27,10 @@ class SwipeToCallTest {
         assertTrue(screen.contains("SwipeAction.CALL -> R.string.action_call"))
         assertTrue(screen.contains("PhoneNumberUtils.isDialableAddress(address)"))
         assertTrue(screen.contains("Intent.ACTION_DIAL"))
-        assertTrue(screen.contains("Uri.parse(\"tel:\$number\")"))
+        assertTrue(screen.contains("Uri.parse(\"tel:\$address\")"))
         assertTrue(
-            "the dialer gets the national number without the country code",
-            screen.contains("PhoneNumberUtils.nationalDigits(address, PhoneNumberUtils.region())")
+            "the dialer gets the stored address unchanged, like the chat Call button",
+            !screen.contains("nationalDigits(address")
         )
         assertTrue(
             "the picker offers every SwipeAction entry",
@@ -43,12 +41,6 @@ class SwipeToCallTest {
             "only groups with more than one member are skipped; a 1:1 has one recipient",
             screen.contains("if (convo.members.size > 1) return")
         )
-    }
-
-    @Test
-    fun countryCodeIsStrippedForDialing() {
-        assertEquals("0777123456", PhoneNumberUtils.nationalDigits("+967777123456", "YE"))
-        assertEquals("07911123456", PhoneNumberUtils.nationalDigits("+447911123456", "YE"))
     }
 
     @Test
