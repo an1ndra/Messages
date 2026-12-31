@@ -113,12 +113,6 @@
     <string name="convo_deleted_count">%1$d 件の会話を削除しました</string>
     <string name="convo_archived_count">%1$d 件の会話をアーカイブしました</string>
     <string name="sheet_multi_select">さらに選択</string>
-    <string name="app_icon_choice_title">アプリのアイコンを選択</string>
-    <string name="app_icon_choice_body">ホーム画面での Messages の見た目を選びます。後で「このアプリについて」画面でアイコンを長押しして変更できます。</string>
-    <string name="app_icon_current_title">現在のアイコン</string>
-    <string name="app_icon_current_subtitle">光沢のある青いアイコン</string>
-    <string name="app_icon_classic_title">クラシックアイコン</string>
-    <string name="app_icon_classic_subtitle">バージョン 1.0.38 のアイコン</string>
     <string name="about_icon_long_press">アイコンを長押ししてアプリのアイコンを変更</string>
     <string name="app_icon_changed">アプリのアイコンを変更しました</string>
 </resources>

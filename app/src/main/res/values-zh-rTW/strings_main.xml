@@ -109,12 +109,6 @@
     <string name="convo_deleted_count">%1$d 個對話已刪除</string>
     <string name="convo_archived_count">%1$d 個對話已封存</string>
     <string name="sheet_multi_select">選擇更多</string>
-    <string name="app_icon_choice_title">選擇應用程式圖示</string>
-    <string name="app_icon_choice_body">選擇 Messages 在主畫面上的外觀。稍後可在「關於」畫面長按圖示進行變更。</string>
-    <string name="app_icon_current_title">目前圖示</string>
-    <string name="app_icon_current_subtitle">亮藍色圖示</string>
-    <string name="app_icon_classic_title">經典圖示</string>
-    <string name="app_icon_classic_subtitle">1.0.38 版本的圖示</string>
     <string name="about_icon_long_press">長按以變更應用程式圖示</string>
     <string name="app_icon_changed">應用程式圖示已變更</string>
 </resources>

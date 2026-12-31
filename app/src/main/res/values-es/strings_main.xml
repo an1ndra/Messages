@@ -113,12 +113,6 @@
     <string name="convo_deleted_count">%1$d conversaciones eliminadas</string>
     <string name="convo_archived_count">%1$d conversaciones archivadas</string>
     <string name="sheet_multi_select">Seleccionar más</string>
-    <string name="app_icon_choice_title">Elegir icono de la app</string>
-    <string name="app_icon_choice_body">Elige cómo se ve Messages en la pantalla de inicio. Puedes cambiarlo más tarde manteniendo pulsado el icono en la pantalla «Acerca de».</string>
-    <string name="app_icon_current_title">Icono actual</string>
-    <string name="app_icon_current_subtitle">El icono azul brillante</string>
-    <string name="app_icon_classic_title">Icono clásico</string>
-    <string name="app_icon_classic_subtitle">El icono de la versión 1.0.38</string>
     <string name="about_icon_long_press">Mantén pulsado para cambiar el icono de la app</string>
     <string name="app_icon_changed">Icono de la app cambiado</string>
 </resources>

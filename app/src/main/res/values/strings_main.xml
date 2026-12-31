@@ -115,12 +115,6 @@
     <string name="convo_deleted_count">%1$d conversations deleted</string>
     <string name="convo_archived_count">%1$d conversations archived</string>
     <string name="sheet_multi_select">Select more</string>
-    <string name="app_icon_choice_title">Choose app icon</string>
-    <string name="app_icon_choice_body">Pick how Messages looks on your home screen. You can change it later by touching and holding the icon on the About screen.</string>
-    <string name="app_icon_current_title">Current icon</string>
-    <string name="app_icon_current_subtitle">The glossy blue icon</string>
-    <string name="app_icon_classic_title">Classic icon</string>
-    <string name="app_icon_classic_subtitle">The icon from version 1.0.38</string>
     <string name="about_icon_long_press">Touch and hold to change app icon</string>
     <string name="app_icon_changed">App icon changed</string>
 </resources>

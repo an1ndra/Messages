@@ -68,8 +68,8 @@ class AppIconTest {
         assertTrue("About identity must handle the long press",
             about.contains("onLongClick = {") && about.contains("waveTrigger++"))
         assertTrue("long press plays the water-wave reveal before switching",
-            about.contains("wave.animateTo") && about.contains("drawCircle(") &&
-                about.contains("Stroke("))
+            about.contains("repeat(3)") && about.contains("wave.animateTo") &&
+                about.contains("drawCircle(") && about.contains("Stroke("))
         val main = read("src/main/java/com/anindra/messages/MainActivity.kt")
         assertTrue("About route wires the switch",
             main.contains("onSwitchIcon = {"))

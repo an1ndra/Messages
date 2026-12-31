@@ -113,12 +113,6 @@
     <string name="convo_deleted_count">تم حذف %1$d محادثات</string>
     <string name="convo_archived_count">تمت أرشفة %1$d محادثات</string>
     <string name="sheet_multi_select">تحديد المزيد</string>
-    <string name="app_icon_choice_title">اختيار أيقونة التطبيق</string>
-    <string name="app_icon_choice_body">اختر شكل Messages على الشاشة الرئيسية. يمكنك تغييره لاحقًا بالضغط مطولًا على الأيقونة في شاشة “حول”.</string>
-    <string name="app_icon_current_title">الأيقونة الحالية</string>
-    <string name="app_icon_current_subtitle">الأيقونة الزرقاء اللامعة</string>
-    <string name="app_icon_classic_title">الأيقونة الكلاسيكية</string>
-    <string name="app_icon_classic_subtitle">أيقونة الإصدار 1.0.38</string>
     <string name="about_icon_long_press">اضغط مطولًا لتغيير أيقونة التطبيق</string>
     <string name="app_icon_changed">تم تغيير أيقونة التطبيق</string>
 </resources>

@@ -109,12 +109,6 @@
     <string name="convo_deleted_count">%1$d Unterhaltungen gelöscht</string>
     <string name="convo_archived_count">%1$d Unterhaltungen archiviert</string>
     <string name="sheet_multi_select">Mehr auswählen</string>
-    <string name="app_icon_choice_title">App-Symbol auswählen</string>
-    <string name="app_icon_choice_body">Wähle, wie Messages auf dem Startbildschirm aussieht. Du kannst das später ändern, indem du das Symbol auf dem Bildschirm „Über“ gedrückt hältst.</string>
-    <string name="app_icon_current_title">Aktuelles Symbol</string>
-    <string name="app_icon_current_subtitle">Das glänzende blaue Symbol</string>
-    <string name="app_icon_classic_title">Klassisches Symbol</string>
-    <string name="app_icon_classic_subtitle">Das Symbol aus Version 1.0.38</string>
     <string name="about_icon_long_press">Gedrückt halten, um das App-Symbol zu ändern</string>
     <string name="app_icon_changed">App-Symbol geändert</string>
 </resources>

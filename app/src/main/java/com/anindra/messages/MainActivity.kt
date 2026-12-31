@@ -175,7 +175,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         androidx.compose.runtime.mutableStateOf<List<java.io.File>>(emptyList())
 
     val showArchiveInboundChoice = androidx.compose.runtime.mutableStateOf(false)
-    val showAppIconChoice = androidx.compose.runtime.mutableStateOf(!settings.appIconChoiceAsked)
 
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private var contactsObserver: android.database.ContentObserver? = null
@@ -1264,10 +1263,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showArchiveInboundChoice.value = false
     }
 
-    fun chooseAppIcon(classic: Boolean) {
-        settings.saveAppIconChoice(classic)
+    fun setAppIcon(classic: Boolean) {
+        settings.appIconClassic = classic
         com.anindra.messages.data.AppIcon.apply(getApplication(), classic)
-        showAppIconChoice.value = false
     }
 
     fun unarchiveConversation(id: Long) = scope.launch { repo.setArchivedSuspend(id, false) }
@@ -2207,19 +2205,6 @@ open class MainActivity : FragmentActivity() {
                     )
                 }
 
-                if (vm.showAppIconChoice.value) {
-                    com.anindra.messages.ui.AppIconChoiceDialog(
-                        onChoose = { classic ->
-                            vm.chooseAppIcon(classic)
-                            Toast.makeText(
-                                this@MainActivity,
-                                R.string.app_icon_changed,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    )
-                }
-
                 // Single back dispatcher for all routes; child screen BackHandlers win.
                 // A bubble hosts only the chat: while the chat is still opening
                 // it has no handler of its own yet, so this one answers for it
@@ -2505,7 +2490,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
                                         scrollState = aboutScroll,
                                         classicIcon = vm.settings.appIconClassic,
                                         onSwitchIcon = {
-                                            vm.chooseAppIcon(!vm.settings.appIconClassic)
+                                            vm.setAppIcon(!vm.settings.appIconClassic)
                                             restartWithIconChangedNotice()
                                         }
                                     )
