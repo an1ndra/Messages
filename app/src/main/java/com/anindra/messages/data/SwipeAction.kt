@@ -10,7 +10,8 @@ enum class SwipeAction(val storageValue: Int) {
     DELETE(2),
     MARK_READ_UNREAD(3),
     PIN(4),
-    BLOCK(5);
+    BLOCK(5),
+    CALL(6);
 
     companion object {
         /** Unknown stored values fall back to [ARCHIVE] rather than throwing. */

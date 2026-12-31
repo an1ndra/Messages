@@ -1,10 +1,10 @@
 # Messages
 
-[![VirusTotal](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/virustotal.json)](https://github.com/an1ndra/Messages/releases/latest)
-[![Release](https://img.shields.io/github/v/release/an1ndra/Messages?label=Release&logo=github)](https://github.com/an1ndra/Messages/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/an1ndra/Messages/total?label=Downloads&logo=github)](https://github.com/an1ndra/Messages/releases)
-[![F-Droid](https://img.shields.io/f-droid/v/com.anindra.messages?label=F-Droid&logo=fdroid)](https://f-droid.org/en/packages/com.anindra.messages/)
-[![License](https://img.shields.io/github/license/an1ndra/Messages?label=License)](LICENSE)
+[![VirusTotal](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/virustotal.json&style=for-the-badge)](https://github.com/an1ndra/Messages/releases/latest)
+[![Release](https://img.shields.io/github/v/release/an1ndra/Messages?label=Release&logo=github&style=for-the-badge)](https://github.com/an1ndra/Messages/releases/latest)
+[![Downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/downloads.json&style=for-the-badge)](#download)
+[![F-Droid](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/an1ndra/Messages/Develop/.github/fdroid.json&logo=fdroid&style=for-the-badge)](https://f-droid.org/en/packages/com.anindra.messages/)
+[![License](https://img.shields.io/github/license/an1ndra/Messages?label=License&style=for-the-badge)](LICENSE)
 
 Simple, private SMS messaging. Offline-first, no ads, no tracking.
 
@@ -52,7 +52,7 @@ Download the latest APK directly from [GitHub Releases](https://github.com/an1nd
 ### F-Droid
 <a href="https://f-droid.org/en/packages/com.anindra.messages/"><img src="docs/get-it-on-fdroid.png" alt="Get it on F-Droid" height="80"></a>
 
-F-Droid builds the app from source and signs it with the F-Droid project key.
+F-Droid rebuilds the app from source, verifies the build reproduces the GitHub release APK, and publishes that same developer-signed APK — so F-Droid and GitHub builds share one signing key and are interchangeable.
 
 ## Requirements
 

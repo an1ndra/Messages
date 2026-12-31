@@ -40,11 +40,16 @@
     <string name="owner_avatar_remove">حذف عکس</string>
     <string name="conversations_allow_sms_access">اجازه دسترسی به SMS</string>
     <string name="conversations_sms_permission">پیام‌ها برای نمایش گفتگوها در اینجا به اجازه خواندن پیامک‌های شما نیاز دارد.</string>
+    <string name="conversations_empty">پس از شروع یک گفتگوی جدید، آن را اینجا خواهید دید</string>
+    <string name="conversations_archived_empty">گفتگوهای بایگانی‌شده اینجا نمایش داده می‌شوند</string>
 
     <string name="convo_close_search">بستن جستجو</string>
     <string name="convo_back_to_inbox">بازگشت به صندوق ورودی</string>
     <string name="spam_empty">خالی</string>
-    <string name="spam_empty_confirm">این کار همه %d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+        <item quantity="other">این کار همه %1$d مورد را از این زبانه حذف می‌کند. قابل بازگشت نیست.</item>
+    </plurals>
     <string name="spam_conversation_deleted">گفتگوی مسدود حذف شد</string>
     <string name="spam_conversations_cleared">گفتگوهای مسدود پاک شدند</string>
     <string name="spam_messages_cleared">پیام‌های مسدود پاک شدند</string>
@@ -53,6 +58,8 @@
     <string name="convo_pinned">سنجاق شد</string>
     <string name="convo_unpinned">سنجاق برداشته شد</string>
     <string name="convo_blocked">شماره مسدود شد</string>
+    <string name="convo_cannot_call">نمی‌توان با این فرستنده تماس گرفت</string>
+    <string name="convo_cannot_call_group">نمی‌توان با یک گفتگوی گروهی تماس گرفت</string>
     <string name="search_scope_all">همه</string>
     <string name="search_scope_unread">خوانده‌نشده</string>
     <string name="search_scope_starred">ستاره‌دار</string>
@@ -81,4 +88,11 @@
     <string name="inbox_rules_pattern_hint">واژه یا فرستنده</string>
     <string name="settings_inbox_categories_title">نمایش دسته‌ها</string>
     <string name="settings_inbox_categories_subtitle">زبانه‌های دسته در صفحه اصلی</string>
+    <string name="spam_allow_sender">اجازه دادن به فرستنده</string>
+    <string name="keywords_allowed_title">فرستنده‌های مجاز</string>
+    <string name="access_open_message">باز کردن پیام</string>
+
+    <string name="search_category_places">مکان‌ها</string>
+    <string name="search_category_links">پیوندها</string>
+    <string name="fast_scroll_rail_description">%1$s، %2$d از %3$d</string>
 </resources>

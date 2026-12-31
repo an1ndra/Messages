@@ -201,49 +201,123 @@ object SmsIeReader {
     }
 
     /**
-     * Stages a message list we produced ourselves (a converted QUIK backup) in
-     * the v2 shape: newline-delimited records, no parts directory.
+     * Streams a QUIK backup straight into a staged NDJSON message list. This
+     * keeps large QUIK files (hundreds of thousands of records) out of memory;
+     * a malformed file returns null, while an empty `messages` array stages an
+     * empty list so the caller can report "no messages found".
      */
-    fun stageRecords(records: List<String>, workDir: File): Staged {
-        val root = File(workDir, "import-${System.nanoTime()}").apply { mkdirs() }
+    fun stageQuik(input: InputStream, workDir: File): Staged? {
+        val root = File(workDir, "quik-${System.nanoTime()}")
+        if (!root.mkdirs()) return null
         val messageFile = File(root, "messages.ndjson")
-        messageFile.bufferedWriter().use { writer ->
-            records.forEach { writer.write(it); writer.newLine() }
+        return try {
+            input.bufferedReader(Charsets.UTF_8).use { reader ->
+                messageFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    QuikBackup.streamRecords(reader) { line ->
+                        writer.write(line)
+                        writer.newLine()
+                    }
+                }
+            }
+            Staged(root, messageFile, null, zip = true, skippedParts = emptyList())
+        } catch (t: Throwable) {
+            Log.w(TAG, "QUIK backup unreadable: ${t.message}")
+            root.deleteRecursively()
+            null
         }
-        return Staged(root, messageFile, null, zip = true, skippedParts = emptyList())
+    }
+
+    /** True when at least one record in [staged] parses as a message. */
+    fun anyRecord(staged: Staged, predicate: (String) -> Boolean): Boolean =
+        walkRecords(staged, predicate)
+
+    private fun walkRecords(staged: Staged, onRecord: (String) -> Boolean): Boolean {
+        val firstChar = staged.messageFile.bufferedReader().use { reader ->
+            var c: Int
+            do {
+                c = reader.read()
+            } while (c >= 0 && c.toChar().isWhitespace())
+            if (c < 0) return false
+            c.toChar()
+        }
+        var stopped = false
+        staged.messageFile.bufferedReader().use { reader ->
+            if (firstChar == '[') {
+                stopped = streamArrayObjects(reader) { stopped = onRecord(it); stopped }
+            } else {
+                while (!stopped) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (trimmed.isNotEmpty() && onRecord(trimmed)) stopped = true
+                }
+            }
+        }
+        return stopped
     }
 
     /**
      * Hands each message record to [onRecord] as raw JSON text, one at a time.
      *
-     * v2 is newline-delimited and streams. v1 is a single JSON array, so it has
-     * to be walked by index: splitting on newlines would not find any, and a
-     * 50k-record array is one enormous line.
+     * The layout is decided by the message list's first non-whitespace
+     * character, not by whether the backup came in a ZIP: an older v1 export
+     * can be a ZIP containing a pretty-printed `messages.json` array, whose
+     * lines are not JSON objects (#780). Both layouts stream: NDJSON a line at
+     * a time, a JSON array one top-level object at a time.
      *
      * Every non-blank line is handed on, including one that is not valid JSON.
      * Filtering malformed lines out here would hide them, and an import that
      * silently drops records is the thing this rework exists to stop.
      */
     fun forEachRecord(staged: Staged, onRecord: (String) -> Unit) {
-        if (staged.zip) {
-            staged.messageFile.bufferedReader().use { reader ->
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    val trimmed = line.trim()
-                    if (trimmed.isNotEmpty()) onRecord(trimmed)
+        walkRecords(staged) {
+            onRecord(it)
+            false
+        }
+    }
+
+    /** Yields top-level objects of a JSON array without holding the array in memory. */
+    private fun streamArrayObjects(reader: java.io.Reader, onRecord: (String) -> Boolean): Boolean {
+        val current = StringBuilder()
+        var depth = 0
+        var inString = false
+        var escaped = false
+        while (true) {
+            val ch = reader.read()
+            if (ch < 0) break
+            val c = ch.toChar()
+            if (inString) {
+                if (depth > 0) current.append(c)
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
                 }
+                continue
             }
-        } else {
-            val text = staged.messageFile.readText()
-            val array = runCatching { org.json.JSONArray(text) }.getOrNull()
-            if (array == null) {
-                Log.w(TAG, "v1 backup is not a JSON array")
-                return
-            }
-            for (i in 0 until array.length()) {
-                array.optJSONObject(i)?.let { onRecord(it.toString()) }
+            when (c) {
+                '"' -> {
+                    inString = true
+                    if (depth > 0) current.append(c)
+                }
+                '{' -> {
+                    depth++
+                    current.append(c)
+                }
+                '}' -> {
+                    if (depth > 0) {
+                        current.append(c)
+                        depth--
+                        if (depth == 0) {
+                            val stop = onRecord(current.toString())
+                            current.setLength(0)
+                            if (stop) return true
+                        }
+                    }
+                }
+                else -> if (depth > 0) current.append(c)
             }
         }
+        return false
     }
 
     /** Copies at most [limit] bytes; returns -1 when the source exceeded it. */

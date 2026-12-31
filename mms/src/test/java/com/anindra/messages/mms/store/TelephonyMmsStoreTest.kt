@@ -162,6 +162,50 @@ class TelephonyMmsStoreTest {
     }
 
     @Test
+    fun nonAsciiTextIsStoredDecodedNotAsLatin1Bytes() {
+        val clean = "François a reçu ça 😀"
+        val body = PduBody().apply {
+            add(PduPart().named("note.txt", "text/plain", clean.toByteArray(Charsets.UTF_8)).apply {
+                charset = CharacterSets.UTF_8
+            })
+        }
+        val pdu = sendReq(body = body) {
+            headers.setEncoded(HeaderField.SUBJECT, EncodedStringValue.utf8("Noël 😀"))
+        }
+
+        val uri = store.persist(pdu, MmsBox.INBOX, subscriptionId = 1)!!
+
+        val part = resolver.partsOf(1).single()
+        assertEquals(clean, part["text"])
+        assertEquals("Noël 😀", resolver.message(1)!!["sub"])
+        val loaded = store.load(uri)!!
+        assertEquals(clean.toByteArray(Charsets.UTF_8).toList(), loaded.body!!.partAt(0)!!.data!!.toList())
+    }
+
+    @Test
+    fun nonUtf8TextIsStoredWithItsDeclaredCharset() {
+        val korean = "안녕하세요"
+        val eucKr = java.nio.charset.Charset.forName("EUC-KR")
+        val body = PduBody().apply {
+            add(PduPart().named("note.txt", "text/plain", korean.toByteArray(eucKr)).apply {
+                charset = 38
+            })
+        }
+        val pdu = sendReq(body = body) {
+            headers.setEncoded(HeaderField.SUBJECT, EncodedStringValue(38, korean.toByteArray(eucKr)))
+        }
+
+        val uri = store.persist(pdu, MmsBox.INBOX, subscriptionId = 1)!!
+
+        val part = resolver.partsOf(1).single()
+        assertEquals(korean, part["text"])
+        assertEquals(korean, resolver.message(1)!!["sub"])
+        val loaded = store.load(uri)!!
+        assertEquals(korean, String(loaded.body!!.partAt(0)!!.data!!, eucKr))
+        assertEquals(korean, loaded.subject?.text)
+    }
+
+    @Test
     fun loadRebuildsThePduThatWasPersisted() {
         val body = PduBody().apply {
             add(PduPart().named("smil.xml", PduPart.APP_SMIL, "<smil/>".toByteArray()))

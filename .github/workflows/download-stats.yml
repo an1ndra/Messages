@@ -1,0 +1,75 @@
+name: Download Stats
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+env:
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+jobs:
+  update:
+    name: Update README download badge
+    runs-on: ubuntu-24.04
+    # Initial attempt + retry after 1h + retry after 2h = ~3h.
+    timeout-minutes: 200
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Self-check
+        run: bash .github/download-stats/test.sh
+
+      - name: Fetch GitHub and F-Droid stats (retry after 1h, then 2h)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INITIAL_DELAY: "0"
+          RETRY_DELAYS: "3600 7200"
+        run: |
+          bash .github/download-stats/retry.sh \
+            python3 .github/download-stats/update.py \
+              --output .github/downloads.json \
+              --fdroid-output .github/fdroid.json
+
+      - name: Publish badge state
+        run: bash .github/download-stats/publish.sh
+
+  retry-later:
+    name: Final badge retry after 5 hours
+    needs: update
+    if: failure()
+    runs-on: ubuntu-24.04
+    # 5h wait + one final attempt stays under GitHub's 6h job limit.
+    timeout-minutes: 330
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Self-check
+        run: bash .github/download-stats/test.sh
+
+      - name: Wait 5 hours and fetch GitHub and F-Droid stats
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INITIAL_DELAY: "18000"
+          RETRY_DELAYS: ""
+        run: |
+          bash .github/download-stats/retry.sh \
+            python3 .github/download-stats/update.py \
+              --output .github/downloads.json \
+              --fdroid-output .github/fdroid.json
+
+      - name: Publish badge state
+        run: bash .github/download-stats/publish.sh

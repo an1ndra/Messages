@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">Entarchivieren</string>
     <string name="sheet_unpin">Loslösen</string>
     <string name="sheet_pin">Anheften</string>
+    <string name="sheet_mark_read">Als gelesen markieren</string>
+    <string name="sheet_mark_unread">Als ungelesen markieren</string>
     <string name="sheet_archive">Archivieren</string>
     <string name="sheet_delete">Löschen</string>
     <string name="sheet_block">Blockieren</string>
@@ -72,8 +74,14 @@
     <string name="action_contact">Kontakt</string>
     <string name="action_info">Info</string>
     <string name="common_add">Hinzufügen</string>
-    <string name="contact_people_selected">%1$d ausgewählt</string>
-    <string name="contact_people_count">%1$d Personen</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d Person</item>
+        <item quantity="other">%1$d Personen</item>
+    </plurals>
     <string name="contact_selected">Ausgewählt</string>
     <string name="contact_remove_people">Aus Gruppe entfernen</string>
     <string name="contact_group_photo">Gruppenfoto</string>

@@ -3,7 +3,6 @@ package com.anindra.messages.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -67,6 +66,7 @@ class UnreadWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 internal fun UnreadCard(snapshot: WidgetSnapshot, colors: WidgetColors, rowLimit: Int) {
+    val fontScale = widgetFontScale()
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .appWidgetBackground()
@@ -87,7 +87,7 @@ internal fun UnreadCard(snapshot: WidgetSnapshot, colors: WidgetColors, rowLimit
                         text = LocalContext.current.getString(R.string.widget_all_caught_up),
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 12.sp
+                            fontSize = scaledSp(12f, fontScale)
                         ),
                         maxLines = 1
                     )
@@ -107,6 +107,7 @@ internal fun UnreadCard(snapshot: WidgetSnapshot, colors: WidgetColors, rowLimit
 
 @Composable
 internal fun WidgetUnreadHeader(total: Int) {
+    val fontScale = widgetFontScale()
     Row(
         modifier = GlanceModifier.fillMaxWidth()
             .height(WidgetData.HEADER_HEIGHT_DP.dp)
@@ -118,13 +119,13 @@ internal fun WidgetUnreadHeader(total: Int) {
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurface,
-                fontSize = 15.sp,
+                fontSize = scaledSp(15f, fontScale),
                 fontWeight = FontWeight.Medium
             ),
             maxLines = 1
         )
-        val label = LocalContext.current
-            .getString(R.string.widget_unread_content_description, total)
+        val label = LocalContext.current.resources
+            .getQuantityString(R.plurals.widget_unread_content_description, total, total)
         Box(
             modifier = GlanceModifier
                 .background(GlanceTheme.colors.primary)
@@ -137,7 +138,7 @@ internal fun WidgetUnreadHeader(total: Int) {
                 text = total.toString(),
                 style = TextStyle(
                     color = GlanceTheme.colors.onPrimary,
-                    fontSize = 12.sp,
+                    fontSize = scaledSp(12f, fontScale),
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1
@@ -148,6 +149,7 @@ internal fun WidgetUnreadHeader(total: Int) {
 
 @Composable
 internal fun WidgetBubble(item: WidgetConversation, colors: WidgetColors) {
+    val fontScale = widgetFontScale()
     Column(
         modifier = GlanceModifier.fillMaxWidth()
             .height(WidgetData.UNREAD_BUBBLE_HEIGHT_DP.dp)
@@ -166,14 +168,14 @@ internal fun WidgetBubble(item: WidgetConversation, colors: WidgetColors) {
                 modifier = GlanceModifier.defaultWeight().padding(horizontal = 10.dp),
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
-                    fontSize = 14.sp,
+                    fontSize = scaledSp(14f, fontScale),
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1
             )
             Text(
                 text = item.time,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = scaledSp(11f, fontScale)),
                 maxLines = 1
             )
         }
@@ -189,7 +191,7 @@ internal fun WidgetBubble(item: WidgetConversation, colors: WidgetColors) {
                 text = item.preview,
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 13.sp
+                    fontSize = scaledSp(13f, fontScale)
                 ),
                 maxLines = 1
             )
@@ -199,6 +201,7 @@ internal fun WidgetBubble(item: WidgetConversation, colors: WidgetColors) {
 
 @Composable
 internal fun WidgetNewMessagePill() {
+    val fontScale = widgetFontScale()
     // Glance paints a background over the whole node, so the margins have to
     // come from a wrapper: padding on the pill itself would only inset its text.
     Box(
@@ -219,7 +222,7 @@ internal fun WidgetNewMessagePill() {
                 text = LocalContext.current.getString(R.string.widget_new_message),
                 style = TextStyle(
                     color = GlanceTheme.colors.onPrimary,
-                    fontSize = 14.sp,
+                    fontSize = scaledSp(14f, fontScale),
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1

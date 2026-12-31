@@ -94,37 +94,13 @@ object ShareText {
     /**
      * Undoes a body whose UTF-8 bytes were read as ISO-8859-1 one byte per char.
      *
-     * Only fires when the result is unambiguous: the text must still be pure
-     * Latin-1, must not already contain a non-Latin script, and must turn back
-     * into one that does. `Café` therefore stays untouched — `E9` alone is not
-     * valid UTF-8 — while the bank receipt comes out readable.
+     * The same repair serves every inbound body, so the decision lives once in
+     * [com.anindra.messages.data.Mojibake]: a bank receipt arrives as Persian
+     * letters and a Wordle grid as `â¬›` triples, and both come back readable
+     * while `Café` stays untouched — `E9` alone is not valid UTF-8.
      */
-    fun repairMojibake(text: String): String {
-        if (text.isEmpty()) return text
-        if (text.any { it.code > 0xFF }) return text
-        if (isNonLatinLetter(text)) return text
-        if (text.none { it.code > 0x7F }) return text
-        val bytes = text.toByteArray(StandardCharsets.ISO_8859_1)
-        val repaired = decodeStrict(bytes) ?: return text
-        return if (isNonLatinLetter(repaired)) repaired else text
-    }
-
-    /** True for a letter from any script other than Latin, so real Persian,
-     *  Cyrillic or CJK text is recognised in either the mangled or the clean form. */
-    private fun isNonLatinLetter(text: String): Boolean = text.any { c ->
-        Character.isLetter(c) && !isLatinLetter(c)
-    }
-
-    /**
-     * Latin as Unicode numbers it: Basic Latin, Latin-1 Supplement and Latin
-     * Extended-A end at `024F`, and Latin Extended-B is `1E00`..`1EFF`.
-     * Bounding the range this way matters — `ª` and `º` are letters sitting in
-     * Latin-1 Supplement at `00AA`/`00BA`, well below `00C0`, and Persian
-     * receipts produce both, so a range starting at `00C0` reads mangled text
-     * as non-Latin and the repair never fires.
-     */
-    private fun isLatinLetter(c: Char): Boolean =
-        c.code < 0x0250 || (c.code in 0x1E00..0x1EFF)
+    fun repairMojibake(text: String): String =
+        com.anindra.messages.data.Mojibake.repair(text)
 
     /** Decodes as UTF-8 or returns null; a malformed sequence must not be
      *  replaced with U+FFFD, which would replace one wrong body with another. */

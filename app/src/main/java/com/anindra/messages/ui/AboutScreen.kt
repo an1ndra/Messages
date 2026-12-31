@@ -7,9 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,15 +53,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.R
-import com.anindra.messages.ui.theme.AppMarkBlue
+import com.anindra.messages.mms.spi.MmsReportText
+import com.anindra.messages.ui.theme.LocalReduceMotion
+import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 
 /**
  * Every destination the About screen can reach, in one place.
@@ -158,7 +170,11 @@ internal fun diagnosticsForIssue(
     limit: Int = AboutLinks.ISSUE_BODY_LIMIT,
     urlLimit: Int = AboutLinks.ISSUE_URL_LIMIT
 ): String {
-    val lines = condenseChannels(report.trimEnd()).lines()
+    // Defence in depth for the issue URL: the diagnostics are already masked
+    // at the recorder boundary, but this text is percent-encoded into a URL
+    // handed to a browser, so any number or fetch URL that reaches it (a
+    // throwable message, a provider row) is scrubbed here too.
+    val lines = condenseChannels(MmsReportText.scrubbed(report).trimEnd()).lines()
     fun fits(count: Int): Boolean {
         val candidate = lines.take(count).joinToString("\n").trimEnd()
         val note = noteFor(count < lines.size)
@@ -212,7 +228,9 @@ private fun shareApp(context: Context, chooserTitle: String, text: String) {
 internal fun AboutScreen(
     requestDiagnostics: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
-    scrollState: ScrollState
+    scrollState: ScrollState,
+    classicIcon: Boolean = false,
+    onSwitchIcon: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val appInfo = remember(context) {
@@ -264,9 +282,13 @@ internal fun AboutScreen(
         ) {
             Spacer(Modifier.height(SettingsLayout.TOP_GAP))
 
-            Identity(versionName, versionCode) {
-                openAboutUrl(context, AboutLinks.PROFILE_URL)
-            }
+            Identity(
+                versionName = versionName,
+                versionCode = versionCode,
+                classicIcon = classicIcon,
+                onDeveloperClick = { openAboutUrl(context, AboutLinks.PROFILE_URL) },
+                onIconLongPress = onSwitchIcon
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -421,35 +443,95 @@ internal fun AboutScreen(
 private val ICON_PLATE = 136.dp
 private val ICON_GLYPH = 88.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Identity(
     versionName: String,
     versionCode: Long,
-    onDeveloperClick: () -> Unit
+    onDeveloperClick: () -> Unit,
+    classicIcon: Boolean = false,
+    onIconLongPress: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val iconHint = stringResource(R.string.about_icon_long_press)
+    val reduceMotion = LocalReduceMotion.current
+    var waveTrigger by remember { mutableStateOf(0) }
+    var waveRunning by remember { mutableStateOf(false) }
+    val wave = remember { Animatable(0f) }
+    val iconInteraction = remember { MutableInteractionSource() }
     LaunchedEffect(Unit) {
         android.util.Log.d(
             "AboutIcon",
             "plate=${ICON_PLATE.value}dp glyph=${ICON_GLYPH.value}dp"
         )
     }
+    LaunchedEffect(waveTrigger) {
+        if (waveTrigger == 0) return@LaunchedEffect
+        waveRunning = true
+        kotlinx.coroutines.delay(500)
+        repeat(3) {
+            wave.snapTo(0f)
+            wave.animateTo(
+                1f,
+                motionTween(reduceMotion, Motion.SHIMMER_DURATION_MS, LinearOutSlowInEasing)
+            )
+        }
+        waveRunning = false
+        onIconLongPress()
+    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val progress = wave.value
         Box(
             modifier = Modifier
                 .size(ICON_PLATE)
-                .clip(RoundedCornerShape(38.dp))
-                .background(AppMarkBlue),
-            contentAlignment = Alignment.Center
+                .semantics { contentDescription = iconHint }
+                .combinedClickable(
+                    interactionSource = iconInteraction,
+                    indication = null,
+                    onClick = {
+                        Toast.makeText(context, iconHint, Toast.LENGTH_SHORT).show()
+                    },
+                    onLongClickLabel = iconHint,
+                    onLongClick = {
+                        if (!waveRunning) waveTrigger++
+                    }
+                )
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_about_app),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(ICON_GLYPH)
+            AppIconArt(
+                classic = classicIcon,
+                modifier = Modifier
+                    .size(ICON_PLATE)
+                    .graphicsLayer {
+                        val pulse = 1f - 0.05f *
+                            kotlin.math.sin((progress * Math.PI).toFloat())
+                        scaleX = pulse
+                        scaleY = pulse
+                    }
             )
+            if (progress > 0f && progress < 1f) {
+                Canvas(
+                    Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(percent = 24))
+                ) {
+                    val maxRadius = size.minDimension * 0.62f
+                    val stroke = 3.dp.toPx()
+                    for (i in 0..2) {
+                        if (progress <= i * 0.18f) continue
+                        val phase = ((progress - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
+                        val radius = maxRadius * phase
+                        val alpha = (1f - phase) * 0.75f
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha),
+                            radius = radius,
+                            style = Stroke(width = stroke * (1f - 0.55f * phase))
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(18.dp))
         Text(

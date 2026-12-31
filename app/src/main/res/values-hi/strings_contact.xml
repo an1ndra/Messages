@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">सूचना प्रोफ़ाइल</string>
     <string name="contact_one_person">1 अन्य व्यक्ति</string>
     <string name="contact_add_people">लोगों को जोड़ें</string>
+
+    <string name="contact_media_sound">ध्वनि</string>
+    <string name="contact_media_images">छवियां</string>
+    <string name="contact_media_videos">वीडियो</string>
+
+    <string name="contact_media_empty_sound">अभी कोई वॉइस मैसेज नहीं</string>
+    <string name="contact_media_empty_images">अभी कोई फ़ोटो नहीं</string>
+    <string name="contact_media_empty_videos">अभी कोई वीडियो नहीं</string>
+
+    <string name="contact_media_title">मीडिया</string>
+
+    <string name="contact_gallery_tab_video">वीडियो</string>
+    <string name="contact_gallery_tab_photos">फ़ोटो</string>
+    <string name="contact_gallery_tab_audio">ऑडियो</string>
 </resources>

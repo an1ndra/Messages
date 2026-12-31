@@ -40,11 +40,18 @@
     <string name="owner_avatar_remove">Удалить фото</string>
     <string name="conversations_allow_sms_access">Разрешить доступ к SMS</string>
     <string name="conversations_sms_permission">Messages нужен доступ к SMS, чтобы ваши переписки отображались здесь.</string>
+    <string name="conversations_empty">Когда вы начнете новую беседу, она появится здесь</string>
+    <string name="conversations_archived_empty">Архивированные беседы появятся здесь</string>
 
     <string name="convo_close_search">Закрыть поиск</string>
     <string name="convo_back_to_inbox">Вернуться в входящие</string>
     <string name="spam_empty">Очистить</string>
-    <string name="spam_empty_confirm">Все элементы (%d) на этой вкладке будут удалены. Отменить нельзя.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Элемент (%1$d) на этой вкладке будет удалён. Отменить нельзя.</item>
+        <item quantity="few">Элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+        <item quantity="many">Все элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+        <item quantity="other">Все элементы (%1$d) на этой вкладке будут удалены. Отменить нельзя.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Заблокированный чат удалён</string>
     <string name="spam_conversations_cleared">Заблокированные чаты очищены</string>
     <string name="spam_messages_cleared">Заблокированные сообщения очищены</string>
@@ -53,6 +60,8 @@
     <string name="convo_pinned">Закреплено</string>
     <string name="convo_unpinned">Закрепление снято</string>
     <string name="convo_blocked">Номер заблокирован</string>
+    <string name="convo_cannot_call">Невозможно позвонить этому отправителю</string>
+    <string name="convo_cannot_call_group">Невозможно позвонить в групповой чат</string>
     <string name="search_scope_all">Все</string>
     <string name="search_scope_unread">Непрочитанные</string>
     <string name="search_scope_starred">С звёздочкой</string>
@@ -81,4 +90,11 @@
     <string name="inbox_rules_pattern_hint">Слово или отправитель</string>
     <string name="settings_inbox_categories_title">Показывать категории</string>
     <string name="settings_inbox_categories_subtitle">Вкладки категорий на главном экране</string>
+    <string name="spam_allow_sender">Разрешить отправителя</string>
+    <string name="keywords_allowed_title">Разрешённые отправители</string>
+    <string name="access_open_message">Открыть сообщение</string>
+
+    <string name="search_category_places">Места</string>
+    <string name="search_category_links">Ссылки</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d из %3$d</string>
 </resources>

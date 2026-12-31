@@ -80,15 +80,28 @@ class ThemedIconTest {
     }
 
     @Test
-    fun theColouredIconIsUnchanged() {
+    fun theColouredIconCarriesTheGradientStyle() {
         val fg = read("src/main/res/drawable/ic_launcher_foreground.xml")
+        val bg = read("src/main/res/drawable/ic_launcher_background.xml")
         assertTrue(
-            "the normal launcher icon still uses the white bubble",
-            fg.contains("android:fillColor=\"#FFFFFF\"")
+            "the normal launcher icon keeps the white bubble, cooling to light blue at the bottom",
+            fg.contains("android:color=\"#FFFFFFFF\"") &&
+                fg.contains("android:color=\"#FFE6EEFF\"")
         )
         assertTrue(
-            "and its blue message lines",
-            fg.contains("android:strokeColor=\"#0B57D0\"")
+            "and its blue gradient message lines",
+            fg.contains("android:color=\"#FF1A47D6\"") &&
+                fg.contains("android:color=\"#FF3282FF\"")
+        )
+        assertTrue(
+            "the plate is the periwinkle-to-deep-blue gradient with the soft top-left glow",
+            bg.contains("android:color=\"#FF5B7BFF\"") &&
+                bg.contains("android:color=\"#FF1B46E0\"") &&
+                bg.contains("android:color=\"#33FFFFFF\"")
+        )
+        assertFalse(
+            "the flat old plate blue is gone",
+            bg.contains("#0B57D0")
         )
     }
 }

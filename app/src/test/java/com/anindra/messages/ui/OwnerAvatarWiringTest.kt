@@ -77,7 +77,8 @@ class OwnerAvatarWiringTest {
     fun thePickerWritesThePickedImageIntoTheAppsOwnStorage() {
         assertTrue(
             "the picked URI is never stored, so the avatar would fall back after a restart",
-            screen.contains("ownerStore.set(picked)")
+            screen.contains("OwnerAvatarImage.readContent(context, picked)") &&
+                screen.contains("ownerStore.put(it)")
         )
         assertTrue(
             "the picker must be the system photo picker, which needs no storage permission",

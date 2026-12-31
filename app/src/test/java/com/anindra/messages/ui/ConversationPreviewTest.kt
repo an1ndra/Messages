@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import com.anindra.messages.data.Conversation
+import com.anindra.messages.data.ConversationSearchMatch
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -74,6 +75,36 @@ class ConversationPreviewTest {
             "a scheduled message still wins: it is not a draft",
             "S: trip",
             text(convo(draft = "half a sentence"), scheduled = "trip", draftsShown = false)
+        )
+    }
+
+    @Test
+    fun searchMatchShowsTheMatchingMessageInsteadOfTheLatestSnippetOrDraft() {
+        val c = convo(snippet = "latest tail", isMe = false, draft = "unfinished")
+        val match = ConversationSearchMatch(messageId = 7, body = "the needle is here", isMe = false)
+        assertEquals(
+            "the needle is here",
+            ConversationPreview.text(
+                c, false, "trip", "D: ", "S: ", "You: ",
+                searchMatch = match,
+                redact = { it }
+            )
+        )
+        assertEquals(
+            "You: my needle",
+            ConversationPreview.text(
+                c, false, "trip", "D: ", "S: ", "You: ",
+                searchMatch = match.copy(body = "my needle", isMe = true),
+                redact = { it }
+            )
+        )
+        assertEquals(
+            "the [link]",
+            ConversationPreview.text(
+                c, true, "trip", "D: ", "S: ", "You: ",
+                searchMatch = match.copy(body = "the https://example.com/x"),
+                redact = { it.replace(Regex("https?://\\S+"), "[link]") }
+            )
         )
     }
 }

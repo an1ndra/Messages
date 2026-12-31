@@ -29,7 +29,10 @@
     <string name="keywords_empty">Nenhuma palavra-chave bloqueada ainda.</string>
     <string name="keywords_remove">Remover palavra-chave</string>
     <string name="keywords_subtitle_none">Nenhuma</string>
-    <string name="keywords_subtitle_count">%1$d bloqueadas</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d bloqueadas</item>
+        <item quantity="other">%1$d bloqueadas</item>
+    </plurals>
     <string name="diagnostics_title">Diagnóstico</string>
     <string name="diagnostics_subtitle">Diagnóstico do dispositivo e do app para solução de problemas</string>
     <string name="diagnostics_save">Salvar</string>

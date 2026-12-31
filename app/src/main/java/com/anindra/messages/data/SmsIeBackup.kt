@@ -18,6 +18,19 @@ import org.json.JSONObject
  */
 object SmsIeBackup {
 
+    /** One media part from an sms-ie MMS record. */
+    data class Attachment(
+        val bytes: ByteArray,
+        val mime: String,
+        val name: String,
+    ) {
+        override fun equals(other: Any?): Boolean =
+            other is Attachment && mime == other.mime && name == other.name &&
+                bytes.size == other.bytes.size
+        override fun hashCode(): Int =
+            ((bytes.size * 31 + mime.hashCode()) * 31 + name.hashCode())
+    }
+
     data class Message(
         val address: String,
         val body: String,
@@ -29,6 +42,8 @@ object SmsIeBackup {
         val imageBytes: ByteArray? = null,
         val imageMime: String = "",
         val imageName: String = "",
+        /** Every media part in the record, in order (image, video, audio, …). */
+        val attachments: List<Attachment> = emptyList(),
         /**
          * Everyone on the MMS thread: the sender plus every shipping address,
          * before this device's own numbers are dropped. Empty for SMS.
@@ -42,7 +57,8 @@ object SmsIeBackup {
                 timestamp == other.timestamp && isMe == other.isMe && isMms == other.isMms &&
                 read == other.read && status == other.status &&
                 imageName == other.imageName && imageMime == other.imageMime &&
-                (imageBytes?.size ?: -1) == (other.imageBytes?.size ?: -1)
+                (imageBytes?.size ?: -1) == (other.imageBytes?.size ?: -1) &&
+                attachments == other.attachments
 
         override fun hashCode(): Int {
             var result = address.hashCode()
@@ -145,6 +161,7 @@ object SmsIeBackup {
         var imageBytes: ByteArray? = null
         var imageMime = ""
         var imageName = ""
+        val attachments = ArrayList<Attachment>()
         for (i in 0 until parts.length()) {
             val part = parts.optJSONObject(i) ?: continue
             val ct = MmsSupport.mime(part.optString("ct", ""))
@@ -160,12 +177,18 @@ object SmsIeBackup {
                         text.append(value)
                     }
                 }
-                imageBytes == null && MmsSupport.isImage(ct) -> {
+                ct.isEmpty() || ct == "application/smil" || ct == "multipart/related" ||
+                    ct == "multipart/alternative" || ct == "multipart/mixed" -> Unit
+                else -> {
                     val file = part.optString("_data").substringAfterLast('/')
-                    imageBytes = partBytes(file)
-                    if (imageBytes != null) {
+                    val bytes = partBytes(file) ?: continue
+                    if (bytes.isEmpty()) continue
+                    val name = file.ifBlank { "part_${attachments.size}.${extensionFor(ct)}" }
+                    attachments += Attachment(bytes, ct, name)
+                    if (imageBytes == null && MmsSupport.isImage(ct)) {
+                        imageBytes = bytes
                         imageMime = ct
-                        imageName = file.ifBlank { "image.${extensionFor(ct)}" }
+                        imageName = name
                     }
                 }
             }
@@ -182,6 +205,7 @@ object SmsIeBackup {
             imageBytes = imageBytes,
             imageMime = imageMime,
             imageName = imageName,
+            attachments = attachments,
             recipients = mmsParticipants(record),
             threadId = record.optLong("thread_id", 0)
         )
@@ -230,7 +254,18 @@ object SmsIeBackup {
         "image/bmp" -> "bmp"
         "image/heic", "image/heif" -> "heic"
         "video/mp4" -> "mp4"
-        else -> "jpg"
+        "video/3gpp" -> "3gp"
+        "video/3gpp2" -> "3g2"
+        "video/webm" -> "webm"
+        "video/quicktime" -> "mov"
+        "video/x-matroska" -> "mkv"
+        "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac" -> "m4a"
+        "audio/mpeg" -> "mp3"
+        "audio/amr" -> "amr"
+        "audio/ogg" -> "ogg"
+        "text/x-vcard", "text/vcard" -> "vcf"
+        "image/jpeg", "image/jpg" -> "jpg"
+        else -> "bin"
     }
 }
 
@@ -332,4 +367,82 @@ object LegacyBackupSchema {
     /** Same, for [conversationsQuery]. */
     const val BLOCKED_INDEX = 12
     const val BLOCKED_AT_INDEX = 13
+
+    /**
+     * The full-fidelity message SELECT used by the restore merge.
+     *
+     * [messagesQuery] is kept for the streaming/legacy path, but it filters
+     * out trashed rows and cannot carry the columns added after it was
+     * written. A restore that silently dropped stars, sender labels, delivery
+     * times or trashed messages was losing user data on every merge. Absent
+     * columns become the same kind of literal fallback so an old backup still
+     * imports, and the trailing positions stay stable.
+     */
+    private val MERGE_MESSAGE_OPTIONAL = listOf(
+        "media_type" to "'text'", "media_uri" to "''", "reactions" to "''",
+        "sys_id" to "0", "transport" to "'sms'", "delivered_at" to "0",
+        "locked" to "0", "sub_id" to "-1", "deleted_at" to "0",
+        "blocked_reason" to "''", "starred" to "0", "address" to "''",
+    )
+
+    fun messagesMergeQuery(available: Set<String>): String {
+        val base = listOf(
+            "id", "conversation_id", "body", "timestamp", "is_me", "status",
+        )
+        val select = (base + MERGE_MESSAGE_OPTIONAL.map { it.first })
+            .joinToString(",") { column ->
+                if (column in available) column
+                else MERGE_MESSAGE_OPTIONAL.firstOrNull { it.first == column }?.second ?: column
+            }
+        // No deleted_at filter: trashed messages are restored (and lifted out
+        // of the trash, matching the direct-swap path) rather than dropped.
+        return "SELECT $select FROM messages ORDER BY timestamp"
+    }
+
+    const val MERGE_ID = 0
+    const val MERGE_CONVERSATION_ID = 1
+    const val MERGE_BODY = 2
+    const val MERGE_TIMESTAMP = 3
+    const val MERGE_IS_ME = 4
+    const val MERGE_STATUS = 5
+    const val MERGE_MEDIA_TYPE = 6
+    const val MERGE_MEDIA_URI = 7
+    const val MERGE_REACTIONS = 8
+    const val MERGE_SYS_ID = 9
+    const val MERGE_TRANSPORT = 10
+    const val MERGE_DELIVERED_AT = 11
+    const val MERGE_LOCKED = 12
+    const val MERGE_SUB_ID = 13
+    const val MERGE_DELETED_AT = 14
+    const val MERGE_BLOCKED_REASON = 15
+    const val MERGE_STARRED = 16
+    const val MERGE_ADDRESS = 17
+
+    /**
+     * Conversation columns beyond what [conversationsQuery] returns. Kept in
+     * their own SELECT so the legacy query's indexes and tests stay intact.
+     */
+    private val CONVERSATION_EXTRAS = listOf(
+        "deleted_reason" to "'manual'", "group_title" to "''",
+        "group_title_custom" to "0", "provider_thread_id" to "0",
+        "group_avatar" to "''", "category" to "''",
+    )
+
+    data class ConversationExtras(
+        val deletedReason: String,
+        val groupTitle: String,
+        val groupTitleCustom: Int,
+        val providerThreadId: Long,
+        val groupAvatar: String,
+        val category: String,
+    )
+
+    fun conversationExtrasQuery(available: Set<String>): String {
+        val select = (listOf("id") + CONVERSATION_EXTRAS.map { it.first })
+            .joinToString(",") { column ->
+                if (column in available) column
+                else CONVERSATION_EXTRAS.firstOrNull { it.first == column }?.second ?: column
+            }
+        return "SELECT $select FROM conversations"
+    }
 }

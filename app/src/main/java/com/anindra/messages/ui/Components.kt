@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.anindra.messages.ui.theme.Motion
+import com.anindra.messages.ui.theme.motionTween
 import com.anindra.messages.R
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.data.SettingsStore
@@ -132,8 +133,16 @@ data class ConversationAvatarSpec(
 fun conversationAvatarSpec(
     name: String,
     address: String,
-    groupTitle: String
+    groupTitle: String,
+    isGroup: Boolean = groupTitle.isNotBlank()
 ): ConversationAvatarSpec {
+    if (!isGroup) {
+        return if (name != address) {
+            ConversationAvatarSpec(address, listOfNotNull(avatarInitials(name)), false)
+        } else {
+            ConversationAvatarSpec(address, emptyList(), false)
+        }
+    }
     // A generated group title is the members' names joined with ", "; a title
     // the user typed is a single name.
     val title = groupTitle.ifBlank { name }
@@ -148,6 +157,9 @@ fun conversationAvatarSpec(
         else -> ConversationAvatarSpec(address, emptyList(), false)
     }
 }
+
+internal fun conversationIsGroup(groupTitle: String, memberAddresses: List<String>): Boolean =
+    groupTitle.isNotBlank() || memberAddresses.size > 1
 
 /**
  * A group paints its members' own pictures when they have one, falling back to
@@ -167,7 +179,14 @@ fun ConversationAvatar(
     /** The group's members, in the order their names build [name]. */
     memberAddresses: List<String> = emptyList()
 ) {
-    val spec = conversationAvatarSpec(name, address, groupTitle)
+    // A 1:1 contact's saved name can contain a comma ("McDonald, Fergus");
+    // only a generated group title or more than one member makes it a group.
+    val spec = conversationAvatarSpec(
+        name,
+        address,
+        groupTitle,
+        isGroup = conversationIsGroup(groupTitle, memberAddresses)
+    )
     if (photoModel != null) {
         PersonAvatar(
             spec.key,
@@ -235,6 +254,9 @@ fun ConversationAvatar(
     }
 }
 
+/** First letter of a display name, the way Google Messages paints an avatar.
+ *  Grapheme-aware: combining marks, ZWJ/flag clusters and supplementary-plane
+ *  letters stay whole, and uppercasing uses the caller's locale. */
 /**
  * The key one slot of a group's composite avatar draws through: the member's
  * address, so the slot can show that person's own picture and colour.
@@ -252,7 +274,7 @@ internal fun groupSlotKey(
 
 /** First letter of a display name, the way Google Messages paints an avatar. */
 fun avatarInitials(name: String?): String? =
-    name?.firstOrNull { it.isLetter() }?.uppercase()
+    BidiText.initials(name)?.takeIf { it.any(Char::isLetter) }
 
 /**
  * The initial's text size for a circle of [size].
@@ -487,9 +509,19 @@ fun formatListTime(
         now - ts < 3_600_000L -> String.format(ctx.getString(R.string.time_minutes), (now - ts) / 60_000)
         sameDay(ts, now) -> timeOnlyFormatter(is24HourFormat(ctx)).format(zoned(ts))
         isYesterday(ts) -> ctx.getString(R.string.time_yesterday)
-        else -> formatDate(ts, DateStyle.Day, calendar)
+        else -> formatDate(ts, listDateStyle(ts, now, calendar), calendar)
     }
 }
+
+/** The inbox keeps day+month for this year, but adds the year once it differs. */
+internal fun listDateStyle(
+    ts: Long,
+    now: Long,
+    calendar: CalendarSystem,
+    zone: ZoneId = ZoneId.systemDefault()
+): DateStyle = if (
+    displayYear(ts, calendar, zone = zone) == displayYear(now, calendar, zone = zone)
+) DateStyle.Day else DateStyle.DayWithYear
 
 fun formatDividerTime(
     ts: Long,
@@ -565,9 +597,10 @@ fun ProvideShimmer(content: @Composable () -> Unit) {
             initialValue = 0f,
             targetValue = 1200f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = androidx.compose.animation.core.tween(
+                animation = motionTween(
+                    false,
                     Motion.SHIMMER_DURATION_MS,
-                    easing = Motion.emphasized(reduceMotion)
+                    Motion.emphasized(false)
                 ),
                 repeatMode = androidx.compose.animation.core.RepeatMode.Restart
             )

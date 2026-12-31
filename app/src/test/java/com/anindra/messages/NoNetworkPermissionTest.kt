@@ -38,6 +38,25 @@ class NoNetworkPermissionTest {
         }
     }
 
+    /**
+     * The ACCESS_NETWORK_STATE check above is only meaningful while the app
+     * manifest carries the `tools:node="remove"` strip for the copy
+     * WorkManager merges in. Deleting that node (or flipping it to a plain
+     * declaration) must fail a test, not silently re-grant the permission:
+     * tripwire so the strip cannot be dropped unnoticed.
+     */
+    @Test
+    fun theAppManifestStripsWorkManagerNetworkState() {
+        val appManifest = parse(File(repoRoot(), "app/src/main/AndroidManifest.xml"))
+        val removed = removedPermissions(appManifest)
+        assertTrue(
+            "app manifest must strip ACCESS_NETWORK_STATE with tools:node=\"remove\" " +
+                "(removed=$removed) — WorkManager merges it in and the app never " +
+                "requests a network constraint",
+            "android.permission.ACCESS_NETWORK_STATE" in removed,
+        )
+    }
+
     @Test
     fun theManifestsAreFoundSoTheCheckIsNotVacuous() {
         val root = repoRoot()
@@ -54,6 +73,16 @@ class NoNetworkPermissionTest {
             // A permission merged in by a dependency and stripped with
             // tools:node="remove" is not requested by the APK, so it does not count.
             .filter { it.getAttributeNS(TOOLS_NS, "node") != "remove" }
+            .map { it.getAttributeNS(ANDROID_NS, "name") }
+            .toSet()
+    }
+
+    /** Permissions this manifest explicitly strips from merged libraries. */
+    private fun removedPermissions(manifest: Element): Set<String> {
+        val nodes = manifest.getElementsByTagName("uses-permission")
+        return (0 until nodes.length)
+            .map { nodes.item(it) as Element }
+            .filter { it.getAttributeNS(TOOLS_NS, "node") == "remove" }
             .map { it.getAttributeNS(ANDROID_NS, "name") }
             .toSet()
     }

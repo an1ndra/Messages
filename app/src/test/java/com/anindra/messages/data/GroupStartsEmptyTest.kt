@@ -32,8 +32,12 @@ class GroupStartsEmptyTest {
     private val repo: String
         get() = locate("app/src/main/java/com/anindra/messages/data/Repository.kt")
 
+    // Schema and its migrations live in Db; sync behaviour stays in Repository.
+    private val dbSrc: String
+        get() = locate("app/src/main/java/com/anindra/messages/data/Db.kt")
+
     private val createStatement: String
-        get() = repo.substringAfter("override fun onCreate(db: SQLiteDatabase)")
+        get() = dbSrc.substringAfter("override fun onCreate(db: SQLiteDatabase)")
             .substringBefore("createdDatabase")
 
     @Test
@@ -50,13 +54,13 @@ class GroupStartsEmptyTest {
 
     @Test
     fun `every existing database is migrated off the constraint`() {
-        val src = repo
+        val src = dbSrc
         assertTrue(
             "SQLite cannot drop a column constraint in place, so the table must be rebuilt",
-            src.contains("ALTER TABLE conversations RENAME TO conversations_preunique")
+            src.contains("CREATE TABLE conversations_new(")
         )
         val migration = src.substringAfter("private fun dropConversationAddressUnique(db: SQLiteDatabase)")
-            .substringBefore("override fun")
+            .substringBefore("override fun onUpgrade")
         // The rebuild has to carry every column across, or an upgrade silently
         // drops data -- which no test at runtime would notice.
         listOf(
@@ -68,11 +72,39 @@ class GroupStartsEmptyTest {
         }
         assertTrue(
             "the copy must carry the rows over, not just recreate an empty table",
-            migration.contains("FROM conversations_preunique")
+            migration.contains("FROM conversations\"")
         )
         assertTrue(
             "the rebuilt table must not reintroduce the constraint",
             !migration.contains("address TEXT NOT NULL UNIQUE")
+        )
+        assertFalse(
+            "renaming the old table rewrites child FK references and the drop cascades their rows",
+            migration.contains("RENAME TO conversations_preunique")
+        )
+        assertTrue(
+            "the old table must be dropped while foreign keys are off, not renamed",
+            migration.contains("DROP TABLE conversations\"")
+        )
+    }
+
+    @Test
+    fun `the rebuild runs without foreign key enforcement and restores it after`() {
+        val src = dbSrc
+        assertTrue(migrationRebuildsConversations(25))
+        assertTrue(migrationRebuildsConversations(1))
+        assertFalse(migrationRebuildsConversations(0))
+        assertFalse(migrationRebuildsConversations(26))
+        assertFalse(migrationRebuildsConversations(35))
+        assertTrue(
+            "onConfigure must turn foreign keys off for the v26 rebuild",
+            Regex("""if \(migrationRebuildsConversations\(db\.version\)\) \{\s*db\.setForeignKeyConstraintsEnabled\(false\)""")
+                .containsMatchIn(src)
+        )
+        assertTrue(
+            "onOpen must turn foreign keys back on after onUpgrade commits",
+            Regex("""override fun onOpen\(db: SQLiteDatabase\) \{[\s\S]{0,200}?db\.setForeignKeyConstraintsEnabled\(true\)""")
+                .containsMatchIn(src)
         )
     }
 

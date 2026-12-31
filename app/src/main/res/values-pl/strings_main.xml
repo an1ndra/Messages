@@ -14,6 +14,11 @@
     <string name="lock_setup_needed">Najpierw skonfiguruj blokadę ekranu (odbitnik, twarz lub PIN) na swoim urządzeniu</string>
     <string name="lock_turn_on">Skonfiguruj blokadę ekranu</string>
     <string name="lock_turn_on_hint">Skonfiguruj jedną, aby ponownie włączyć blokadę aplikacji.</string>
+    <string name="lock_archive_title">Odblokuj zarchiwizowane czaty</string>
+    <string name="lock_archive_subtitle">Twój odcisk palca, twarz lub PIN potwierdza twoją tożsamość</string>
+    <string name="convo_locked_chat">Zablokowany czat</string>
+    <string name="convo_locked_archived_snippet">Zarchiwizowano · stuknij, aby odblokować</string>
+    <string name="convo_archived_badge">ZARCHIWIZOWANE</string>
 
     <!-- Default SMS app prompt -->
     <string name="default_sms_title">Ustawić jako domyślną aplikację SMS?</string>
@@ -108,4 +113,6 @@
     <string name="convo_deleted_count">Usunięto %1$d rozmów</string>
     <string name="convo_archived_count">Zarchiwizowano %1$d rozmów</string>
     <string name="sheet_multi_select">Wybierz więcej</string>
+    <string name="about_icon_long_press">Przytrzymaj, aby zmienić ikonę aplikacji</string>
+    <string name="app_icon_changed">Ikona aplikacji została zmieniona</string>
 </resources>

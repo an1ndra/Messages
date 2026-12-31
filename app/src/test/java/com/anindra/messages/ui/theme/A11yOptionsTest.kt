@@ -8,7 +8,7 @@ import org.junit.Test
 class A11yOptionsTest {
 
     @Test
-    fun disabledMasterKeepsEveryOptionInactive() {
+    fun disabledMasterKeepsEveryOptionInactiveExceptFontScale() {
         val options = A11yOptions(
             enabled = false,
             fontScalePercent = 130,
@@ -17,7 +17,9 @@ class A11yOptionsTest {
             reduceMotion = true,
             largeTouchTargets = true
         )
-        assertEquals(1f, options.fontScale, 0.0001f)
+        // Font scale is a text-size preference: it applies regardless of the
+        // master switch (L12-10). The other options stay gated.
+        assertEquals(1.30f, options.fontScale, 0.0001f)
         assertFalse(options.boldEnabled)
         assertFalse(options.highContrastEnabled)
         assertFalse(options.reduceMotionEnabled)

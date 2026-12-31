@@ -7,5 +7,8 @@
     <string name="widget_locked_body">Appuyer pour déverrouiller</string>
     <string name="widget_list_description">Conversations récentes</string>
     <string name="widget_unread_description">Vos messages non lus</string>
-    <string name="widget_unread_content_description">%1$d non lus</string>
+    <plurals name="widget_unread_content_description">
+        <item quantity="one">%1$d non lu</item>
+        <item quantity="other">%1$d non lus</item>
+    </plurals>
 </resources>

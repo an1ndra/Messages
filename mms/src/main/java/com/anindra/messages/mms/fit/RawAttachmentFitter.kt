@@ -4,6 +4,7 @@ import com.anindra.messages.mms.pdu.ContentTypes
 import com.anindra.messages.mms.spi.AttachmentFitter
 import com.anindra.messages.mms.spi.FitOutcome
 import com.anindra.messages.mms.spi.FitRequest
+import com.anindra.messages.mms.spi.TooLargeReason
 
 /**
  * Fits a non-image attachment.
@@ -17,8 +18,19 @@ import com.anindra.messages.mms.spi.FitRequest
 class RawAttachmentFitter : AttachmentFitter {
     override fun fit(request: FitRequest): FitOutcome {
         if (request.bytes.isEmpty()) return FitOutcome.Unreadable
-        if (request.budgetBytes <= 0) return FitOutcome.TooLarge
-        if (request.bytes.size.toLong() > request.budgetBytes) return FitOutcome.TooLarge
+        if (request.budgetBytes <= 0) return FitOutcome.TooLarge(TooLargeReason.NO_BUDGET)
+        if (request.bytes.size.toLong() > request.budgetBytes) {
+            // A video is never transcoded here (there is no path that reliably
+            // shrinks one under a carrier cap), so name that case apart from a
+            // generic oversized part: the pre-flight probe in the app layer
+            // reports the same code before these bytes are read at all.
+            val reason = if (ContentTypes.isVideo(request.mimeType)) {
+                TooLargeReason.VIDEO_OVER_BUDGET
+            } else {
+                TooLargeReason.SOURCE_OVER_BUDGET
+            }
+            return FitOutcome.TooLarge(reason)
+        }
         return FitOutcome.Fitted(
             bytes = request.bytes,
             mimeType = ContentTypes.normalize(request.mimeType),

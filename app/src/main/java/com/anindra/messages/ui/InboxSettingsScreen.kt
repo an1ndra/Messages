@@ -1,6 +1,7 @@
 package com.anindra.messages.ui
 
 import androidx.compose.material3.OutlinedTextField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,9 +105,13 @@ fun InboxSettingsScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val revision by vm.settings.revision.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
 
     var archiving by remember(revision) { mutableStateOf(vm.settings.archivingEnabled) }
+    var showArchivedInMain by remember(revision) { mutableStateOf(vm.settings.showArchivedInMain) }
+    var archiveLock by remember(revision) { mutableStateOf(vm.settings.archiveLockEnabled) }
+    var keepArchivedOnInbound by remember(revision) { mutableStateOf(vm.settings.keepArchivedOnInbound) }
+    var showArchivingPage by remember { mutableStateOf(false) }
     var pinned by remember(revision) { mutableStateOf(vm.settings.pinnedEnabled) }
     var leftAction by remember(revision) { mutableStateOf(vm.settings.swipeLeftAction) }
     var rightAction by remember(revision) { mutableStateOf(vm.settings.swipeRightAction) }
@@ -122,7 +127,28 @@ fun InboxSettingsScreen(
     var delayDialog by remember { mutableStateOf(false) }
     var calendarDialog by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
-    val blockedNumbers by vm.blockedNumbers().collectAsState(initial = emptyList())
+    val blockedNumbers by vm.blockedNumbers().collectAsStateWithLifecycle(emptyList())
+
+    if (showArchivingPage) {
+        ArchivingSettingsScreen(
+            archiving = archiving,
+            showArchivedInMain = showArchivedInMain,
+            archiveLock = archiveLock,
+            keepArchivedOnInbound = keepArchivedOnInbound,
+            onArchivingChange = { archiving = it; vm.settings.archivingEnabled = it },
+            onShowArchivedInMainChange = {
+                showArchivedInMain = it
+                vm.settings.showArchivedInMain = it
+            },
+            onArchiveLockChange = { archiveLock = it; vm.settings.archiveLockEnabled = it },
+            onKeepArchivedOnInboundChange = {
+                keepArchivedOnInbound = it
+                vm.saveArchiveInboundChoice(it)
+            },
+            onBack = { showArchivingPage = false }
+        )
+        return
+    }
 
     if (showSwipeActions) {
         SwipeActionsScreen(
@@ -189,8 +215,9 @@ fun InboxSettingsScreen(
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_archiving_title),
-                    checked = archiving,
-                    onChecked = { archiving = it; vm.settings.archivingEnabled = it }
+                    subtitle = stringResource(R.string.settings_archiving_subtitle),
+                    trailing = { ChangeAffordance() },
+                    onClick = { showArchivingPage = true }
                 )
                 SettingsRow(
                     position = RowPosition.MIDDLE,
@@ -241,8 +268,8 @@ fun InboxSettingsScreen(
                 SettingsRow(
                     position = RowPosition.MIDDLE,
                     title = stringResource(R.string.settings_blocking_title),
-                    subtitle = context.getString(
-                        R.string.settings_blocked_numbers_count, blockedNumbers.size
+                    subtitle = context.resources.getQuantityString(
+                        R.plurals.settings_blocked_numbers_count, blockedNumbers.size, blockedNumbers.size
                     ),
                     onClick = { showBlocked = true }
                 )
@@ -376,7 +403,7 @@ internal fun SwipeActionDialog(
                                 selected = current == option,
                                 onClick = { onPick(option) }
                             )
-                            // 2.dp left the six options ~25dp apart, so each
+                            // 2.dp left the options ~25dp apart, so each
                             // row's touch target overlapped its neighbours and
                             // the list read as crowded. A choice row wants the
                             // standard minimum.
@@ -411,8 +438,8 @@ internal fun InboxCategoryRulesScreen(
     scrollState: ScrollState = rememberScrollState()
 ) {
     BackHandler(onBack = onBack)
-    val revision by vm.settings.revision.collectAsState()
-    val rules by vm.categoryRules.collectAsState()
+    val revision by vm.settings.revision.collectAsStateWithLifecycle()
+    val rules by vm.categoryRules.collectAsStateWithLifecycle()
     var categories by remember(revision) { mutableStateOf(vm.settings.inboxCategoriesEnabled) }
     var adding by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">通知設定檔</string>
     <string name="contact_one_person">1 位其他人</string>
     <string name="contact_add_people">加入人員</string>
+
+    <string name="contact_media_sound">聲音</string>
+    <string name="contact_media_images">圖片</string>
+    <string name="contact_media_videos">影片</string>
+
+    <string name="contact_media_empty_sound">還沒有語音訊息</string>
+    <string name="contact_media_empty_images">還沒有照片</string>
+    <string name="contact_media_empty_videos">還沒有影片</string>
+
+    <string name="contact_media_title">媒體</string>
+
+    <string name="contact_gallery_tab_video">影片</string>
+    <string name="contact_gallery_tab_photos">照片</string>
+    <string name="contact_gallery_tab_audio">音訊</string>
 </resources>

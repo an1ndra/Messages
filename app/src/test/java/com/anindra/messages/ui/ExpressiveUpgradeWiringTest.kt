@@ -49,7 +49,7 @@ class ExpressiveUpgradeWiringTest {
     fun theCatalogPinsTheStableComposeBom() {
         assertTrue(
             "the Compose BOM is not the Material 3 1.5.0 release",
-            Regex("""composeBom\s*=\s*"2026\.11\.01"""").containsMatchIn(catalog)
+            Regex("""composeBom\s*=\s*"2026\.12\.00"""").containsMatchIn(catalog)
         )
     }
 
@@ -79,7 +79,7 @@ class ExpressiveUpgradeWiringTest {
         )
         assertTrue(
             "reduce motion does not fall back to the standard scheme",
-            Regex("""if \(a11y\.reduceMotionEnabled\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
+            Regex("""if \(reduceMotion\) MotionScheme\.standard\(\)[\s\S]{0,40}MotionScheme\.expressive\(\)""")
                 .containsMatchIn(theme)
         )
     }

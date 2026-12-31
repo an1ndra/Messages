@@ -34,7 +34,7 @@ class MotionPolishTest {
         assertTrue(
             "chat rows must animate placement",
             chat.contains(".animateItem(") &&
-                chat.contains("placementSpec = motionSpring<IntOffset>(LocalReduceMotion.current)")
+                chat.contains("motionSpring<IntOffset>(LocalReduceMotion.current)")
         )
     }
 

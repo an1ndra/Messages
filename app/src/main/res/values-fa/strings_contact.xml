@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">پروفایل اعلان‌ها</string>
     <string name="contact_one_person">یک نفر دیگر</string>
     <string name="contact_add_people">افزودن افراد</string>
+
+    <string name="contact_media_sound">صدا</string>
+    <string name="contact_media_images">تصاویر</string>
+    <string name="contact_media_videos">ویدیوها</string>
+
+    <string name="contact_media_empty_sound">هنوز پیام صوتی ندارید</string>
+    <string name="contact_media_empty_images">هنوز عکسی ندارید</string>
+    <string name="contact_media_empty_videos">هنوز ویدیویی ندارید</string>
+
+    <string name="contact_media_title">رسانه‌ها</string>
+
+    <string name="contact_gallery_tab_video">ویدیو</string>
+    <string name="contact_gallery_tab_photos">عکس‌ها</string>
+    <string name="contact_gallery_tab_audio">صدا</string>
 </resources>

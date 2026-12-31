@@ -6,4 +6,18 @@
     <string name="contact_notification_profile">알림 프로필</string>
     <string name="contact_one_person">다른 사람 1명</string>
     <string name="contact_add_people">사람 추가</string>
+
+    <string name="contact_media_sound">소리</string>
+    <string name="contact_media_images">이미지</string>
+    <string name="contact_media_videos">동영상</string>
+
+    <string name="contact_media_empty_sound">아직 음성 메시지가 없습니다</string>
+    <string name="contact_media_empty_images">아직 사진이 없습니다</string>
+    <string name="contact_media_empty_videos">아직 동영상이 없습니다</string>
+
+    <string name="contact_media_title">미디어</string>
+
+    <string name="contact_gallery_tab_video">동영상</string>
+    <string name="contact_gallery_tab_photos">사진</string>
+    <string name="contact_gallery_tab_audio">오디오</string>
 </resources>

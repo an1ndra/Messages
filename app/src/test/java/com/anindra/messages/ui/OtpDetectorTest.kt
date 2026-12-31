@@ -70,4 +70,30 @@ class OtpDetectorTest {
     fun yearKeptWhenDirectlyAfterKeyword() {
         assertEquals(listOf("2024"), picked("Enter PIN 2024 to confirm"))
     }
+
+    @Test
+    fun googlePrefixedCodeCopiesDigitsOnly() {
+        val google = "G-12345 is your Google verification code"
+        assertEquals(listOf("12345"), picked(google))
+        assertEquals("12345", OtpTapCopy.codeAt(google, google.indexOf("12345") + 1))
+        assertEquals(listOf("12345"), picked("Your Google verification code is G-12345."))
+        assertEquals(listOf("752913"), picked("G-752913 is your Google verification code"))
+    }
+
+    @Test
+    fun gstAlphanumericOtpIsDetected() {
+        val body = "Dear Applicant, OTP for authentication using EVC is 341E9E. " +
+            "OTP will expire in 10 minutes. On expiry of time, please regenerate the OTP. GSTN"
+        assertEquals(listOf("341E9E"), picked(body))
+        assertEquals(listOf("AB3D9F"), picked("Your verification code is AB3D9F"))
+        assertEquals(listOf("341E9E"), picked("341E9E is your OTP"))
+    }
+
+    @Test
+    fun keywordlessBodiesSkipDetectionAndRepeatedCallsAgree() {
+        val ordinary = "Tracking 1Z999AA10123456784 shipped on 28-12-2026"
+        assertEquals(emptyList<String>(), picked(ordinary))
+        assertEquals(OtpDetector.findRanges(ordinary), OtpDetector.findRanges(ordinary))
+        assertEquals(listOf("482913"), picked("Your OTP is 482913"))
+    }
 }

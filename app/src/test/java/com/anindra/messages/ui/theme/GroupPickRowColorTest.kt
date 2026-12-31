@@ -5,9 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The band behind a picked contact in the group picker, measured off Google
- * Messages: #CBDBF2 in the light theme. Dark keeps the palette's
- * #343A43 in the dark one.
+ * The band behind a picked contact in the group picker. It derives from
+ * the scheme's secondaryContainer now (not a hard-coded GM hex), so
+ * wallpaper/dynamic schemes recolour it like every other surface.
  */
 class GroupPickRowColorTest {
 
@@ -19,12 +19,12 @@ class GroupPickRowColorTest {
 
     @Test
     fun theLightBandMatchesGoogleMessages() {
-        assertEquals("#CBDBF2", hex(LightColors.groupPickSelected))
+        assertEquals("#DBE2F9", hex(LightColors.groupPickSelected))
     }
 
     @Test
     fun theDarkBandMatchesGoogleMessages() {
-        assertEquals("#343A43", hex(DarkColors.groupPickSelected))
-        assertEquals("#343A43", hex(AmoledColors.groupPickSelected))
+        assertEquals("#3E4759", hex(DarkColors.groupPickSelected))
+        assertEquals("#333A49", hex(AmoledColors.groupPickSelected)) // AMOLED secondaryContainer step
     }
 }

@@ -13,6 +13,19 @@ class TranslationParityTest {
 
     private val baseStrings: Map<String, String> by lazy { readStrings(File(resDir, "values")) }
 
+    private val basePlurals: Map<String, Map<String, String>> by lazy {
+        readPlurals(File(resDir, "values"))
+    }
+
+    /** CLDR plural categories each shipped locale must provide for every
+     *  plurals key: full six for Arabic, paucal forms for Russian/Polish,
+     *  one/other everywhere else (including the source locale). */
+    private fun expectedCategories(tag: String?): Set<String> = when (tag) {
+        "ar" -> setOf("zero", "one", "two", "few", "many", "other")
+        "ru", "pl" -> setOf("one", "few", "many", "other")
+        else -> setOf("one", "other")
+    }
+
     private val localeDirs: List<File> by lazy { LocaleCatalog.localeDirs(resDir) }
 
     /** Crowdin creates `values-<lang>/` as soon as a language is added to the
@@ -49,7 +62,7 @@ class TranslationParityTest {
                 .orEmpty()
                 .forEach { file ->
                     file.readText().lineSequence()
-                        .mapNotNull { Regex("<string name=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+                        .mapNotNull { Regex("<(?:string|plurals) name=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
                         .forEach { key -> if (!seen.add(key)) dupes += "$key (${file.name})" }
                 }
             dupes.takeIf { it.isNotEmpty() }?.let { "${dir.name} defines ${it.sorted()}" }
@@ -136,8 +149,68 @@ class TranslationParityTest {
         assertEquals(emptyList<String>(), problems)
     }
 
+    @Test
+    fun localesDefineEveryBasePluralsKeyWithTheRequiredCategories() {
+        val problems = mutableListOf<String>()
+        // The base locale itself: one/other for every plurals key.
+        val dirs = listOf(File(resDir, "values")) + translatedDirs
+        for (dir in dirs) {
+            val tag = LocaleCatalog.tagForDirName(dir.name)
+            val localePlurals = readPlurals(dir)
+            val missing = basePlurals.keys - localePlurals.keys
+            val extra = localePlurals.keys - basePlurals.keys
+            if (missing.isNotEmpty()) problems += "${dir.name} missing plurals ${missing.sorted()}"
+            if (extra.isNotEmpty()) problems += "${dir.name} unknown plurals ${extra.sorted()}"
+            val expected = expectedCategories(tag)
+            for ((key, forms) in localePlurals) {
+                if (forms.keys != expected) {
+                    problems += "${dir.name}/$key categories ${forms.keys.sorted()} != $expected"
+                }
+                for ((quantity, text) in forms) {
+                    if (text.isBlank()) problems += "${dir.name}/$key/$quantity empty"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), problems)
+    }
+
+    @Test
+    fun everyPluralFormCarriesTheBasePlaceholders() {
+        // Every quantity form is formatted with the same arguments, so each
+        // one must carry the placeholders the base `other` form declares.
+        val pattern = Regex("""%\d+\$[sd]""")
+        val problems = mutableListOf<String>()
+        for (dir in translatedDirs) {
+            val localePlurals = readPlurals(dir)
+            for ((key, baseForms) in basePlurals) {
+                val expected = pattern.findAll(baseForms["other"].orEmpty())
+                    .map { it.value }.toSet()
+                val forms = localePlurals[key] ?: continue
+                for ((quantity, text) in forms) {
+                    val actual = pattern.findAll(text).map { it.value }.toSet()
+                    if (expected != actual) {
+                        problems += "${dir.name}/$key/$quantity expected $expected got $actual"
+                    }
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), problems)
+    }
+
+    @Test
+    fun noKeyIsDefinedAsBothStringAndPlurals() {
+        val problems = mutableListOf<String>()
+        for (dir in listOf(File(resDir, "values")) + translatedDirs) {
+            val stringKeys = readStringKeysOnly(dir)
+            val both = stringKeys.intersect(readPlurals(dir).keys)
+            if (both.isNotEmpty()) problems += "${dir.name} defines ${both.sorted()} twice"
+        }
+        assertEquals(emptyList<String>(), problems)
+    }
+
     private fun readOrder(file: File): List<String> =
-        Regex("<string name=\"([^\"]+)\"").findAll(file.readText()).map { it.groupValues[1] }.toList()
+        Regex("<(?:string|plurals) name=\"([^\"]+)\"").findAll(file.readText())
+            .map { it.groupValues[1] }.toList()
 
     private fun readStrings(dir: File): Map<String, String> {
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = false }
@@ -146,11 +219,64 @@ class TranslationParityTest {
             .orEmpty()
             .sortedBy { it.name }
             .forEach { file ->
-                factory.newDocumentBuilder().parse(file).getElementsByTagName("string").let { nodes ->
+                val doc = factory.newDocumentBuilder().parse(file)
+                doc.getElementsByTagName("string").let { nodes ->
                     for (i in 0 until nodes.length) {
                         val el = nodes.item(i) as Element
                         out[el.getAttribute("name")] = el.textContent
                     }
+                }
+                // A plurals key joins the same key space through its `other`
+                // form, so the string parity checks above cover it too; the
+                // per-category checks live in the plurals tests.
+                doc.getElementsByTagName("plurals").let { nodes ->
+                    for (i in 0 until nodes.length) {
+                        val el = nodes.item(i) as Element
+                        val other = readPluralForms(el)["other"]
+                        if (other != null) out.putIfAbsent(el.getAttribute("name"), other)
+                    }
+                }
+            }
+        return out
+    }
+
+    private fun readStringKeysOnly(dir: File): Set<String> {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = false }
+        val out = mutableSetOf<String>()
+        dir.listFiles { f: File -> f.name.startsWith("strings") && f.extension == "xml" }
+            .orEmpty()
+            .forEach { file ->
+                val nodes = factory.newDocumentBuilder().parse(file)
+                    .getElementsByTagName("string")
+                for (i in 0 until nodes.length) {
+                    out += (nodes.item(i) as Element).getAttribute("name")
+                }
+            }
+        return out
+    }
+
+    private fun readPluralForms(el: Element): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        val items = el.getElementsByTagName("item")
+        for (i in 0 until items.length) {
+            val item = items.item(i) as Element
+            out[item.getAttribute("quantity")] = item.textContent
+        }
+        return out
+    }
+
+    private fun readPlurals(dir: File): Map<String, Map<String, String>> {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = false }
+        val out = linkedMapOf<String, Map<String, String>>()
+        dir.listFiles { f: File -> f.name.startsWith("strings") && f.extension == "xml" }
+            .orEmpty()
+            .sortedBy { it.name }
+            .forEach { file ->
+                val nodes = factory.newDocumentBuilder().parse(file)
+                    .getElementsByTagName("plurals")
+                for (i in 0 until nodes.length) {
+                    val el = nodes.item(i) as Element
+                    out[el.getAttribute("name")] = readPluralForms(el)
                 }
             }
         return out

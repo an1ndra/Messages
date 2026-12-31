@@ -52,7 +52,7 @@ fun ConversationSelectionBar(
             }
             Text(
                 text = androidx.compose.ui.platform.LocalContext.current
-                    .getString(R.string.contact_people_selected, selectedCount),
+                    .resources.getQuantityString(R.plurals.contact_people_selected, selectedCount, selectedCount),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )

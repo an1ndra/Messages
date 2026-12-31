@@ -3,7 +3,12 @@
     <!-- Screen reader (TalkBack) labels -->
     <string name="access_open_conversation">Открыть переписку</string>
     <string name="access_conversation_options">Действия с перепиской</string>
-    <string name="access_unread">%1$d непрочитанных</string>
+    <plurals name="access_unread">
+        <item quantity="one">%1$d непрочитанное</item>
+        <item quantity="few">%1$d непрочитанных</item>
+        <item quantity="many">%1$d непрочитанных</item>
+        <item quantity="other">%1$d непрочитанных</item>
+    </plurals>
     <!-- Accessibility mode (Advanced settings) -->
     <string name="settings_accessibility_title">Режим специальных возможностей</string>
     <string name="settings_accessibility_subtitle">Крупный текст, высокая контрастность и меньше анимации</string>

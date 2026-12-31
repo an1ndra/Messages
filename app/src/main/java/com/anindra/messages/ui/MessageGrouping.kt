@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.anindra.messages.data.CalendarSystem
 import com.anindra.messages.data.Message
+import com.anindra.messages.ui.theme.ShapeTokens
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -33,8 +34,8 @@ data class BubbleCorners(
     val bottomEnd: Float
 )
 
-private const val BUBBLE_CORNER_DP = 18f
-private const val BUBBLE_TAIL_DP = 4f
+private val BUBBLE_CORNER_DP = ShapeTokens.bubbleCorner.value
+private val BUBBLE_TAIL_DP = ShapeTokens.bubbleTail.value
 
 /**
  * Radius on the side where a middle bubble meets its neighbours. Kept separate
@@ -43,22 +44,44 @@ private const val BUBBLE_TAIL_DP = 4f
  * this is the join inside a stack. Sharing one constant made them impossible to
  * tune independently.
  */
-private const val BUBBLE_JOINED_DP = 8f
+private val BUBBLE_JOINED_DP = ShapeTokens.bubbleJoined.value
+
+/** Phone-ish addresses compare without the separators readers preserve. */
+private fun senderAddressKey(address: String): String =
+    address.trim().filterNot { it == ' ' || it == '-' || it == '(' || it == ')' || it == '.' }
+
+/**
+ * Whether two messages can share one bubble run. Keying the run on `isMe`
+ * alone merged two different group participants (both inbound) into one
+ * stack with a single tail; the run now keys on sender identity too.
+ * Outgoing rows are always the owner, and a blank inbound address means
+ * "the conversation's own address" (see Message.address), so it joins any
+ * inbound neighbour rather than splitting a 1:1 run on a missing column.
+ * The date separator is untouched: [startsNewGroup] still does not break
+ * on a sender change, which is the verified Google Messages behaviour.
+ */
+fun sameBubbleSender(previous: Message, current: Message): Boolean {
+    if (previous.isMe != current.isMe) return false
+    if (previous.isMe) return true
+    val a = senderAddressKey(previous.address)
+    val b = senderAddressKey(current.address)
+    return a.isEmpty() || b.isEmpty() || a.equals(b, ignoreCase = true)
+}
 
 /**
  * Position of [index] within its sender run. A run is a maximal stretch of
- * same-sender messages that [startsNewGroup] would not split (same day, gap
- * <= [GROUP_GAP_MS]). Alternating senders are always separate runs.
+ * same-sender messages (see [sameBubbleSender]) that [startsNewGroup]
+ * would not split (same day, gap <= [GROUP_GAP_MS]).
  */
 fun bubblePosition(messages: List<Message>, index: Int): BubblePosition {
     val current = messages[index]
     val previous = messages.getOrNull(index - 1)
     val next = messages.getOrNull(index + 1)
     val joinsPrevious = previous != null &&
-        previous.isMe == current.isMe &&
+        sameBubbleSender(previous, current) &&
         !startsNewGroup(previous, current)
     val joinsNext = next != null &&
-        next.isMe == current.isMe &&
+        sameBubbleSender(current, next) &&
         !startsNewGroup(current, next)
     return when {
         joinsPrevious && joinsNext -> BubblePosition.MIDDLE

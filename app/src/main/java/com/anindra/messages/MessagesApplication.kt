@@ -34,7 +34,31 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: android.content.Context): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(com.anindra.messages.data.MessageImageFetcher) }
+            .components {
+                add(com.anindra.messages.data.MessageImageFetcher)
+                // Animate GIFs (and animated WebP/HEIF) natively on API 28+;
+                // minSdk is 29, so AnimatedImageDecoder is always available.
+                add(coil3.gif.AnimatedImageDecoder.Factory())
+            }
+            .eventListener(object : coil3.EventListener() {
+                override fun onSuccess(
+                    request: coil3.request.ImageRequest,
+                    result: coil3.request.SuccessResult
+                ) {
+                    var drawable = (result.image as? coil3.DrawableImage)?.drawable
+                    while (drawable != null) {
+                        if (drawable is android.graphics.drawable.AnimatedImageDrawable) {
+                            android.util.Log.d("GifSupport", "animated=true")
+                            break
+                        }
+                        drawable = when (drawable) {
+                            is coil3.size.ScaleDrawable -> drawable.child
+                            is android.graphics.drawable.DrawableWrapper -> drawable.drawable
+                            else -> null
+                        }
+                    }
+                }
+            })
             .memoryCache {
                 MemoryCache.Builder().maxSizePercent(context, 0.25).build()
             }
@@ -74,7 +98,10 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
         repository = Repository(this)
         // Widgets render outside the app, so nothing there subscribes to the
         // repository's flows: a change has to be pushed at them.
-        repository.onChanged = { com.anindra.messages.widget.WidgetRefresh.request(this) }
+        repository.onChanged = {
+            com.anindra.messages.widget.WidgetRefresh.request(this)
+            com.anindra.messages.sms.AppShortcuts.request(this)
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             repository.settings.revision.collect {
                 com.anindra.messages.widget.WidgetRefresh.request(this@MessagesApplication)
@@ -88,6 +115,7 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
                     if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                         LockSession.clear()
+                        com.anindra.messages.data.ArchiveLockSession.clear()
                         android.util.Log.d("LockSession", "unlocked=false reason=screen_off")
                     }
                 }
@@ -98,6 +126,11 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
         // Synchronous and before the first Activity, so the recovery cannot race
         // a reader that is about to open (and recreate) the live file.
         repository.recoverInterruptedImport()
+        repository.warmConversationCache()
+        // Start the avatar pass while the launch splash is still up, so the
+        // inbox opens with its contact photos instead of filling them in later.
+        repository.prefetchContactPhotos()
+        com.anindra.messages.sms.AppShortcuts.request(this)
         val startupSettings = repository.settings
         PeriodicBackupScheduler.apply(
             this,
@@ -132,6 +165,20 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                 // name until a resume clears the refresh gate (#317).
                 repository.observeContactChanges()
             }
+            // The three category channels exist from the first launch, so the
+            // app's notification settings are never empty on a fresh install.
+            // No per-chat channel is created here — those are opt-in.
+            com.anindra.messages.sms.NotificationHelper
+                .ensureChannels(this@MessagesApplication, recoverDemoted = false)
+            // Chats no longer get a channel just for existing (#339 follow-up).
+            // This only re-titles the ones that have one — after a restore or an
+            // import the names may have changed — and drops those of chats that
+            // are gone.
+            // Both passes run before the repost below: migrating a channel
+            // deletes and recreates it, and the platform cancels every live
+            // notification on a deleted channel, so a card posted first would
+            // be wiped by its own channel's migration (#604).
+            com.anindra.messages.sms.NotificationHelper.syncNotificationChannels(this@MessagesApplication)
             // The badge is the sum of the app's live notifications, so unread
             // threads with no card (a restore, or a shade the OS emptied) count
             // for nothing. Post the missing ones on every cold start — a card
@@ -143,16 +190,6 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
             }
             com.anindra.messages.sms.NotificationHelper
                 .repostUnread(this@MessagesApplication, onlyMissing = true)
-            // The three category channels exist from the first launch, so the
-            // app's notification settings are never empty on a fresh install.
-            // No per-chat channel is created here — those are opt-in.
-            com.anindra.messages.sms.NotificationHelper
-                .ensureChannels(this@MessagesApplication, recoverDemoted = false)
-            // Chats no longer get a channel just for existing (#339 follow-up).
-            // This only re-titles the ones that have one — after a restore or an
-            // import the names may have changed — and drops those of chats that
-            // are gone.
-            com.anindra.messages.sms.NotificationHelper.syncNotificationChannels(this@MessagesApplication)
             // Reply nudges were removed. An install that had them keeps the
             // queued work, its card and its channel otherwise, and the worker
             // class no longer exists to run it.
@@ -165,6 +202,13 @@ class MessagesApplication : Application(), SingletonImageLoader.Factory {
                     .forEach { nm.cancel(it.tag, it.id) }
                 nm.deleteNotificationChannel("messages_nudge")
             }
+            // Safety net, not the primary path: BootReceiver re-arms after a
+            // reboot, but a missed/late boot broadcast or a re-granted
+            // exact-alarm permission would otherwise leave queued rows with
+            // no alarm until the next reboot. Re-arming on every start is
+            // idempotent (same PendingIntent per id replaces the old alarm),
+            // and past-due rows dispatch now, as at boot.
+            com.anindra.messages.sms.ScheduledMessageSender.rescheduleAll(this@MessagesApplication)
             // A queued message's countdown card outlives neither a restart of
             // the app nor a killed shade entry, so the pending rows are
             // reconciled on every start (#475).

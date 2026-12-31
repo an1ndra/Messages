@@ -48,13 +48,21 @@ class FileProviderWiringTest {
     }
 
     @Test
-    fun theCacheRootThePduIsWrittenToIsExposedByTheProvider() {
+    fun theStagingDirThePduIsWrittenToIsExposedByTheProvider() {
+        // The FileProvider must NOT expose the whole cache root (it holds
+        // backup snapshots and import staging); the facade hands the
+        // transport the dedicated mms-staging/ subdir instead, and the
+        // provider maps the mms/ URI segment onto exactly that subdir.
         assertTrue(
-            "the transport must write the PDU into the cache root",
-            transport.contains("cacheDir")
+            "the facade must hand the transport the mms-staging subdir",
+            facade.contains("mms-staging")
         )
         assertTrue(
-            "file_paths.xml must expose the cache root (a cache-path with path=\".\")",
+            "file_paths.xml must map the mms segment onto mms-staging/",
+            Regex("""<cache-path[^>]*name="mms"[^>]*path="mms-staging/"[^>]*/>""").containsMatchIn(paths)
+        )
+        assertFalse(
+            "file_paths.xml must not expose the whole cache root",
             Regex("""<cache-path[^>]*path="\."[^>]*/>""").containsMatchIn(paths)
         )
     }

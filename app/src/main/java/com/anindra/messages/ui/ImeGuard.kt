@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -27,6 +29,11 @@ object ImeGuard {
      *  OEM's dishonest report on an emulator whose own report is honest. */
     @Volatile
     var debugReportedBottomPx: Int? = null
+
+    /** Debug builds only: an applied inset that bypasses the overlap clamp, so
+     *  a regression script can raise and lower the keyboard inset on a device
+     *  with no soft keyboard (apksim). The state makes open/close recompose. */
+    var debugAppliedBottomPx: Int? by androidx.compose.runtime.mutableStateOf(null)
 
     /** The inset to apply: the platform's report, or the debug stand-in. */
     fun reportedBottomPx(platformReportedPx: Int): Int =
@@ -78,7 +85,8 @@ fun imeBottomDp(): Dp {
     val density = LocalDensity.current
     val root = LocalView.current.rootView
     val reported = ImeGuard.reportedBottomPx(WindowInsets.ime.getBottom(density))
-    val applied = androidx.compose.runtime.remember(reported) {
+    val debugApplied = ImeGuard.debugAppliedBottomPx
+    val applied = debugApplied ?: androidx.compose.runtime.remember(reported) {
         ImeGuard.appliedBottomPx(root, reported)
     }
     return with(density) { applied.toDp() }

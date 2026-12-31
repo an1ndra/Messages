@@ -59,6 +59,8 @@
     <string name="sheet_unarchive">अंग्रहीत करें</string>
     <string name="sheet_unpin">अनपिन</string>
     <string name="sheet_pin">पिन</string>
+    <string name="sheet_mark_read">पढ़ा चिह्नित करें</string>
+    <string name="sheet_mark_unread">अपठा चिह्नित करें</string>
     <string name="sheet_archive">संग्रहित करें</string>
     <string name="sheet_delete">हटाएं</string>
     <string name="sheet_block">ब्लॉक करें</string>
@@ -72,8 +74,14 @@
     <string name="action_contact">संपर्क</string>
     <string name="action_info">जानकारी</string>
     <string name="common_add">जोड़ें</string>
-    <string name="contact_people_selected">%1$d चुने गए</string>
-    <string name="contact_people_count">%1$d लोग</string>
+    <plurals name="contact_people_selected">
+        <item quantity="one">%1$d चुना गया</item>
+        <item quantity="other">%1$d चुने गए</item>
+    </plurals>
+    <plurals name="contact_people_count">
+        <item quantity="one">%1$d व्यक्ति</item>
+        <item quantity="other">%1$d लोग</item>
+    </plurals>
     <string name="contact_selected">चयनित</string>
     <string name="contact_remove_people">समूह से हटाएँ</string>
     <string name="contact_group_photo">समूह फ़ोटो</string>

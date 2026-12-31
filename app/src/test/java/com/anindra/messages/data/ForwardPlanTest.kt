@@ -44,8 +44,16 @@ class ForwardPlanTest {
 
     @Test
     fun nothingThisAppCannotSendForwardsAsAnMms() {
-        val plan = ForwardPlan.of(msg("video", "content://video/7"), "hi")
+        // Video now forwards as MMS (it can be sent); an unknown "file" kind
+        // still cannot, and falls back to SMS.
+        val plan = ForwardPlan.of(msg("file", "content://video/7"), "hi")
         assertTrue(plan is ForwardPlan.Sms)
+    }
+
+    @Test
+    fun aVideoClipForwardsAsMms() {
+        val plan = ForwardPlan.of(msg("video", "content://video/7"), "hi")
+        assertTrue(plan is ForwardPlan.Mms)
     }
 
     @Test

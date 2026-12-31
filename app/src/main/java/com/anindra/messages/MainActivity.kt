@@ -1,6 +1,7 @@
 package com.anindra.messages
 
 import android.app.Activity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Application
 import android.Manifest
 import android.content.Intent
@@ -281,6 +282,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val conversations: Flow<List<Conversation>> = repo.conversations()
 
+    /** Saved chats read before the first composition, so a cold relaunch shows the list immediately. */
+    val cachedConversations: List<Conversation> get() = repo.cachedConversations()
+
     /**
      * The inbox tabs are a gesture, not furniture: the chip row is hidden until
      * the user pulls the list down, and the state lives here rather than in the
@@ -303,6 +307,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (pending.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             val rules = repo.categoryRulesBlocking()
+            // A sender with an already-categorised thread is not first-time;
+            // a brand-new sender's first thread is scored for spam filing.
+            val categorisedAddresses = list.filter { it.category.isNotBlank() }
+                .map { it.address }.toSet()
             val assignments = pending.associate { convo ->
                 convo.id to com.anindra.messages.data.InboxCategoryRules.classify(
                     address = convo.address,
@@ -312,7 +320,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // The name fallback is the address itself, so a name that
                     // differs is a saved contact or a group title.
                     savedContact = convo.name.isNotBlank() && convo.name != convo.address,
-                    rules = rules
+                    rules = rules,
+                    firstTimeSender = convo.address !in categorisedAddresses,
+                    spamScoringEnabled = settings.spamScoringEnabled
                 ).key
             }
             repo.setConversationCategories(assignments)
@@ -416,8 +426,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.blockedKeywords = settings.blockedKeywords - keyword
     }
 
+    fun allowKeywordSender(address: String) {
+        settings.allowKeywordSender(address)
+    }
+
+    fun removeKeywordSender(address: String) {
+        settings.removeKeywordSender(address)
+    }
+
     fun messages(conversationId: Long, limit: Int = Int.MAX_VALUE, offset: Int = 0): Flow<List<Message>> =
         repo.messages(conversationId, limit, offset)
+
+    fun conversationAttachments(conversationId: Long) =
+        repo.conversationAttachments(conversationId)
 
     fun messageCount(conversationId: Long): Int = repo.messageCount(conversationId)
 
@@ -434,6 +455,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         filters: MessageSearchFilters? = null
     ): Flow<Set<Long>> =
         repo.conversationIdsMatchingMessage(query, hideLinks, filters)
+
+    /** Per conversation, the newest matching message for the home search row. */
+    fun conversationMessageMatches(
+        query: String,
+        hideLinks: Boolean,
+        filters: MessageSearchFilters? = null
+    ): Flow<Map<Long, com.anindra.messages.data.ConversationSearchMatch?>> =
+        repo.conversationMessageMatches(query, hideLinks, filters)
 
     /** Ids of this conversation's messages a chat search can reach, oldest first. */
     fun messageIdsMatching(conversationId: Long, query: String, hideLinks: Boolean): Flow<List<Long>> =
@@ -520,6 +549,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun returnBlockedMessageToChat(messageId: Long) =
         scope.launch(Dispatchers.IO) { repo.returnBlockedMessageToChat(messageId) }
 
+    fun restoreBlockedMessageAndAllowSender(messageId: Long, address: String) =
+        scope.launch(Dispatchers.IO) {
+            settings.allowKeywordSender(address)
+            repo.returnBlockedMessageToChat(messageId)
+        }
+
     fun unblockAllNumbers() = scope.launch(Dispatchers.IO) { repo.unblockAllNumbers() }
 
     fun setArchived(id: Long, archived: Boolean) =
@@ -536,8 +571,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun starredMessages(
         query: String,
         hideLinks: Boolean,
-        filters: MessageSearchFilters? = null
-    ) = repo.starredMessages(query, hideLinks, filters)
+        filters: MessageSearchFilters? = null,
+        includeArchived: Boolean = true
+    ) = repo.starredMessages(query, hideLinks, filters, includeArchived)
 
     fun deleteMessage(messageId: Long) =
         scope.launch { repo.deleteMessageSuspend(messageId) }
@@ -586,11 +622,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             if (recipients.isEmpty()) return@launch
             val subId = settings.simSubscriptionId
-            val sent = withContext(Dispatchers.IO) {
-                recipients.any { address ->
-                    SmsSender.sendRaw(getApplication(), address, body, subId)
+            // Attempt every recipient: `any` short-circuits on the first
+            // success, so in a group only one person ever got the tapback SMS.
+            val results = withContext(Dispatchers.IO) {
+                recipients.map { address ->
+                    runCatching { SmsSender.sendRaw(getApplication(), address, body, subId) }
+                        .getOrElse { false }
                 }
             }
+            val sent = results.any { it }
             if (!sent) {
                 Toast.makeText(
                     getApplication(),
@@ -903,6 +943,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             repo.markMessageStatusSuspend(messageId, "sending")
+            // A deliberate retry supersedes any armed no-data re-send and
+            // starts a fresh budget for it (#717).
+            com.anindra.messages.sms.MmsSendRecheckScheduler.clear(getApplication(), messageId)
             val recipients = repo.conversationRecipients(msg.conversationId)
                 .filter { isPhoneNumber(it) }
                 .ifEmpty { listOf(convo.address) }
@@ -915,7 +958,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     SmsSender.sendMms(
                         getApplication(), listOf(messageId), recipients, emptyList(), simId, msg.body
                     )
-                msg.mediaType.let { it == "image" || it == "audio" } &&
+                msg.mediaType.let { it == "image" || it == "audio" || it == "video" } &&
                     msg.mediaUri.isNotBlank() -> {
                     // A multi-picture message failed as a whole, so retrying one
                     // row of it has to resend every row (#364).
@@ -925,7 +968,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         getApplication(), rows.map { it.id }, recipients,
                         rows.map { Uri.parse(it.mediaUri) }, simId,
                         rows.firstOrNull { it.body.isNotBlank() }?.body.orEmpty(),
-                        rows.map { if (it.mediaType == "audio") "audio/mp4" else null }
+                        rows.map { MmsSupport.outgoingMime(it.mediaType) }
                     )
                 }
                 else -> {
@@ -953,6 +996,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Using the raw carrier cap here advertised a note that the fitter then
      * rejected as too large.
      */
+    /** The raw carrier cap for the selected line, for pre-flight probes. */
+    fun carrierMaxMessageSize(): Long = runCatching {
+        com.anindra.messages.sms.MmsFacade.profiles(getApplication())
+            .of(settings.simSubscriptionId).maxMessageSize()
+    }.getOrDefault(com.anindra.messages.data.MmsConfig.DEFAULT_MAX_MESSAGE_SIZE).toLong()
+
     fun voiceNoteMaxSeconds(): Int {
         val cap = runCatching {
             com.anindra.messages.sms.MmsFacade.profiles(getApplication())
@@ -1214,6 +1263,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showArchiveInboundChoice.value = false
     }
 
+    fun setAppIcon(classic: Boolean) {
+        settings.appIconClassic = classic
+        com.anindra.messages.data.AppIcon.apply(getApplication(), classic)
+    }
+
     fun unarchiveConversation(id: Long) = scope.launch { repo.setArchivedSuspend(id, false) }
 
     fun saveDraft(conversationId: Long, draft: String) {
@@ -1363,7 +1417,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     SmsSender.sendMms(
                         getApplication(), stored.map { it.id }, listOf(target.address),
                         uris.map { Uri.parse(it) }, subId, caption,
-                        types.map { if (it == "audio") "audio/mp4" else null }
+                        types.map { MmsSupport.outgoingMime(it) }
                     )
                 }
             }
@@ -1423,6 +1477,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Body-only edit: keep the time, re-arm the alarm with the new text and
+     *  refresh the countdown card (the alarm caches address/body per id). */
+    fun editScheduledMessageBody(id: Long, body: String) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val row = repo.scheduledMessageById(id) ?: error("no scheduled message $id")
+                repo.updateScheduledMessage(id, row.timestamp, body)
+                com.anindra.messages.sms.ScheduledMessageSender.cancel(getApplication(), id)
+                com.anindra.messages.sms.ScheduledMessageSender.schedule(
+                    getApplication(), id, row.address, body, row.subId, row.timestamp
+                )
+                com.anindra.messages.sms.ScheduledNotifications.post(
+                    getApplication(), row.copy(body = body)
+                )
+            }
+        }
+    }
+
     fun rescheduleMessage(id: Long, timestamp: Long, onResult: (Boolean) -> Unit = {}) {
         scope.launch(Dispatchers.IO) {
             val ok = runCatching {
@@ -1455,13 +1527,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val text = withContext(Dispatchers.IO) {
                 com.anindra.messages.crash.CrashReporter.reportText(getApplication())
             }
-            val cm = getApplication<Application>()
-                .getSystemService(android.content.ClipboardManager::class.java)
-            cm?.setPrimaryClip(
-                android.content.ClipData.newPlainText(
-                    getApplication<Application>().getString(R.string.crash_report_clip_label),
-                    text
-                )
+            com.anindra.messages.data.SensitiveClipboard.copySensitive(
+                getApplication<Application>(),
+                getApplication<Application>().getString(R.string.crash_report_clip_label),
+                text
             )
         }
     }
@@ -1613,6 +1682,9 @@ open class MainActivity : FragmentActivity() {
             // The role dialog has just resolved, either way: whatever it did
             // not hand over silently is asked for now, and only that.
             requestMissingSmsPermissions()
+            if (smsRoleHeld()) {
+                (application as MessagesApplication).repository.onDefaultSmsRoleGranted()
+            }
         }
 
     private var navRoute by androidx.compose.runtime.mutableStateOf("list")
@@ -1659,6 +1731,7 @@ open class MainActivity : FragmentActivity() {
         ) == true
 
     private var lastResumeTime = 0L
+    private var lastDefaultSms: Boolean? = null
 
     @androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1702,7 +1775,18 @@ open class MainActivity : FragmentActivity() {
         }
 
         val bootVm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
-        if (bootVm.settings.privacyModeEnabled) {
+        com.anindra.messages.data.AppIcon.apply(
+            applicationContext, bootVm.settings.appIconClassic
+        )
+        if (intent.getBooleanExtra(EXTRA_APP_ICON_CHANGED, false)) {
+            intent.removeExtra(EXTRA_APP_ICON_CHANGED)
+            Toast.makeText(this, R.string.app_icon_changed, Toast.LENGTH_SHORT).show()
+            android.util.Log.d(
+                "AppIcon",
+                "changed-notice classic=${bootVm.settings.appIconClassic}"
+            )
+        }
+        if (bootVm.settings.privacyModeEnabled || bootVm.settings.appLockEnabled) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
 
@@ -1711,10 +1795,15 @@ open class MainActivity : FragmentActivity() {
         appLockEnabled = bootVm.settings.appLockEnabled
 
         // Script hooks: --es set_theme dark|light|system|amoled|dynamic, --ez open_settings true, --ez privacy_mode true|false
-        when (intent.getStringExtra("set_theme")) {
-            "dark", "light", "system", "amoled", "dynamic" -> bootVm.themeMode = intent.getStringExtra("set_theme")!!
+        // Debug builds only, like every other probe: these extras persistently
+        // write settings, and both activities are exported, so without the
+        // gate any installed app could flip the user's theme/privacy mode.
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            when (intent.getStringExtra("set_theme")) {
+                "dark", "light", "system", "amoled", "dynamic", "dynamic_amoled" -> bootVm.themeMode = intent.getStringExtra("set_theme")!!
+            }
+            intent.getFloatExtra("chat_zoom", 0f).takeIf { it > 0f }?.let { bootVm.debugChatZoom = it }
         }
-        intent.getFloatExtra("chat_zoom", 0f).takeIf { it > 0f }?.let { bootVm.debugChatZoom = it }
         applyPrivacyModeProbe(intent, bootVm)
         applyLockSessionProbe(intent)
         applyWidgetProbe(intent, bootVm)
@@ -1785,38 +1874,31 @@ open class MainActivity : FragmentActivity() {
                         return@LaunchedEffect
                     }
                     android.util.Log.d("LockSession", "prompt=shown")
-                    val biometricManager = BiometricManager.from(this@MainActivity)
-                    val canAuth = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                    if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
-                        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
-                        val prompt = BiometricPrompt(this@MainActivity, executor,
-                            object : BiometricPrompt.AuthenticationCallback() {
-                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                                    result.cryptoObject
-                                    com.anindra.messages.data.LockSession.grant()
-                                    android.util.Log.d("LockSession", "unlocked=true")
-                                    runOnUiThread { appUnlocked = true }
-                                }
-                                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                                    runOnUiThread { finish() }
-                                }
-                            })
-                        prompt.authenticate(
-                            BiometricPrompt.PromptInfo.Builder()
-                                .setTitle(getString(R.string.lock_unlock_title))
-                                .setSubtitle(getString(R.string.lock_title))
-                                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                                .build()
-                        )
-                    } else {
-                        // No credential to verify against (no fingerprint/PIN, or no
-                        // auth hardware): the lock could not actually protect anything,
-                        // so disable it instead of stranding the user behind an inert
-                        // lock that "anyone could turn off" — there is no working lock
-                        // to bypass, and never fake one.
-                        bootVm.settings.appLockEnabled = false
-                        appLockEnabled = false
-                        lockNotAvailable = true
+                    // CryptoObject-proven unlock (shared with the Settings
+                    // toggle): a bare success callback can be flipped by
+                    // UI-hooking, so the session is granted only after the
+                    // returned cipher completes a real crypto operation.
+                    com.anindra.messages.ui.verifyForAppUnlock(this@MainActivity) { verdict ->
+                        when (verdict) {
+                            com.anindra.messages.ui.AppLockVerdict.Verified -> {
+                                com.anindra.messages.data.LockSession.grant()
+                                android.util.Log.d("LockSession", "unlocked=true")
+                                appUnlocked = true
+                            }
+                            com.anindra.messages.ui.AppLockVerdict.Rejected -> finish()
+                            com.anindra.messages.ui.AppLockVerdict.NoScreenLock -> {
+                                // No credential to verify against (no fingerprint/PIN,
+                                // or no auth hardware): the lock could not actually
+                                // protect anything, so let this session through
+                                // instead of stranding the user behind an inert lock.
+                                // Deliberately NOT persisted: a temporary
+                                // HW_UNAVAILABLE must not permanently disable App
+                                // lock — only the verified Settings toggle may do
+                                // that. The gate re-arms next cold start.
+                                appLockEnabled = false
+                                lockNotAvailable = true
+                            }
+                        }
                     }
                 }
             }
@@ -1893,6 +1975,9 @@ open class MainActivity : FragmentActivity() {
                 var addPeopleReturn by remember { mutableStateOf("details") }
                 var showDefaultSmsDialog by remember { mutableStateOf(false) }
                 var defaultSmsChecked by remember { mutableStateOf(false) }
+                var defaultSmsPromptHandled by androidx.compose.runtime.saveable.rememberSaveable {
+                    mutableStateOf(false)
+                }
                 // Hoisted above the AnimatedContent so every settings screen keeps
                 // its scroll position when navigating into a nested screen and
                 // back; inline remember* state would be rebuilt at 0 on re-entry.
@@ -1904,7 +1989,7 @@ open class MainActivity : FragmentActivity() {
                 val aboutScroll = rememberScrollState()
                 val contactDetailsScroll = rememberScrollState()
                 val inboxScroll = rememberScrollState()
-                val settingsRevision by vm.settings.revision.collectAsState()
+                val settingsRevision by vm.settings.revision.collectAsStateWithLifecycle()
                 val useNewUi = settingsRevision.let { vm.settings.useNewUi }
                 val trashConversationList = rememberLazyListState()
                 val trashMessageList = rememberLazyListState()
@@ -1937,51 +2022,107 @@ open class MainActivity : FragmentActivity() {
                 }
 
                 androidx.compose.runtime.LaunchedEffect(Unit) {
-                    if (navRoute != "settings") {
+                    if (navRoute != "settings" && !defaultSmsPromptHandled) {
                         kotlinx.coroutines.delay(1500)
                         val roleManager = getSystemService(RoleManager::class.java)
                         val isDefaultSms = roleManager.isRoleHeld(RoleManager.ROLE_SMS) ||
                             Telephony.Sms.getDefaultSmsPackage(this@MainActivity) == packageName
                         if (!isDefaultSms) {
+                            // Ask once per app session, not once per install:
+                            // switching to Google Messages and coming back has
+                            // to offer the role again.
+                            defaultSmsPromptHandled = true
                             showDefaultSmsDialog = true
                         }
                     }
                     defaultSmsChecked = true
                 }
 
+                fun openConversationEntry(id: Long, archived: Boolean, onOpen: () -> Unit) {
+                    val sealed = com.anindra.messages.data.ArchiveLockGate.isSealed(
+                        archived = archived,
+                        archiveLockEnabled = vm.settings.archiveLockEnabled,
+                        sessionUnlocked = com.anindra.messages.data.ArchiveLockSession.isUnlocked()
+                    )
+                    if (!sealed) {
+                        onOpen()
+                        return
+                    }
+                    com.anindra.messages.ui.verifyForArchiveUnlock(this@MainActivity) { verdict ->
+                        when (verdict) {
+                            com.anindra.messages.ui.AppLockVerdict.Verified -> {
+                                com.anindra.messages.data.ArchiveLockSession.grant()
+                                onOpen()
+                            }
+                            com.anindra.messages.ui.AppLockVerdict.NoScreenLock -> {
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.lock_setup_needed),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                if (isBubbleLaunch(intent)) finish() else navRoute = "list"
+                            }
+                            com.anindra.messages.ui.AppLockVerdict.Rejected -> {
+                                if (isBubbleLaunch(intent)) finish() else navRoute = "list"
+                            }
+                        }
+                    }
+                }
+
                 androidx.compose.runtime.LaunchedEffect(pendingOpenAddress) {
                     val addr = pendingOpenAddress ?: return@LaunchedEffect
                     val repo = (application as com.anindra.messages.MessagesApplication).repository
-                    val id = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        repo.conversationIdForAddress(addr) ?: repo.getOrCreateConversationBlocking(addr)
+                    val (id, archived) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val id = repo.conversationIdForAddress(addr) ?: repo.getOrCreateConversationBlocking(addr)
+                        id to (id > 0 && repo.isArchivedBlocking(id))
                     }
-                    chatId = id
-                    chatSearchQuery = null
-                    navRoute = if (id > 0) "chat" else "list"
                     pendingOpenAddress = null
-                    // Keep the bubble's notification alive while this window
-                    // hosts it; the chat's own dismissal is deferred.
-                    if (id > 0 && isBubbleLaunch(intent)) {
-                        bubbleConversationId = id
-                        com.anindra.messages.sms.BubbleHost.enter(id)
-                    } else {
-                        // A full-screen open by address must retire that
-                        // conversation's floating bubble too: cancelling by
-                        // address hash never reaches the bubble's
-                        // conversation-id notification.
-                        com.anindra.messages.sms.NotificationHelper
-                            .retireBubbleForFullChat(this@MainActivity, id)
+                    if (id <= 0) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "list"
+                        return@LaunchedEffect
+                    }
+                    openConversationEntry(id, archived) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "chat"
+                        // Keep the bubble's notification alive while this window
+                        // hosts it; the chat's own dismissal is deferred.
+                        if (isBubbleLaunch(intent)) {
+                            bubbleConversationId = id
+                            com.anindra.messages.sms.BubbleHost.enter(id)
+                        } else {
+                            // A full-screen open by address must retire that
+                            // conversation's floating bubble too: cancelling by
+                            // address hash never reaches the bubble's
+                            // conversation-id notification.
+                            com.anindra.messages.sms.NotificationHelper
+                                .retireBubbleForFullChat(this@MainActivity, id)
+                        }
                     }
                 }
 
                 androidx.compose.runtime.LaunchedEffect(pendingOpenConversationId) {
                     val id = pendingOpenConversationId ?: return@LaunchedEffect
-                    chatId = id
-                    chatSearchQuery = null
-                    navRoute = if (id > 0) "chat" else "list"
+                    val repo = (application as com.anindra.messages.MessagesApplication).repository
+                    val archived = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        repo.isArchivedBlocking(id)
+                    }
                     pendingOpenConversationId = null
-                    com.anindra.messages.sms.NotificationHelper
-                        .retireBubbleForFullChat(this@MainActivity, id)
+                    if (id <= 0) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "list"
+                        return@LaunchedEffect
+                    }
+                    openConversationEntry(id, archived) {
+                        chatId = id
+                        chatSearchQuery = null
+                        navRoute = "chat"
+                        com.anindra.messages.sms.NotificationHelper
+                            .retireBubbleForFullChat(this@MainActivity, id)
+                    }
                 }
 
                 if (showDefaultSmsDialog) {
@@ -2346,10 +2487,16 @@ onOpenAccessibility = { navRoute = "accessibility" },
                                     "about" -> AboutScreen(
                                         requestDiagnostics = { onReady -> vm.diagnosticsReport(onReady) },
                                         onBack = { navRoute = "settings" },
-                                        scrollState = aboutScroll
+                                        scrollState = aboutScroll,
+                                        classicIcon = vm.settings.appIconClassic,
+                                        onSwitchIcon = {
+                                            vm.setAppIcon(!vm.settings.appIconClassic)
+                                            restartWithIconChangedNotice()
+                                        }
                                     )
                                     "scheduled" -> ScheduledMessagesScreen(
                                         vm = vm,
+                                        onEditScheduledBody = { id, body -> vm.editScheduledMessageBody(id, body) },
                                         onBack = { navRoute = "settings" },
                                         onOpenChat = { id ->
                                             chatId = id
@@ -2493,9 +2640,10 @@ onOpenAccessibility = { navRoute = "accessibility" },
                         else if (containerOpening) listProgress.snapTo(0f)
                         else listProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(
-                                durationMillis = com.anindra.messages.ui.ContainerTransform.durationMs(false),
-                                easing = Motion.emphasizedDecelerate(false)
+                            animationSpec = motionTween(
+                                rowsReduceMotion,
+                                com.anindra.messages.ui.ContainerTransform.durationMs(false),
+                                Motion.emphasizedDecelerate(rowsReduceMotion)
                             )
                         )
                     }
@@ -2552,6 +2700,9 @@ onOpenAccessibility = { navRoute = "accessibility" },
         super.onResume()
         com.anindra.messages.sms.ForegroundTracker.setAppForeground(true)
         val repo = (application as MessagesApplication).repository
+        val isDefaultSms = smsRoleHeld()
+        val roleGained = lastDefaultSms == false && isDefaultSms
+        lastDefaultSms = isDefaultSms
         // import right away once SMS access appears (default-app role, dialog)
         if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
             repo.needsInitialImport
@@ -2562,6 +2713,12 @@ onOpenAccessibility = { navRoute = "accessibility" },
             // exist for those chats have to be matched up after the import, not
             // at Application.onCreate where the database was still empty (#339).
             com.anindra.messages.sms.NotificationHelper.reconcileAsync(this)
+        }
+        if (roleGained &&
+            checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            repo.observeProviderChanges()
+            repo.syncFromSystem()
         }
         val now = System.currentTimeMillis()
         if (now - lastResumeTime > 5 * 60_000L) {
@@ -2616,13 +2773,17 @@ onOpenAccessibility = { navRoute = "accessibility" },
     }
 
     /** Debug builds only: `--ez fake_dual_sim true` makes the app see two fake
-     *  SIMs so the dual-SIM UI can be tested on the single-SIM emulator. */
+     *  SIMs so the dual-SIM UI can be tested on the single-SIM emulator; the
+     *  optional `fake_sim_mcc_mnc` / `fake_sim_country_iso` extras retune the
+     *  second SIM for provider-specific checks. */
     private fun applyFakeDualSim(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         com.anindra.messages.data.SimCards.setDebugOverride(
             intent.getBooleanExtra("fake_dual_sim", false),
-            debuggable
+            debuggable,
+            intent.getStringExtra("fake_sim_mcc_mnc"),
+            intent.getStringExtra("fake_sim_country_iso")
         )
     }
 
@@ -2643,7 +2804,7 @@ onOpenAccessibility = { navRoute = "accessibility" },
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { android.net.Uri.parse(it) }
-        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size} to=set")
+        android.util.Log.d("MmsStageProbe", "staged=${stagedMediaProbe.size}")
         pendingOpenAddress = to
     }
 
@@ -2678,9 +2839,20 @@ onOpenAccessibility = { navRoute = "accessibility" },
         )
     }
 
+    private fun restartWithIconChangedNotice() {
+        val relaunch = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            putExtra(EXTRA_APP_ICON_CHANGED, true)
+        }
+        android.util.Log.d("AppIcon", "restart-for-icon-change")
+        startActivity(relaunch)
+        finish()
+    }
+
     private companion object {
         /** A row id no real message uses, so the probe never touches one. */
         const val MMS_RECHECK_PROBE_ROW = 2_147_483_000L
+        const val EXTRA_APP_ICON_CHANGED = "app_icon_changed"
     }
 
     /** Debug builds only: `--ez mms_download_probe true --ei mms_download_probe_row <pdu id>
@@ -2786,13 +2958,19 @@ onOpenAccessibility = { navRoute = "accessibility" },
      *  composer's inset guard read that number as the platform's reported
      *  IME inset, the way some OEM builds report one far larger than the real
      *  keyboard — the standing way to reproduce that on an emulator whose own
-     *  report is honest. */
+     *  report is honest. `--ei ime_probe_inset_px <px>` applies an exact inset
+     *  directly, so a regression script can open/close the keyboard on apksim. */
     private fun applyImeProbe(intent: Intent) {
         val debuggable =
             (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) return
         intent.getIntExtra("ime_probe_reported_bottom", 0).takeIf { it > 0 }?.let {
             com.anindra.messages.ui.ImeGuard.debugReportedBottomPx = it
+        }
+        val applied = intent.getIntExtra("ime_probe_inset_px", -1)
+        if (applied >= 0) {
+            com.anindra.messages.ui.ImeGuard.debugAppliedBottomPx =
+                applied.takeIf { it > 0 }
         }
     }
 
@@ -2810,8 +2988,12 @@ onOpenAccessibility = { navRoute = "accessibility" },
             android.util.Log.d("OwnerAvatarProbe", "cleared=${store.custom() ?: "none"}")
             return
         }
-        val uri = intent.getStringExtra("owner_avatar_probe") ?: return
-        val path = store.set(android.net.Uri.parse(uri)) { contentResolver.openInputStream(it) }
+        val uri = android.net.Uri.parse(intent.getStringExtra("owner_avatar_probe") ?: return)
+        // A debug probe is still an untrusted URI: a content URI must not
+        // reach private storage, and a file URI may only name a file this app
+        // itself put in its own files directory (#522).
+        val bytes = com.anindra.messages.data.OwnerAvatarImage.readProbe(this, uri, filesDir)
+        val path = bytes?.let { store.put(it) }
         android.util.Log.d("OwnerAvatarProbe", "saved=${path ?: "failed"}")
     }
 
@@ -2868,6 +3050,12 @@ onOpenAccessibility = { navRoute = "accessibility" },
     }
 
     private fun applyPrivacyModeProbe(intent: Intent, vm: AppViewModel) {
+        // Debug builds only: this probe persistently writes a privacy setting
+        // from an exported activity, so any installed app could otherwise
+        // switch Privacy mode off without the user opening Settings.
+        val debuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) return
         if (intent.hasExtra("privacy_mode")) {
             (application as com.anindra.messages.MessagesApplication).repository.settings.privacyModeEnabled =
                 intent.getBooleanExtra("privacy_mode", false)
@@ -2929,11 +3117,14 @@ onOpenAccessibility = { navRoute = "accessibility" },
         applyMmsDownloadProbe(intent)
         applyOwnerAvatarProbe(intent)
         applyTransferLogProbe(intent)
+        applyImeProbe(intent)
         val vm = androidx.lifecycle.ViewModelProvider(this)[AppViewModel::class.java]
-        when (intent.getStringExtra("set_theme")) {
-            "dark", "light", "system", "amoled", "dynamic" -> vm.themeMode = intent.getStringExtra("set_theme")!!
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            when (intent.getStringExtra("set_theme")) {
+                "dark", "light", "system", "amoled", "dynamic", "dynamic_amoled" -> vm.themeMode = intent.getStringExtra("set_theme")!!
+            }
+            intent.getFloatExtra("chat_zoom", 0f).takeIf { it > 0f }?.let { vm.debugChatZoom = it }
         }
-        intent.getFloatExtra("chat_zoom", 0f).takeIf { it > 0f }?.let { vm.debugChatZoom = it }
         applyPrivacyModeProbe(intent, vm)
         applyAppLockProbe(intent, vm)
         applyLockSessionProbe(intent)
@@ -3100,17 +3291,23 @@ onOpenAccessibility = { navRoute = "accessibility" },
      * how the app already names an untyped attachment.
      */
     private fun sharedExtension(uri: Uri): String {
-        val fromPath = uri.lastPathSegment?.substringAfterLast('.', "")
+        // A segment with no dot must not become its own "extension"
+        // (substringAfterLast returns the whole segment then).
+        val segment = uri.lastPathSegment?.substringBefore('?')?.substringBefore('#')
+        val fromPath = segment?.takeIf { it.contains('.') }
+            ?.substringAfterLast('.', "")?.lowercase()
             ?.takeIf { it.isNotBlank() && it.length <= 5 && it.all(Char::isLetterOrDigit) }
         if (fromPath != null) return ".$fromPath"
         val resolved = runCatching { contentResolver.getType(uri) }.getOrNull()
-        val ext = when (MmsSupport.mime(resolved ?: "")) {
+        return when (MmsSupport.mime(resolved ?: "")) {
             "image/png" -> ".png"
             "image/webp" -> ".webp"
             "image/heic", "image/heif" -> ".heic"
             "image/gif" -> ".gif"
+            "image/bmp" -> ".bmp"
+            "video/mp4" -> ".mp4"
+            "audio/mpeg" -> ".mp3"
             else -> ".jpg"
         }
-        return ext
     }
 }

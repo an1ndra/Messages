@@ -40,11 +40,16 @@
     <string name="owner_avatar_remove">Remover foto</string>
     <string name="conversations_allow_sms_access">Permitir acesso SMS</string>
     <string name="conversations_sms_permission">Messages precisa de permissão para ler seus SMS para que suas conversas apareçam aqui.</string>
+    <string name="conversations_empty">Quando você iniciar uma nova conversa, ela aparecerá aqui</string>
+    <string name="conversations_archived_empty">Conversas arquivadas aparecem aqui</string>
 
     <string name="convo_close_search">Fechar pesquisa</string>
     <string name="convo_back_to_inbox">Voltar à caixa de entrada</string>
     <string name="spam_empty">Esvaziar</string>
-    <string name="spam_empty_confirm">Isso removerá todos os %d itens desta guia. Não pode ser desfeito.</string>
+    <plurals name="spam_empty_confirm">
+        <item quantity="one">Isso removerá todos os %1$d itens desta guia. Não pode ser desfeito.</item>
+        <item quantity="other">Isso removerá todos os %1$d itens desta guia. Não pode ser desfeito.</item>
+    </plurals>
     <string name="spam_conversation_deleted">Conversa bloqueada excluída</string>
     <string name="spam_conversations_cleared">Conversas bloqueadas limpas</string>
     <string name="spam_messages_cleared">Mensagens bloqueadas limpas</string>
@@ -53,6 +58,8 @@
     <string name="convo_pinned">Fixado</string>
     <string name="convo_unpinned">Desafixado</string>
     <string name="convo_blocked">Número bloqueado</string>
+    <string name="convo_cannot_call">Não é possível ligar para este remetente</string>
+    <string name="convo_cannot_call_group">Não é possível ligar para um chat em grupo</string>
     <string name="search_scope_all">Todas</string>
     <string name="search_scope_unread">Não lidas</string>
     <string name="search_scope_starred">Com estrela</string>
@@ -81,4 +88,11 @@
     <string name="inbox_rules_pattern_hint">Palavra ou remetente</string>
     <string name="settings_inbox_categories_title">Mostrar categorias</string>
     <string name="settings_inbox_categories_subtitle">Abas de categorias na tela principal</string>
+    <string name="spam_allow_sender">Permitir remetente</string>
+    <string name="keywords_allowed_title">Remetentes permitidos</string>
+    <string name="access_open_message">Abrir mensagem</string>
+
+    <string name="search_category_places">Locais</string>
+    <string name="search_category_links">Links</string>
+    <string name="fast_scroll_rail_description">%1$s, %2$d de %3$d</string>
 </resources>

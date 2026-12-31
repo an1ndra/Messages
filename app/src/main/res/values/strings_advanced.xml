@@ -31,7 +31,10 @@
     <string name="keywords_empty">No blocked keywords yet.</string>
     <string name="keywords_remove">Remove keyword</string>
     <string name="keywords_subtitle_none">None</string>
-    <string name="keywords_subtitle_count">%1$d blocked</string>
+    <plurals name="keywords_subtitle_count">
+        <item quantity="one">%1$d blocked</item>
+        <item quantity="other">%1$d blocked</item>
+    </plurals>
 
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_subtitle">Device and app diagnostics for troubleshooting</string>
